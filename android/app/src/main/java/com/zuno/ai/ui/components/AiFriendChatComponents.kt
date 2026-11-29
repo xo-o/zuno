@@ -154,7 +154,7 @@ fun AiFriendRescueCard(
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(ZunoRadius.xxl)
-    val langLabel = card.targetLanguageLabel.ifBlank { fallbackLanguageName }
+    val langLabel = fallbackLanguageName.ifBlank { card.targetLanguageLabel }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -746,13 +746,16 @@ fun AiFriendExplainSheet(
             // Header: "How it works" + 0.75× + Listen + X
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = stringResource(R.string.aifriend_explain_how_it_works),
                     style = ZunoType.TitleMedium,
                     color = ZunoColors.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),

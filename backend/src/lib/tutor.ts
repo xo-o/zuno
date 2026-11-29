@@ -1054,7 +1054,7 @@ export async function generateReply(options: {
         `     • Set "clarificationTerm" (the ${target} word/expression), "clarificationMeaning" (concise ${native} meaning), "clarificationUsageNote" (1 crisp regional/register/usage note in ${explain}), "clarificationExample" (1 natural ${target} example sentence), and "clarificationExampleTranslation" (${native}). Leave "glossary": [].`,
         `  3. "pronunciation" — learner asked how to pronounce a ${target} word or phrase:`,
         `     • In "reply", warmly encourage them in ${target} to listen slowly and try repeating it in a voice note.`,
-        `     • Set "pronunciationWord" (exact ${target} word/phrase), "pronunciationSyllables" (array of { "text": syllable/mora/chunk, "stressed": true ONLY on the stressed/accented syllable in ALL CAPS when Latin script, e.g. [{text:"fe",stressed:false},{text:"rro",stressed:false},{text:"ca",stressed:false},{text:"RRIL",stressed:true}] }), and "pronunciationCue" (1 crisp mouth/sound/tone/stress tip in ${explain}). Leave "glossary": [].`,
+        `     • Set "pronunciationWord" (exact ${target} word/phrase), "pronunciationSyllables" (array of { "text": syllable/mora/chunk, "stressed": true ONLY on the stressed/accented syllable in ALL CAPS when Latin script, e.g. [{text:"fe",stressed:false},{text:"rro",stressed:false},{text:"ca",stressed:false},{text:"RRIL",stressed:true}] }), and "pronunciationCue" (1 crisp mouth/sound/tone/stress tip in ${explain}; never write faux-phonetic respellings). Leave "glossary": [].`,
         `  4. "none" — normal conversation turn (praise, gentle correction, or attachment discussion). Use "glossary" (0–1 really useful ${target} expression from your reply formatted as "<phrase> — <meaning>") when helpful.`,
         `For "translation": ALWAYS provide the natural ${native} translation of your ${target} "reply" (the app hides it behind the Translate button until tapped).`,
       ]
@@ -1099,7 +1099,8 @@ export async function generateReply(options: {
       system: systemPrompt,
       contents: options.history,
       schema: aiFriendReplySchema,
-      timeoutMs: options.withAttachments ? 90_000 : undefined,
+      thinking: "low",
+      timeoutMs: options.withAttachments ? 90_000 : 45_000,
     });
     const learningCard = extractAiFriendLearningCard(raw, target);
     const feedbackKind: FeedbackKind =
