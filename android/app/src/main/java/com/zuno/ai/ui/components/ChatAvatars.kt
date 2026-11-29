@@ -184,6 +184,7 @@ fun ZunoTabbedCoachCard(
     onSpeakPhrase: (String) -> Unit,
     modifier: Modifier = Modifier,
     defaultTab: Int = 1,
+    onSelectPhrase: ((String) -> Unit)? = null,
 ) {
     var selectedTab by remember { mutableIntStateOf(defaultTab) }
     val cardShape = RoundedCornerShape(ZunoRadius.xxxl)
@@ -235,7 +236,7 @@ fun ZunoTabbedCoachCard(
         Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6)) {
             items.take(2).forEach { item ->
                 val rowShape = RoundedCornerShape(ZunoRadius.lg)
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .zunoGlassSubtle(
@@ -243,14 +244,16 @@ fun ZunoTabbedCoachCard(
                             fillColor = ZunoColors.SurfaceDefault,
                             borderBrush = SolidColor(ZunoColors.BorderDefault),
                         )
-                        .clickable(role = Role.Button, onClick = { onSpeakPhrase(item.phrase) })
+                        .clickable(role = Role.Button) {
+                            if (onSelectPhrase != null) onSelectPhrase(item.phrase) else onSpeakPhrase(item.phrase)
+                        }
                         .padding(horizontal = ZunoSpace.s12, vertical = ZunoSpace.s8),
-                    verticalArrangement = Arrangement.spacedBy(ZunoSpace.s2),
+                    horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
-                        verticalAlignment = Alignment.CenterVertically,
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(ZunoSpace.s2),
                     ) {
                         Text(
                             text = "“${item.phrase}”",
@@ -258,17 +261,24 @@ fun ZunoTabbedCoachCard(
                             color = ZunoColors.TextPrimary,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
                         )
+                        Text(
+                            text = item.translation,
+                            style = ZunoType.FootnoteRegular,
+                            color = ZunoColors.TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .clickable(role = Role.Button) { onSpeakPhrase(item.phrase) },
+                        contentAlignment = Alignment.Center,
+                    ) {
                         ZunoIcon(R.drawable.zuno_ic_t_volume, 14.dp, tint = ZunoColors.IconSecondary)
                     }
-                    Text(
-                        text = item.translation,
-                        style = ZunoType.FootnoteRegular,
-                        color = ZunoColors.TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                 }
             }
         }

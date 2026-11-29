@@ -638,4 +638,26 @@
     <string name="vocab_sprint_next_phrase">Phrase suivante</string>
     <string name="vocab_sprint_mastered_feedback">Maîtrisée · Prochaine révision dans %1$s</string>
     <string name="vocab_sprint_retry_feedback">%1$s · Réinitialisée pour demain</string>
+    <!-- AI Friend Chat Learning UX (`05b`) -->
+    <string name="aifriend_new_chat">Nouveau chat</string>
+    <string name="aifriend_today_session">Aujourd’hui · %1$s</string>
+    <string name="aifriend_action_translate">Traduire</string>
+    <string name="aifriend_action_explain">Expliquer</string>
+    <string name="aifriend_action_ideas">Idées</string>
+    <string name="aifriend_rescue_eyebrow">Essaie de dire en %1$s</string>
+    <string name="aifriend_clarification_example">Exemple : « %1$s »</string>
+    <string name="aifriend_listen_example">Écouter l’exemple</string>
+    <string name="aifriend_save_short">Enregistrer</string>
+    <string name="aifriend_saved">Enregistré</string>
+    <string name="aifriend_explain_how_it_works">Comment ça marche</string>
+    <string name="aifriend_explain_key_phrases">Expressions clés</string>
+    <string name="aifriend_explain_how_built">Structure</string>
+    <string name="aifriend_lookup_more_examples">Plus d’exemples</string>
+    <string name="aifriend_lookup_loading">Recherche de « %1$s »…</string>
+    <string name="aifriend_pron_try_saying">Essaie de le dire</string>
+    <string name="aifriend_voice_note_say">Dis « %1$s »</string>
+    <string name="aifriend_voice_note_recording">Enregistrement…</string>
+    <string name="aifriend_voice_note_evaluating">Analyse de ta prononciation…</string>
+    <string name="aifriend_voice_note_too_short">Enregistre un peu plus longtemps</string>
+    <string name="aifriend_ideas_loading">Chargement des idées…</string>
 </resources>

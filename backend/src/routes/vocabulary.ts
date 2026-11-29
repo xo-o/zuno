@@ -31,8 +31,19 @@ const lookupResponseSchema = z.object({
   lemma: z.string().default(""),
   partOfSpeech: z.string().default(""),
   translation: z.string(),
+  grammarNote: z.string().default(""),
+  inflectionNote: z.string().default(""),
   exampleSentence: z.string(),
   exampleTranslation: z.string(),
+  moreExamples: z
+    .array(
+      z.object({
+        sentence: z.string().min(1).max(200),
+        translation: z.string().min(1).max(220),
+      }),
+    )
+    .max(2)
+    .default([]),
   syllableStress: z.string().default(""),
 });
 
@@ -197,7 +208,7 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
     const ctxHash = body.sentenceContext
       ? createHash("sha1").update(body.sentenceContext.trim().toLowerCase()).digest("hex").slice(0, 10)
       : "noctx";
-    const cacheKey = `${targetLang}:${nativeLang}:${norm}:${ctxHash}`;
+    const cacheKey = `v2:${targetLang}:${nativeLang}:${norm}:${ctxHash}`;
 
     let entry = lookupCache.get(cacheKey);
     if (entry && Date.now() - entry.cachedAt > LOOKUP_TTL_MS) {
@@ -216,16 +227,19 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
             `Return the contextual meaning of the tapped word/expression in the given sentence.`,
             `"lemma": dictionary base form in ${targetName}.`,
             `"partOfSpeech": very short abbreviation (e.g. "n.", "v.", "adj.", "adv.", "prep.", "expr.").`,
-            `"translation": concise meaning in ${nativeName} (max 50 chars).`,
+            `"translation": concise contextual meaning in ${nativeName} (max 55 chars, e.g. "calm, quiet, relaxed").`,
+            `"grammarNote": very short contextual agreement/grammar note in ${nativeName} when relevant (e.g. 'agrees with masculine "café"' or '2nd person singular present'), or "" if none.`,
+            `"inflectionNote": short useful form/variant + mini example (e.g. 'Feminine: tranquila · "una tarde tranquila"' or 'Past: fui · "fui ayer"'), or "" if invariable.`,
             `"exampleSentence": 1 short natural example sentence in ${targetName}.`,
             `"exampleTranslation": ${nativeName} translation of the example.`,
+            `"moreExamples": 2 additional short, distinct everyday example sentences in ${targetName} using the same word/lemma naturally, each with its ${nativeName} "translation".`,
             `"syllableStress": syllable breakdown with stressed syllable in ALL CAPS if applicable (e.g. "en · FREN · te"), or empty string.`,
           ].join(" "),
           contents: `Word: "${cleanWord}"${body.sentenceContext ? `\nSentence context: "${body.sentenceContext}"` : ""}`,
           schema: lookupResponseSchema,
           thinking: "low",
           temperature: 0.2,
-          timeoutMs: 8_000,
+          timeoutMs: 9_000,
         });
         entry = { ...parsed, cachedAt: Date.now() };
         if (lookupCache.size >= MAX_LOOKUP_CACHE) {
@@ -238,8 +252,11 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
           lemma: cleanWord,
           partOfSpeech: "",
           translation: "",
+          grammarNote: "",
+          inflectionNote: "",
           exampleSentence: "",
           exampleTranslation: "",
+          moreExamples: [],
           syllableStress: "",
           cachedAt: Date.now(),
         };
@@ -263,8 +280,11 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
       lemma: entry.lemma || cleanWord,
       partOfSpeech: entry.partOfSpeech,
       translation: entry.translation,
+      grammarNote: entry.grammarNote,
+      inflectionNote: entry.inflectionNote,
       exampleSentence: entry.exampleSentence,
       exampleTranslation: entry.exampleTranslation,
+      moreExamples: entry.moreExamples,
       syllableStress: entry.syllableStress,
       alreadySaved: Boolean(existing[0]),
       savedVocabId: existing[0]?.id ?? null,

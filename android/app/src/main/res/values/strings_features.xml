@@ -999,4 +999,27 @@
     <string name="notifications_streak_meta">Progress · %1$s</string>
     <string name="notifications_schedule_title">Scheduled · %1$s</string>
     <string name="notifications_schedule_meta">Scheduled · %1$s</string>
+
+    <!-- AI Friend Chat Learning UX (`05b`) -->
+    <string name="aifriend_new_chat">New chat</string>
+    <string name="aifriend_today_session">Today · %1$s</string>
+    <string name="aifriend_action_translate">Translate</string>
+    <string name="aifriend_action_explain">Explain</string>
+    <string name="aifriend_action_ideas">Ideas</string>
+    <string name="aifriend_rescue_eyebrow">Try saying in %1$s</string>
+    <string name="aifriend_clarification_example">Example: “%1$s”</string>
+    <string name="aifriend_listen_example">Listen example</string>
+    <string name="aifriend_save_short">Save</string>
+    <string name="aifriend_saved">Saved</string>
+    <string name="aifriend_explain_how_it_works">How it works</string>
+    <string name="aifriend_explain_key_phrases">Key phrases</string>
+    <string name="aifriend_explain_how_built">How it’s built</string>
+    <string name="aifriend_lookup_more_examples">More examples</string>
+    <string name="aifriend_lookup_loading">Looking up “%1$s”…</string>
+    <string name="aifriend_pron_try_saying">Try saying it</string>
+    <string name="aifriend_voice_note_say">Say “%1$s”</string>
+    <string name="aifriend_voice_note_recording">Recording…</string>
+    <string name="aifriend_voice_note_evaluating">Listening to your pronunciation…</string>
+    <string name="aifriend_voice_note_too_short">Hold a moment longer to record</string>
+    <string name="aifriend_ideas_loading">Loading ideas…</string>
 </resources>

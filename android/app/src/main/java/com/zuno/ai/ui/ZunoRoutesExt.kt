@@ -6,34 +6,50 @@ import android.provider.Settings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zuno.ai.BuildConfig
 import com.zuno.ai.R
+import com.zuno.ai.avatar.catalog.TutorAvatarCatalog
 import com.zuno.ai.avatar.model.TutorAvatarProfile
 import com.zuno.ai.data.AppLanguage
 import com.zuno.ai.data.AppUpdateInfo
+import com.zuno.ai.data.Attachment
 import com.zuno.ai.data.CartesiaAudioPlayer
 import com.zuno.ai.data.ChatsFilter
+import com.zuno.ai.data.CoachPrompts
+import com.zuno.ai.data.Conversation
+import com.zuno.ai.data.ConversationKind
 import com.zuno.ai.data.LearningLanguage
 import com.zuno.ai.data.LearningLanguages
+import com.zuno.ai.data.Message
+import com.zuno.ai.data.Preferences
 import com.zuno.ai.data.Profile
+import com.zuno.ai.data.StructuredExplanation
 import com.zuno.ai.data.SystemNotificationItem
 import com.zuno.ai.data.SystemNotificationKind
+import com.zuno.ai.data.VoiceNoteRecorder
 import com.zuno.ai.model.AgentState
 import com.zuno.ai.model.ChatMessage
 import com.zuno.ai.model.Speaker
 import com.zuno.ai.push.CallNotification
+import com.zuno.ai.ui.components.AiFriendExplainSheet
 import com.zuno.ai.ui.components.ToastController
+import com.zuno.ai.ui.components.ZunoMenuAction
 import com.zuno.ai.ui.components.ZunoSpinner
 import com.zuno.ai.ui.screens.ActiveLiveRoomScreen
+import com.zuno.ai.ui.screens.ActiveWordLookupUi
+import com.zuno.ai.ui.screens.ChatScreen
 import com.zuno.ai.ui.screens.CreateLiveRoomScreen
 import com.zuno.ai.ui.screens.LessonEvaluationScreen
 import com.zuno.ai.ui.screens.LiveRoomLobbyScreen
@@ -62,11 +78,14 @@ import com.zuno.ai.ui.screens.VoiceModeScreen
 import com.zuno.ai.ui.screens.WelcomeToProScreen
 import com.zuno.ai.ui.screens.displayName
 import com.zuno.ai.ui.theme.zunoCanvasBackground
+import com.zuno.ai.viewmodel.ChatState
+import com.zuno.ai.viewmodel.DraftAttachment
 import com.zuno.ai.viewmodel.ToastEvent
 import com.zuno.ai.viewmodel.ToastIcon
 import com.zuno.ai.viewmodel.VoiceSessionViewModel
 import com.zuno.ai.viewmodel.ZunoViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun VocabularyRouteHost(
@@ -1103,4 +1122,308 @@ internal fun LessonEvaluationRouteHost(
         onRetryLoad = { zunoViewModel.loadLessonEvaluation(screen.lessonId) },
         modifier = modifier,
     )
+}
+
+private data class AiFriendExplainUiState(
+    val message: Message,
+    val structured: StructuredExplanation? = null,
+    val fallbackText: String? = null,
+    val loaded: Boolean = false,
+)
+
+@Composable
+internal fun ChatRouteHost(
+    conversationId: String,
+    chat: ChatState?,
+    drafts: List<DraftAttachment>,
+    typingHint: String?,
+    menu: List<ZunoMenuAction>,
+    zunoViewModel: ZunoViewModel,
+    tts: CartesiaAudioPlayer,
+    toasts: ToastController,
+    localizedContext: Context,
+    language: LearningLanguage,
+    appLanguage: AppLanguage,
+    profile: Profile?,
+    preferences: Preferences?,
+    activeTutor: TutorAvatarProfile,
+    sessionLabelOf: (Conversation) -> String,
+    withMicrophone: (() -> Unit) -> Unit,
+    onStartVoice: (initialCaptionsOn: Boolean, tutorId: String) -> Unit,
+    onBack: () -> Unit,
+    onLegacyExplain: (Message) -> Unit,
+    onAttach: () -> Unit,
+    onOpenAttachment: (Attachment) -> Unit,
+    onToast: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val conversation = chat?.conversation
+    val chatTutor = conversation?.tutorId?.let { TutorAvatarCatalog.resolve(it) } ?: activeTutor
+    val isAiFriendChat = conversation?.kind == ConversationKind.FreeTalk && !conversation.tutorId.isNullOrBlank()
+    val isBilingualFreeTalk = conversation?.kind == ConversationKind.FreeTalk &&
+        !isAiFriendChat &&
+        !conversation.levelCheck &&
+        preferences?.teachInTarget != true
+    val targetLanguageName = language.displayName(appLanguage)
+    val composerPlaceholder = if (isBilingualFreeTalk) {
+        stringResource(R.string.free_talk_composer_placeholder, targetLanguageName)
+    } else {
+        language.placeholder
+    }
+    val lastAssistantMsg = chat?.messages?.lastOrNull { !it.isUser && it.kind != "call_summary" }
+    val lastAssistantText = lastAssistantMsg?.text
+    val chatLangLevelLabel = "$targetLanguageName ${profile?.level ?: "B1"}"
+
+    LaunchedEffect(conversationId) {
+        if (chat == null) zunoViewModel.loadConversation(conversationId)
+        zunoViewModel.restoreDraft(conversationId)
+    }
+
+    // AI Friend interactive learning states (strictly scoped to isAiFriendChat)
+    var wordLookup by remember(conversationId) { mutableStateOf<ActiveWordLookupUi?>(null) }
+    var explainSheet by remember(conversationId) { mutableStateOf<AiFriendExplainUiState?>(null) }
+    var ideasPrompts by remember(conversationId, lastAssistantMsg?.id) { mutableStateOf<CoachPrompts?>(null) }
+    var ideasLoading by remember(conversationId, lastAssistantMsg?.id) { mutableStateOf(false) }
+
+    val voiceNoteRecorder = remember(localizedContext) { VoiceNoteRecorder(localizedContext) }
+    val isRecording by voiceNoteRecorder.isRecording.collectAsStateWithLifecycle()
+    val recordingElapsed by voiceNoteRecorder.elapsedSec.collectAsStateWithLifecycle()
+    val recordingBars by voiceNoteRecorder.liveBars.collectAsStateWithLifecycle()
+    var recordingTargetWord by remember(conversationId) { mutableStateOf<String?>(null) }
+    var recordingTargetCue by remember(conversationId) { mutableStateOf<String?>(null) }
+
+    val activeUrlKey by tts.activeUrlKey.collectAsStateWithLifecycle()
+    val urlPlaybackProgress by tts.urlPlaybackProgress.collectAsStateWithLifecycle()
+
+    DisposableEffect(conversationId) {
+        onDispose {
+            voiceNoteRecorder.cancel()
+        }
+    }
+
+    fun submitRecordedVoiceNote(recorded: com.zuno.ai.data.VoiceNoteRecordingResult?) {
+        val word = recordingTargetWord
+        val cue = recordingTargetCue
+        recordingTargetWord = null
+        recordingTargetCue = null
+        if (recorded == null) {
+            onToast(localizedContext.getString(R.string.aifriend_voice_note_too_short))
+            return
+        }
+        zunoViewModel.sendVoiceNote(
+            conversationId = conversationId,
+            audioFile = recorded.file,
+            durationSec = recorded.durationSec,
+            waveform = recorded.waveform,
+            targetWord = word,
+            pronunciationCue = cue,
+        )
+    }
+
+    val speakNormal: (String) -> Unit = { text ->
+        tts.speak(
+            text = text,
+            language = language.code,
+            nativeLanguage = appLanguage.code,
+            defaultLanguage = appLanguage.code.takeIf { isBilingualFreeTalk },
+            voiceKey = chatTutor.id,
+        )
+    }
+    val speakSlow: (String) -> Unit = { text ->
+        tts.speak(
+            text = text,
+            language = language.code,
+            nativeLanguage = appLanguage.code,
+            defaultLanguage = appLanguage.code.takeIf { isBilingualFreeTalk },
+            voiceKey = chatTutor.id,
+            slow = true,
+        )
+    }
+    val savePhrase: (String, String) -> Unit = { phrase, translation ->
+        if (phrase.isNotBlank()) {
+            zunoViewModel.captureVocabPhrases(
+                listOf(Triple(phrase, translation.takeIf { it.isNotBlank() }, chatTutor.displayName)),
+            ) {
+                toasts.show(
+                    ToastEvent(
+                        localizedContext.getString(R.string.chat_glossary_saved_toast, phrase),
+                        ToastIcon.Check,
+                    ),
+                )
+            }
+        }
+    }
+
+    ChatScreen(
+        title = conversation?.title.orEmpty(),
+        sessionLabel = conversation?.let(sessionLabelOf).orEmpty(),
+        messages = chat?.messages,
+        pendingText = chat?.pendingText,
+        pendingAttachments = chat?.pendingAttachments.orEmpty(),
+        drafts = drafts,
+        error = chat?.error,
+        placeholder = composerPlaceholder,
+        typingHint = typingHint,
+        menu = menu,
+        onBack = {
+            voiceNoteRecorder.cancel()
+            tts.stop()
+            onBack()
+        },
+        onRetryLoad = { zunoViewModel.loadConversation(conversationId) },
+        onSend = { text ->
+            wordLookup = null
+            zunoViewModel.send(conversationId, text)
+        },
+        onDraftChanged = { draftText ->
+            if (preferences?.suggestReplies != false) {
+                zunoViewModel.onDraftChanged(draftText, lastAssistantText, isAiFriend = isAiFriendChat)
+            }
+        },
+        savedDraft = { zunoViewModel.draftText(conversationId) },
+        onSaveDraft = { zunoViewModel.saveDraftText(conversationId, it) },
+        onStartVoice = {
+            if (chat?.pendingText == null) {
+                voiceNoteRecorder.cancel()
+                withMicrophone {
+                    val kind = chat?.conversation?.kind
+                    onStartVoice(
+                        kind == ConversationKind.Lesson || kind == ConversationKind.Roleplay,
+                        chatTutor.id,
+                    )
+                }
+            } else {
+                onToast(localizedContext.getString(R.string.chat_still_replying))
+            }
+        },
+        onListen = speakNormal,
+        onListenSlow = speakSlow,
+        onSaveGlossary = { entry ->
+            val parts = entry.split("—", " - ", limit = 2)
+            val phrase = parts.firstOrNull()?.trim().orEmpty()
+            val translation = parts.getOrNull(1)?.trim().orEmpty()
+            savePhrase(phrase, translation)
+        },
+        onSaveVocabPhrase = savePhrase,
+        onExplain = { message ->
+            if (isAiFriendChat) {
+                explainSheet = AiFriendExplainUiState(message = message, loaded = false)
+                scope.launch {
+                    val result = zunoViewModel.explainDetailed(message.id)
+                    val detailed = result.getOrNull()
+                    explainSheet = explainSheet?.takeIf { it.message.id == message.id }?.copy(
+                        structured = detailed?.structured,
+                        fallbackText = detailed?.explanation
+                            ?: result.exceptionOrNull()?.message
+                            ?: localizedContext.getString(R.string.explain_failed),
+                        loaded = true,
+                    )
+                }
+            } else {
+                onLegacyExplain(message)
+            }
+        },
+        onAttach = onAttach,
+        onRemoveAttachment = { zunoViewModel.removeAttachment(conversationId, it.localId) },
+        onRetryAttachment = { zunoViewModel.retryAttachment(conversationId, it.localId) },
+        onOpenAttachment = onOpenAttachment,
+        showTranslations = preferences?.showTranslations != false,
+        suggestRepliesEnabled = preferences?.suggestReplies != false,
+        levelLabel = profile?.level ?: "B1",
+        languageLevelLabel = chatLangLevelLabel,
+        targetLanguageName = targetLanguageName,
+        tutor = chatTutor,
+        isAiFriendChat = isAiFriendChat,
+        savedNormalizedPhrases = chat?.savedNormalizedPhrases.orEmpty(),
+        pendingVoiceNote = chat?.pendingVoiceNote,
+        activeWordLookup = wordLookup,
+        activeVoiceNoteId = activeUrlKey,
+        voiceNoteProgress = urlPlaybackProgress,
+        isRecordingVoiceNote = isRecording,
+        recordingTargetWord = recordingTargetWord,
+        recordingElapsedSec = recordingElapsed,
+        recordingLiveBars = recordingBars,
+        aiFriendIdeas = ideasPrompts,
+        aiFriendIdeasLoading = ideasLoading,
+        onRequestTranslation = { msg ->
+            scope.launch {
+                zunoViewModel.translateMessage(conversationId, msg.id)
+            }
+        },
+        onWordTapLookup = { msgId, word, range, sentence ->
+            val same = wordLookup?.messageId == msgId && wordLookup?.range == range
+            if (same) {
+                wordLookup = null
+            } else {
+                wordLookup = ActiveWordLookupUi(messageId = msgId, word = word, range = range, loading = true)
+                scope.launch {
+                    val res = zunoViewModel.lookupWordInSession(word, sentence, language.code)
+                    wordLookup = wordLookup?.takeIf { it.messageId == msgId && it.range == range }?.copy(
+                        loading = false,
+                        result = res,
+                    )
+                }
+            }
+        },
+        onDismissWordLookup = { wordLookup = null },
+        onStartPronunciationVoiceNote = { targetWord, cue ->
+            withMicrophone {
+                tts.stop()
+                recordingTargetWord = targetWord
+                recordingTargetCue = cue
+                val started = voiceNoteRecorder.start { autoResult ->
+                    submitRecordedVoiceNote(autoResult)
+                }
+                if (!started) {
+                    recordingTargetWord = null
+                    recordingTargetCue = null
+                    onToast(localizedContext.getString(R.string.aifriend_voice_note_too_short))
+                }
+            }
+        },
+        onCancelVoiceNoteRecording = {
+            voiceNoteRecorder.cancel()
+            recordingTargetWord = null
+            recordingTargetCue = null
+        },
+        onSendVoiceNoteRecording = {
+            submitRecordedVoiceNote(voiceNoteRecorder.stop())
+        },
+        onTogglePlayVoiceNote = { msgId, url ->
+            tts.togglePlayUrl(playbackKey = msgId, url = url)
+        },
+        onRequestAiFriendIdeas = {
+            if (ideasPrompts == null && !ideasLoading) {
+                ideasLoading = true
+                scope.launch {
+                    val loaded = zunoViewModel.loadAiFriendIdeas(
+                        conversationId = conversationId,
+                        lastAssistantMessageId = lastAssistantMsg?.id,
+                        tutorId = chatTutor.id,
+                        contextLabel = conversation?.title,
+                        lastLine = lastAssistantText,
+                    )
+                    ideasPrompts = loaded
+                    ideasLoading = false
+                }
+            }
+        },
+        modifier = modifier,
+    )
+
+    explainSheet?.let { sheet ->
+        AiFriendExplainSheet(
+            sourceText = sheet.message.text,
+            sourceTranslation = sheet.message.translation,
+            structured = sheet.structured,
+            fallbackText = sheet.fallbackText,
+            loaded = sheet.loaded,
+            savedNormalizedPhrases = chat?.savedNormalizedPhrases.orEmpty(),
+            onListen = speakNormal,
+            onListenSlow = speakSlow,
+            onSavePhrase = savePhrase,
+            onDismiss = { explainSheet = null },
+        )
+    }
 }

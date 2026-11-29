@@ -638,4 +638,26 @@
     <string name="vocab_sprint_next_phrase">Volgende zin</string>
     <string name="vocab_sprint_mastered_feedback">Beheerst · Volgende herhaling over %1$s</string>
     <string name="vocab_sprint_retry_feedback">%1$s · Teruggezet naar morgen</string>
+    <!-- AI Friend Chat Learning UX (`05b`) -->
+    <string name="aifriend_new_chat">Nieuwe chat</string>
+    <string name="aifriend_today_session">Vandaag · %1$s</string>
+    <string name="aifriend_action_translate">Vertaal</string>
+    <string name="aifriend_action_explain">Uitleggen</string>
+    <string name="aifriend_action_ideas">Ideeën</string>
+    <string name="aifriend_rescue_eyebrow">Probeer in het %1$s</string>
+    <string name="aifriend_clarification_example">Voorbeeld: “%1$s”</string>
+    <string name="aifriend_listen_example">Voorbeeld luisteren</string>
+    <string name="aifriend_save_short">Opslaan</string>
+    <string name="aifriend_saved">Opgeslagen</string>
+    <string name="aifriend_explain_how_it_works">Hoe het werkt</string>
+    <string name="aifriend_explain_key_phrases">Kernzinnen</string>
+    <string name="aifriend_explain_how_built">Zo is het opgebouwd</string>
+    <string name="aifriend_lookup_more_examples">Meer voorbeelden</string>
+    <string name="aifriend_lookup_loading">“%1$s” opzoeken…</string>
+    <string name="aifriend_pron_try_saying">Spreek het in</string>
+    <string name="aifriend_voice_note_say">Zeg “%1$s”</string>
+    <string name="aifriend_voice_note_recording">Opnemen…</string>
+    <string name="aifriend_voice_note_evaluating">Uitspraak beoordelen…</string>
+    <string name="aifriend_voice_note_too_short">Neem iets langer op</string>
+    <string name="aifriend_ideas_loading">Ideeën laden…</string>
 </resources>

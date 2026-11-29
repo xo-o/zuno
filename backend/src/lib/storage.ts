@@ -60,6 +60,17 @@ export async function headObject(key: string) {
   }
 }
 
+export async function putObjectBytes(key: string, bytes: Uint8Array | Buffer, contentType: string): Promise<void> {
+  await r2().send(
+    new PutObjectCommand({
+      Bucket: bucket(),
+      Key: key,
+      Body: bytes,
+      ContentType: contentType,
+    }),
+  );
+}
+
 export async function getObjectBytes(key: string): Promise<Buffer> {
   const object = await r2().send(new GetObjectCommand({ Bucket: bucket(), Key: key }));
   if (!object.Body) throw new Error(`Empty object ${key}`);

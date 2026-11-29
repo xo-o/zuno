@@ -3,7 +3,7 @@ import { and, desc, eq, exists, isNotNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
-import { chatReminder, chatReport, conversation, conversationDraft, message, roleplay, topic } from "../db/app-schema.js";
+import { chatReminder, chatReport, conversation, conversationDraft, message, roleplay, topic, vocabPhrase } from "../db/app-schema.js";
 import { db } from "../db/index.js";
 import {
   appendTranscript,
@@ -21,9 +21,17 @@ import { parseBody, rateLimit, requireAuth, type AuthEnv } from "../lib/http.js"
 import { CHAT_REMINDER_JOB, onTopicCompleted } from "../lib/notifications.js";
 import { getProfile, getProfileForLanguage } from "../lib/profile.js";
 import { serializeConversation, serializeMessage, serializeMessages, shareUrlOf, topicProgressLabel } from "../lib/serializers.js";
-import { explainGrammar, generateCallCoachingNotes, generateTypingHint } from "../lib/tutor.js";
+import { putObjectBytes } from "../lib/storage.js";
+import {
+  evaluatePronunciationVoiceNote,
+  explainGrammar,
+  explainMessageStructured,
+  generateCallCoachingNotes,
+  generateTypingHint,
+  translateMessageText,
+} from "../lib/tutor.js";
 import { resolveTutor, TUTOR_IDS } from "../lib/voices.js";
-import { sanitizeExtractedPhrase } from "./vocabulary.js";
+import { normalizeVocabPhrase, sanitizeExtractedPhrase } from "./vocabulary.js";
 
 const createSchema = z.object({
   kind: z.literal("freetalk").default("freetalk"),
@@ -63,7 +71,38 @@ const callSummarySchema = z.object({
 const hintSchema = z.object({
   text: z.string().trim().min(1).max(300),
   lastMessage: z.string().trim().max(600).optional(),
+  isAiFriend: z.boolean().optional(),
 });
+
+const VOICE_NOTE_MIMES: Record<string, string> = {
+  "audio/mp4": "m4a",
+  "audio/m4a": "m4a",
+  "audio/x-m4a": "m4a",
+  "audio/aac": "aac",
+  "audio/wav": "wav",
+  "audio/x-wav": "wav",
+  "audio/webm": "webm",
+  "audio/ogg": "ogg",
+};
+const MAX_VOICE_NOTE_BYTES = 5 * 1024 * 1024;
+const voiceNoteLimit = rateLimit({ windowMs: 60_000, max: 20 });
+
+function isAiFriendRow(row: { kind: string; tutorId: string | null | undefined }): boolean {
+  return row.kind === "freetalk" && Boolean(row.tutorId && row.tutorId.trim());
+}
+
+async function listSavedNormalizedPhrases(userId: string, language: string): Promise<string[]> {
+  const rows = await db
+    .select({ phrase: vocabPhrase.phrase, normalizedPhrase: vocabPhrase.normalizedPhrase })
+    .from(vocabPhrase)
+    .where(and(eq(vocabPhrase.userId, userId), eq(vocabPhrase.language, language)));
+  const set = new Set<string>();
+  for (const r of rows) {
+    const norm = r.normalizedPhrase?.trim() || normalizeVocabPhrase(r.phrase);
+    if (norm) set.add(norm);
+  }
+  return [...set];
+}
 const updateSchema = z
   .object({
     title: z.string().trim().min(1).max(80).optional(),
@@ -215,12 +254,20 @@ export const conversationRoutes = new Hono<AuthEnv>()
     );
   })
   .get("/:id", async (c) => {
-    const row = await requireConversation(c.get("user").id, c.req.param("id"));
+    const userId = c.get("user").id;
+    const row = await requireConversation(userId, c.req.param("id"));
     if (row.unreadCount > 0) {
       await db.update(conversation).set({ unreadCount: 0, lastReadAt: new Date() }).where(eq(conversation.id, row.id));
     }
-    const messages = await listMessages(row.id);
-    return c.json({ conversation: serializeConversation(row), messages: await serializeMessages(messages) });
+    const [messages, savedNormalizedPhrases] = await Promise.all([
+      listMessages(row.id),
+      isAiFriendRow(row) ? listSavedNormalizedPhrases(userId, row.language) : Promise.resolve([] as string[]),
+    ]);
+    return c.json({
+      conversation: serializeConversation(row),
+      messages: await serializeMessages(messages),
+      ...(isAiFriendRow(row) ? { savedNormalizedPhrases } : {}),
+    });
   })
   /** Rename and/or pin. A rename stops the tutor from auto-titling the chat. */
   .patch("/:id", async (c) => {
@@ -359,6 +406,108 @@ export const conversationRoutes = new Hono<AuthEnv>()
     }
     return c.json({ messages: await serializeMessages(saved) });
   })
+  .post("/:id/voice-note", voiceNoteLimit, async (c) => {
+    const userId = c.get("user").id;
+    const row = await requireConversation(userId, c.req.param("id"));
+    if (!isAiFriendRow(row)) {
+      throw new HTTPException(400, { message: "Voice note pronunciation practice is only available in AI Friend chats." });
+    }
+
+    const form = await c.req.formData().catch(() => {
+      throw new HTTPException(400, { message: "Expected multipart form data" });
+    });
+    const audioField = form.get("audio");
+    if (!(audioField instanceof File)) {
+      throw new HTTPException(400, { message: "Missing audio file" });
+    }
+    const rawMime = (audioField.type || "audio/mp4").split(";")[0].trim().toLowerCase();
+    const ext = VOICE_NOTE_MIMES[rawMime];
+    if (!ext) {
+      throw new HTTPException(415, { message: "Unsupported audio format" });
+    }
+    if (audioField.size === 0 || audioField.size > MAX_VOICE_NOTE_BYTES) {
+      throw new HTTPException(413, { message: "Voice note must be under 5 MB" });
+    }
+
+    const durationRaw = Number(form.get("durationSec") ?? 0);
+    const durationSec = Number.isFinite(durationRaw) ? Math.max(1, Math.min(30, Math.round(durationRaw))) : 1;
+    const targetWord = String(form.get("targetWord") ?? "").trim().slice(0, 120) || null;
+    const pronunciationCue = String(form.get("pronunciationCue") ?? "").trim().slice(0, 200) || null;
+
+    let waveform: number[] = [];
+    const waveformRaw = form.get("waveform");
+    if (typeof waveformRaw === "string" && waveformRaw.trim()) {
+      try {
+        const parsed = JSON.parse(waveformRaw);
+        if (Array.isArray(parsed)) {
+          waveform = parsed
+            .map((n) => Number(n))
+            .filter((n) => Number.isFinite(n))
+            .map((n) => Math.max(0.08, Math.min(1, Math.round(n * 100) / 100)))
+            .slice(0, 24);
+        }
+      } catch {
+        waveform = [];
+      }
+    }
+
+    const audioBytes = Buffer.from(await audioField.arrayBuffer());
+    const messageId = randomUUID();
+    const storageKey = `u/${userId}/vn/${messageId}.${ext}`;
+    const effectiveProfile = await getProfileForLanguage(userId, row.language);
+
+    const [evalResult] = await Promise.all([
+      evaluatePronunciationVoiceNote({
+        audioBytes,
+        mimeType: rawMime === "audio/m4a" || rawMime === "audio/x-m4a" ? "audio/mp4" : rawMime,
+        targetWord,
+        pronunciationCue,
+        profile: effectiveProfile,
+      }),
+      putObjectBytes(storageKey, audioBytes, rawMime).catch((err) => {
+        console.warn("Voice note R2 upload failed:", err);
+      }),
+    ]);
+
+    const [saved] = await db
+      .insert(message)
+      .values({
+        id: messageId,
+        conversationId: row.id,
+        role: "user",
+        kind: "voice_note",
+        text: evalResult.transcript.trim() || targetWord || "Voice note",
+        feedback: evalResult.feedback.trim(),
+        viaVoice: true,
+        metadata: {
+          feedbackKind: evalResult.feedbackKind,
+          voiceNote: {
+            storageKey,
+            mimeType: rawMime,
+            durationSec,
+            waveform,
+            ...(targetWord ? { targetWord } : {}),
+            score: evalResult.score,
+          },
+        },
+      })
+      .returning();
+
+    await db.update(conversation).set({ updatedAt: sql`now()` }).where(eq(conversation.id, row.id));
+    await recordPracticeActivity(userId, row.language, {
+      messagesCount: 1,
+      spokenSec: durationSec,
+    }).catch((err) => console.warn("recordPracticeActivity(voice-note) failed:", err));
+
+    return c.json(
+      {
+        userMessage: await serializeMessage({ ...saved, attachments: [] }),
+        score: evalResult.score,
+        passed: evalResult.passed,
+      },
+      201,
+    );
+  })
   .post("/:id/call-summary", async (c) => {
     const userId = c.get("user").id;
     const row = await requireConversation(userId, c.req.param("id"));
@@ -367,6 +516,7 @@ export const conversationRoutes = new Hono<AuthEnv>()
     const secs = body.durationSec % 60;
     const durationLabel = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
     const title = `${body.isVideo ? "Video call" : "Voice call"} · ${durationLabel} · Ended`;
+    const aiFriend = isAiFriendRow(row);
 
     const effectiveProfile = await getProfileForLanguage(userId, row.language);
     const tutor = row.tutorId
@@ -394,6 +544,8 @@ export const conversationRoutes = new Hono<AuthEnv>()
     let coachingTips: string[] = [];
     let phrases: Array<{ phrase: string; translation: string }> = [];
     let updatedTitle: string | null = null;
+    let followUpReply = "";
+    let followUpTranslation = "";
 
     if (turnsForNotes.length > 0) {
       try {
@@ -403,6 +555,7 @@ export const conversationRoutes = new Hono<AuthEnv>()
           tutorName: tutor.name,
           needsTitle,
           backfillTranslations: hasUntranslatedAssistant,
+          includeFollowUp: aiFriend,
         });
         coachingTips = notes.coachingTips.map((tip) => tip.trim()).filter(Boolean).slice(0, 3);
         const seen = new Set<string>();
@@ -417,6 +570,8 @@ export const conversationRoutes = new Hono<AuthEnv>()
         if (needsTitle && notes.title.trim()) {
           updatedTitle = notes.title.trim();
         }
+        followUpReply = notes.followUpReply.trim();
+        followUpTranslation = notes.followUpTranslation.trim();
         if (recentVoiceRows.length > 0 && notes.assistantTranslations.length > 0) {
           const sliceOffset = Math.max(0, recentVoiceRows.length - 30);
           await Promise.all(
@@ -453,6 +608,24 @@ export const conversationRoutes = new Hono<AuthEnv>()
       })
       .returning();
 
+    let followUpRow: (typeof message.$inferSelect) | null = null;
+    if (aiFriend && followUpReply) {
+      const [inserted] = await db
+        .insert(message)
+        .values({
+          id: randomUUID(),
+          conversationId: row.id,
+          role: "assistant",
+          kind: "text",
+          text: followUpReply,
+          translation: followUpTranslation || null,
+          viaVoice: false,
+          createdAt: sql`now() + interval '2 milliseconds'`,
+        })
+        .returning();
+      followUpRow = inserted ?? null;
+    }
+
     await db
       .update(conversation)
       .set({
@@ -468,7 +641,14 @@ export const conversationRoutes = new Hono<AuthEnv>()
         console.warn("recordPracticeActivity(call-summary) failed:", err),
       );
     }
-    return c.json({ message: await serializeMessage(saved), title: updatedTitle ?? row.title }, 201);
+    return c.json(
+      {
+        message: await serializeMessage(saved),
+        followUpMessage: followUpRow ? await serializeMessage(followUpRow) : null,
+        title: updatedTitle ?? row.title,
+      },
+      201,
+    );
   });
 
 /** Queues the "Topic complete" milestone once every lesson is done. */
@@ -522,21 +702,63 @@ export const messageRoutes = new Hono<AuthEnv>()
       with: { conversation: true },
     });
     if (!row || row.conversation.userId !== userId) throw new HTTPException(404, { message: "Message not found" });
-    if (row.explanation) return c.json({ explanation: row.explanation });
 
+    const aiFriend = isAiFriendRow(row.conversation);
+    if (aiFriend) {
+      let structured = row.explanationData ?? null;
+      let explanation = row.explanation ?? null;
+      if (!structured) {
+        const effectiveProfile = await getProfileForLanguage(userId, row.conversation.language);
+        const generated = await explainMessageStructured(row.text, row.translation, effectiveProfile);
+        structured = generated.structured;
+        explanation = generated.explanation;
+        await db
+          .update(message)
+          .set({ explanation, explanationData: structured })
+          .where(eq(message.id, row.id));
+      }
+      const savedSet = new Set(await listSavedNormalizedPhrases(userId, row.conversation.language));
+      return c.json({
+        explanation: explanation ?? structured.translation,
+        structured: {
+          ...structured,
+          keyPhrases: structured.keyPhrases.map((kp) => ({
+            ...kp,
+            alreadySaved: savedSet.has(normalizeVocabPhrase(kp.phrase)),
+          })),
+        },
+      });
+    }
+
+    if (row.explanation) return c.json({ explanation: row.explanation });
     const explanation = await explainGrammar(row.text, await getProfile(userId));
     await db.update(message).set({ explanation }).where(eq(message.id, row.id));
     return c.json({ explanation });
+  })
+  .post("/:id/translate", chatLimit, async (c) => {
+    const userId = c.get("user").id;
+    const row = await db.query.message.findFirst({
+      where: eq(message.id, c.req.param("id")),
+      with: { conversation: true },
+    });
+    if (!row || row.conversation.userId !== userId) throw new HTTPException(404, { message: "Message not found" });
+    if (row.translation && row.translation.trim()) {
+      return c.json({ translation: row.translation });
+    }
+    const effectiveProfile = await getProfileForLanguage(userId, row.conversation.language);
+    const translation = await translateMessageText(row.text, effectiveProfile);
+    await db.update(message).set({ translation }).where(eq(message.id, row.id));
+    return c.json({ translation });
   });
 
 export const tutorRoutes = new Hono<AuthEnv>()
   .use(requireAuth)
   .post("/hint", hintLimit, async (c) => {
     const userId = c.get("user").id;
-    const { text, lastMessage } = await parseBody(c, hintSchema);
+    const { text, lastMessage, isAiFriend } = await parseBody(c, hintSchema);
     const profile = await getProfile(userId);
     // "Suggest a reply" off: no live tips while typing.
     if (!profile.suggestReplies) return c.json({ hint: null });
-    return c.json({ hint: await generateTypingHint(text, profile, lastMessage) });
+    return c.json({ hint: await generateTypingHint(text, profile, lastMessage, { isAiFriend }) });
   });
 

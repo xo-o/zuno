@@ -169,6 +169,7 @@ export async function ensureRuntimeSchema(): Promise<void> {
       CREATE INDEX IF NOT EXISTS "lesson_session_checkpoint_topic_idx"
       ON "lesson_session_checkpoint" ("user_id", "topic_id", "status");
     `);
+    await pool.query(`ALTER TABLE "message" ADD COLUMN IF NOT EXISTS "explanation_data" jsonb;`);
 
     // One-time idempotent cleanup of legacy synthetic seed:* accounts, fake peer threads, and fake live room members.
     await pool.query(`UPDATE "live_room" SET "host_user_id" = NULL WHERE "source_kind" = 'system' AND "host_user_id" LIKE 'seed:%';`);

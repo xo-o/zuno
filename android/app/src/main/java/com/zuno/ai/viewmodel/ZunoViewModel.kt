@@ -22,6 +22,7 @@ import com.zuno.ai.data.DiscoverRoleplaysResult
 import com.zuno.ai.data.DiscoverTopic
 import com.zuno.ai.data.DiscoverTopicsResult
 import com.zuno.ai.data.DraftStore
+import com.zuno.ai.data.ExplainMessageResult
 import com.zuno.ai.data.JoinLiveRoomResult
 import com.zuno.ai.data.JoinPeerCallResult
 import com.zuno.ai.data.LeagueOverview
@@ -43,6 +44,8 @@ import com.zuno.ai.data.SystemNotificationItem
 import com.zuno.ai.data.VocabLibrary
 import com.zuno.ai.data.VocabPhrase
 import com.zuno.ai.data.VocabPreview
+import com.zuno.ai.data.VoiceNoteUi
+import com.zuno.ai.data.normalizeVocabPhraseKey
 import com.zuno.ai.data.WordLookupResult
 import com.zuno.ai.data.Conversation
 import com.zuno.ai.data.ConversationThread
@@ -98,6 +101,10 @@ data class ChatState(
     val pendingText: String? = null,
     /** Attachments sent with [pendingText], shown from their local previews until the reply lands. */
     val pendingAttachments: List<DraftAttachment> = emptyList(),
+    /** Learner pronunciation voice note currently being uploaded/evaluated (AI Friend Chat only). */
+    val pendingVoiceNote: VoiceNoteUi? = null,
+    /** Normalized saved vocabulary phrases hydrated from backend for instant `✓ Saved` pills. */
+    val savedNormalizedPhrases: Set<String> = emptySet(),
     val error: String? = null,
 )
 
@@ -1847,16 +1854,124 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         if (durationSec <= 0) return
         launchSafely(silent = true) {
-            val (saved, updatedTitle) = api.saveCallSummary(conversationId, durationSec, isVideo, turns)
+            val savedResult = api.saveCallSummary(conversationId, durationSec, isVideo, turns)
+            val appended = buildList {
+                add(savedResult.summaryMessage)
+                savedResult.followUpMessage?.let(::add)
+            }
             updateChat(conversationId) { state ->
-                val nextConv = if (!updatedTitle.isNullOrBlank()) state.conversation.copy(title = updatedTitle) else state.conversation
-                state.copy(conversation = nextConv, messages = state.messages + saved)
+                val nextConv = if (!savedResult.title.isNullOrBlank()) state.conversation.copy(title = savedResult.title) else state.conversation
+                state.copy(conversation = nextConv, messages = state.messages + appended)
             }
             // Refresh thread to pick up any server-backfilled translations on spoken assistant turns.
             runCatching { api.conversation(conversationId) }.onSuccess { cacheThread(it) }
             refreshRecent()
             loadChatsOverview(silent = true)
             refreshProfileStats()
+        }
+    }
+
+    /** Uploads & evaluates a pronunciation voice note inside an AI Friend Chat (`08 · Pronunciation`). */
+    fun sendVoiceNote(
+        conversationId: String,
+        audioFile: java.io.File,
+        durationSec: Int,
+        waveform: List<Float>,
+        targetWord: String? = null,
+        pronunciationCue: String? = null,
+        onDone: (Boolean) -> Unit = {},
+    ) {
+        val current = _chats.value[conversationId]
+        if (current == null || current.pendingVoiceNote != null) {
+            runCatching { audioFile.delete() }
+            onDone(false)
+            return
+        }
+        updateChat(conversationId) {
+            it.copy(
+                pendingVoiceNote = VoiceNoteUi(
+                    audioUrl = null,
+                    durationSec = durationSec,
+                    waveform = waveform,
+                    targetWord = targetWord,
+                ),
+                error = null,
+            )
+        }
+        viewModelScope.launch {
+            try {
+                val result = api.sendVoiceNote(
+                    conversationId = conversationId,
+                    audioFile = audioFile,
+                    durationSec = durationSec,
+                    waveform = waveform,
+                    targetWord = targetWord,
+                    pronunciationCue = pronunciationCue,
+                )
+                updateChat(conversationId) {
+                    it.copy(
+                        messages = it.messages + result.userMessage,
+                        pendingVoiceNote = null,
+                    )
+                }
+                refreshRecent()
+                refreshProfileStats()
+                onDone(true)
+            } catch (e: ApiException) {
+                handleAuth(e)
+                updateChat(conversationId) { it.copy(pendingVoiceNote = null, error = e.message) }
+                if (!e.unauthorized) e.message?.let { _messages.tryEmit(it) }
+                onDone(false)
+            } finally {
+                runCatching { audioFile.delete() }
+            }
+        }
+    }
+
+    /** Translates an AI Friend assistant message on-demand and caches it on the thread. */
+    suspend fun translateMessage(conversationId: String, messageId: String): Result<String> = try {
+        val translation = api.translateMessage(messageId)
+        if (translation.isNotBlank()) {
+            updateChat(conversationId) { state ->
+                state.copy(
+                    messages = state.messages.map { msg ->
+                        if (msg.id == messageId) msg.copy(translation = translation) else msg
+                    },
+                )
+            }
+        }
+        Result.success(translation)
+    } catch (e: ApiException) {
+        handleAuth(e)
+        Result.failure(e)
+    }
+
+    /** Cached per-(conversationId, lastAssistantMessageId) Coach Prompts for AI Friend `Ideas` button (`09`). */
+    private val aiFriendIdeasCache = mutableMapOf<String, CoachPrompts>()
+
+    suspend fun loadAiFriendIdeas(
+        conversationId: String,
+        lastAssistantMessageId: String?,
+        tutorId: String,
+        contextLabel: String?,
+        lastLine: String?,
+    ): CoachPrompts? {
+        val cacheKey = "$conversationId|${lastAssistantMessageId.orEmpty()}"
+        aiFriendIdeasCache[cacheKey]?.let { return it }
+        return try {
+            val prompts = api.coachPrompts(
+                mode = "ai_friend",
+                tutorId = tutorId,
+                contextLabel = contextLabel,
+                lastLine = lastLine,
+            )
+            if (prompts.answers.isNotEmpty() || prompts.followUps.isNotEmpty() || prompts.questions.isNotEmpty()) {
+                aiFriendIdeasCache[cacheKey] = prompts
+            }
+            prompts
+        } catch (e: ApiException) {
+            handleAuth(e)
+            null
         }
     }
 
@@ -2152,8 +2267,15 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         Result.failure(e)
     }
 
+    suspend fun explainDetailed(messageId: String): Result<ExplainMessageResult> = try {
+        Result.success(api.explainDetailed(messageId))
+    } catch (e: ApiException) {
+        handleAuth(e)
+        Result.failure(e)
+    }
+
     /** Debounced live tip for the composer; clears when the draft is too short. */
-    fun onDraftChanged(draft: String, lastMessage: String? = null) {
+    fun onDraftChanged(draft: String, lastMessage: String? = null, isAiFriend: Boolean = false) {
         hintJob?.cancel()
         val text = draft.trim()
         if (text.length < 4) {
@@ -2163,7 +2285,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         hintJob = viewModelScope.launch {
             delay(HINT_DEBOUNCE_MS)
             try {
-                _typingHint.value = api.typingHint(text, lastMessage)
+                _typingHint.value = api.typingHint(text, lastMessage, isAiFriend = isAiFriend)
             } catch (e: ApiException) {
                 handleAuth(e)
             }
@@ -2297,7 +2419,18 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         onDone: (List<VocabPhrase>) -> Unit = {},
     ) = runBusy {
         val saved = api.captureVocabPhrases(phrases)
+        val normNew = (saved.map { it.phrase } + phrases.map { it.first })
+            .map(::normalizeVocabPhraseKey)
+            .filter { it.isNotEmpty() }
+            .toSet()
         _savedVocabPhrases.update { it + saved.map { p -> p.phrase } }
+        if (normNew.isNotEmpty()) {
+            _chats.update { map ->
+                map.mapValues { (_, state) ->
+                    state.copy(savedNormalizedPhrases = state.savedNormalizedPhrases + normNew)
+                }
+            }
+        }
         loadVocabulary(silent = true)
         onDone(saved)
     }
@@ -2408,7 +2541,16 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun cacheThread(thread: ConversationThread) {
-        _chats.update { it + (thread.conversation.id to ChatState(thread.conversation, thread.messages)) }
+        _chats.update { current ->
+            val existingSaved = current[thread.conversation.id]?.savedNormalizedPhrases.orEmpty()
+            current + (
+                thread.conversation.id to ChatState(
+                    conversation = thread.conversation,
+                    messages = thread.messages,
+                    savedNormalizedPhrases = existingSaved + thread.savedNormalizedPhrases,
+                )
+            )
+        }
     }
 
     private fun updateChat(id: String, transform: (ChatState) -> ChatState) {

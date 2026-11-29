@@ -49,6 +49,14 @@ class CartesiaAudioPlayer(
     private val _isSpeaking = MutableStateFlow(false)
     val isSpeaking: StateFlow<Boolean> = _isSpeaking.asStateFlow()
 
+    private val _activeUrlKey = MutableStateFlow<String?>(null)
+    val activeUrlKey: StateFlow<String?> = _activeUrlKey.asStateFlow()
+
+    private val _urlPlaybackProgress = MutableStateFlow(0f)
+    val urlPlaybackProgress: StateFlow<Float> = _urlPlaybackProgress.asStateFlow()
+
+    private var progressJob: Job? = null
+
     fun setAvatarSpeechSink(sink: AvatarSpeechSink?) {
         avatarSpeechSink = sink
     }
@@ -172,14 +180,95 @@ class CartesiaAudioPlayer(
         }
     }
 
+    /** Plays a presigned voice note audio URL (or toggles stop if the same [playbackKey] is already playing). */
+    fun togglePlayUrl(
+        playbackKey: String,
+        url: String,
+        onFinished: (() -> Unit)? = null,
+    ) {
+        if (_activeUrlKey.value == playbackKey && _isSpeaking.value) {
+            stop()
+            onFinished?.invoke()
+            return
+        }
+        if (url.isBlank()) {
+            onFinished?.invoke()
+            return
+        }
+        stop()
+        _activeUrlKey.value = playbackKey
+        _urlPlaybackProgress.value = 0f
+        playJob = scope.launch {
+            try {
+                val file = withContext(Dispatchers.IO) {
+                    val hash = sha256("vn|$playbackKey")
+                    val cached = File(cacheRoot, "$hash.m4a")
+                    if (!cached.exists() || cached.length() == 0L) {
+                        val bytes = java.net.URL(url).openStream().use { it.readBytes() }
+                        if (bytes.isEmpty()) {
+                            cached.delete()
+                            return@withContext null
+                        }
+                        cached.writeBytes(bytes)
+                    }
+                    cached
+                } ?: run {
+                    _activeUrlKey.value = null
+                    _urlPlaybackProgress.value = 0f
+                    _isSpeaking.value = false
+                    onFinished?.invoke()
+                    return@launch
+                }
+
+                _isSpeaking.value = true
+                val mp = MediaPlayer().apply {
+                    setDataSource(file.absolutePath)
+                    setOnCompletionListener {
+                        releaseSafely(it)
+                        onFinished?.invoke()
+                    }
+                    setOnErrorListener { player, _, _ ->
+                        releaseSafely(player)
+                        onFinished?.invoke()
+                        true
+                    }
+                    prepare()
+                    start()
+                }
+                mediaPlayer = mp
+                progressJob?.cancel()
+                progressJob = scope.launch {
+                    while (mediaPlayer === mp) {
+                        val dur = runCatching { mp.duration }.getOrDefault(0)
+                        val pos = runCatching { mp.currentPosition }.getOrDefault(0)
+                        if (dur > 0) {
+                            _urlPlaybackProgress.value = (pos.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
+                        }
+                        kotlinx.coroutines.delay(50L)
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w("CartesiaAudioPlayer", "Voice note playback failed", e)
+                _activeUrlKey.value = null
+                _urlPlaybackProgress.value = 0f
+                _isSpeaking.value = false
+                onFinished?.invoke()
+            }
+        }
+    }
+
     fun stop() {
         playJob?.cancel()
         playJob = null
         wavSyncJob?.cancel()
         wavSyncJob = null
+        progressJob?.cancel()
+        progressJob = null
         mediaPlayer?.let(::releaseSafely)
         mediaPlayer = null
         _isSpeaking.value = false
+        _activeUrlKey.value = null
+        _urlPlaybackProgress.value = 0f
     }
 
     fun release() {
@@ -190,6 +279,8 @@ class CartesiaAudioPlayer(
     private fun releaseSafely(player: MediaPlayer) {
         wavSyncJob?.cancel()
         wavSyncJob = null
+        progressJob?.cancel()
+        progressJob = null
         runCatching {
             if (player.isPlaying) player.stop()
         }
@@ -197,6 +288,8 @@ class CartesiaAudioPlayer(
         if (mediaPlayer === player) {
             mediaPlayer = null
             _isSpeaking.value = false
+            _activeUrlKey.value = null
+            _urlPlaybackProgress.value = 0f
         }
     }
 

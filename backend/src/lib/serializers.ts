@@ -8,6 +8,7 @@ import type {
   topicLesson,
 } from "../db/app-schema.js";
 import { serializeAttachment, type AttachmentRow } from "./attachments.js";
+import { presignDownload } from "./storage.js";
 
 type TopicRow = typeof topic.$inferSelect;
 type LessonRow = typeof topicLesson.$inferSelect;
@@ -228,6 +229,26 @@ export function serializeConversation(row: typeof conversation.$inferSelect) {
 type MessageRow = typeof message.$inferSelect & { attachments?: AttachmentRow[] };
 
 export async function serializeMessage(row: MessageRow) {
+  let metadata: Record<string, unknown> | null = row.metadata ? { ...row.metadata } : null;
+  if (metadata && typeof metadata.voiceNote === "object" && metadata.voiceNote !== null) {
+    const vn = metadata.voiceNote as Record<string, unknown>;
+    const storageKey = typeof vn.storageKey === "string" ? vn.storageKey : "";
+    let audioUrl: string | null = typeof vn.audioUrl === "string" ? vn.audioUrl : null;
+    if (storageKey) {
+      try {
+        audioUrl = await presignDownload(storageKey, "voice-note.m4a");
+      } catch {
+        audioUrl = null;
+      }
+    }
+    metadata = {
+      ...metadata,
+      voiceNote: {
+        ...vn,
+        audioUrl,
+      },
+    };
+  }
   return {
     id: row.id,
     role: row.role,
@@ -238,7 +259,7 @@ export async function serializeMessage(row: MessageRow) {
     glossary: row.glossary ?? [],
     viaVoice: row.viaVoice,
     contextNote: row.contextNote,
-    metadata: row.metadata ?? null,
+    metadata,
     attachments: await Promise.all((row.attachments ?? []).map(serializeAttachment)),
     createdAt: row.createdAt.toISOString(),
   };

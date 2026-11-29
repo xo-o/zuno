@@ -43,7 +43,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.zuno.ai.R
 import com.zuno.ai.ui.theme.ZunoColors
@@ -107,17 +111,24 @@ fun ZunoAssistantBubble(
     senderLabel: String = "ZunoAI",
     onListen: (() -> Unit)? = null,
     onListenSlow: (() -> Unit)? = null,
+    onTranslate: (() -> Unit)? = null,
+    translateSelected: Boolean = false,
     onExplain: (() -> Unit)? = null,
     onListenGlossary: ((String) -> Unit)? = null,
     onSaveGlossary: ((String) -> Unit)? = null,
     listenLabel: String = stringResource(R.string.chat_action_listen),
     listenIcon: Int = R.drawable.zuno_ic_volume,
     listenSlowLabel: String = stringResource(R.string.voice_chip_speed_slow),
+    translateLabel: String = stringResource(R.string.aifriend_action_translate),
     explainLabel: String = stringResource(R.string.chat_action_explain_grammar),
     explainIcon: Int = R.drawable.zuno_ic_sparkles,
     contextNote: String? = null,
+    contextNoteAboveSender: Boolean = false,
     onContextClick: (() -> Unit)? = null,
     onWordTap: ((String) -> Unit)? = null,
+    onWordTapWithRange: ((String, IntRange) -> Unit)? = null,
+    highlightedWordRange: IntRange? = null,
+    belowBubbleContent: (@Composable () -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(
         topStart = ZunoRadius.xs,
@@ -125,112 +136,160 @@ fun ZunoAssistantBubble(
         bottomEnd = ZunoRadius.xl,
         bottomStart = ZunoRadius.xl,
     )
+    val wordTapEnabled = onWordTap != null || onWordTapWithRange != null
+    val displayText = remember(message, highlightedWordRange) {
+        val range = highlightedWordRange
+        if (range != null && range.first >= 0 && range.last < message.length && range.first <= range.last) {
+            buildAnnotatedString {
+                append(message.substring(0, range.first))
+                withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) {
+                    append(message.substring(range.first, range.last + 1))
+                }
+                if (range.last + 1 < message.length) {
+                    append(message.substring(range.last + 1))
+                }
+            }
+        } else {
+            null
+        }
+    }
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
+        verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
     ) {
-        if (showSender) {
-            Text(senderLabel, style = ZunoType.Micro, color = ZunoColors.TextTertiary)
-        }
-        if (!contextNote.isNullOrBlank()) {
-            ZunoContextStatus(contextNote, onClick = onContextClick)
-        }
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .zunoGlassSubtle(shape, borderBrush = SolidColor(ZunoColors.BorderDefault))
-                .padding(ZunoSpace.s16),
-            verticalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.Start,
+            verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
         ) {
-            if (onWordTap != null) {
-                var layoutResult by remember(message) { mutableStateOf<TextLayoutResult?>(null) }
-                Text(
-                    text = message,
-                    style = ZunoType.BodyMedium,
-                    color = ZunoColors.TextPrimary,
-                    onTextLayout = { layoutResult = it },
-                    modifier = Modifier.pointerInput(message, onWordTap) {
+            if (contextNoteAboveSender && !contextNote.isNullOrBlank()) {
+                ZunoContextStatus(contextNote, onClick = onContextClick)
+            }
+            if (showSender) {
+                Text(senderLabel, style = ZunoType.Micro, color = ZunoColors.TextTertiary)
+            }
+            if (!contextNoteAboveSender && !contextNote.isNullOrBlank()) {
+                ZunoContextStatus(contextNote, onClick = onContextClick)
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .zunoGlassSubtle(shape, borderBrush = SolidColor(ZunoColors.BorderDefault))
+                    .padding(ZunoSpace.s16),
+                verticalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
+            ) {
+                if (wordTapEnabled) {
+                    var layoutResult by remember(message) { mutableStateOf<TextLayoutResult?>(null) }
+                    val tapModifier = Modifier.pointerInput(message, onWordTap, onWordTapWithRange) {
                         detectTapGestures { offset ->
                             val layout = layoutResult ?: return@detectTapGestures
                             val charIdx = layout.getOffsetForPosition(offset)
-                            extractWordAtOffset(message, charIdx)?.let(onWordTap)
+                            val hit = extractWordWithRangeAtOffset(message, charIdx) ?: return@detectTapGestures
+                            onWordTapWithRange?.invoke(hit.first, hit.second)
+                            onWordTap?.invoke(hit.first)
                         }
-                    },
-                )
-            } else {
-                Text(message, style = ZunoType.BodyMedium, color = ZunoColors.TextPrimary)
-            }
-            if (!translation.isNullOrBlank()) {
-                ZunoGlassHairline()
-                Text(translation, style = ZunoType.BodySmall, color = ZunoColors.TextSecondary)
-            }
-            if (glossary.isNotEmpty()) {
-                val glossaryShape = RoundedCornerShape(ZunoRadius.md)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .zunoGlassSubtle(glossaryShape)
-                        .padding(horizontal = ZunoSpace.s12, vertical = ZunoSpace.s8),
-                    verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
-                ) {
-                    glossary.forEach { entry ->
-                        val headPhrase = entry.substringBefore("—").substringBefore(" - ").trim()
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .then(
-                                    if (onListenGlossary != null && headPhrase.isNotBlank()) {
-                                        Modifier.clickable(role = Role.Button) { onListenGlossary(headPhrase) }
-                                    } else {
-                                        Modifier
-                                    },
-                                ),
-                            horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = entry,
-                                style = ZunoType.FootnoteStrong,
-                                color = ZunoColors.TextSecondary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (onSaveGlossary != null) {
+                    }
+                    if (displayText != null) {
+                        Text(
+                            text = displayText,
+                            style = ZunoType.BodyMedium,
+                            color = ZunoColors.TextPrimary,
+                            onTextLayout = { layoutResult = it },
+                            modifier = tapModifier,
+                        )
+                    } else {
+                        Text(
+                            text = message,
+                            style = ZunoType.BodyMedium,
+                            color = ZunoColors.TextPrimary,
+                            onTextLayout = { layoutResult = it },
+                            modifier = tapModifier,
+                        )
+                    }
+                } else {
+                    Text(message, style = ZunoType.BodyMedium, color = ZunoColors.TextPrimary)
+                }
+                if (!translation.isNullOrBlank()) {
+                    ZunoGlassHairline()
+                    Text(translation, style = ZunoType.BodySmall, color = ZunoColors.TextSecondary)
+                }
+                if (glossary.isNotEmpty()) {
+                    val glossaryShape = RoundedCornerShape(ZunoRadius.md)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .zunoGlassSubtle(glossaryShape)
+                            .padding(horizontal = ZunoSpace.s12, vertical = ZunoSpace.s8),
+                        verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
+                    ) {
+                        glossary.forEach { entry ->
+                            val headPhrase = entry.substringBefore("—").substringBefore(" - ").trim()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .then(
+                                        if (onListenGlossary != null && headPhrase.isNotBlank()) {
+                                            Modifier.clickable(role = Role.Button) { onListenGlossary(headPhrase) }
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
+                                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
                                 Text(
-                                    text = stringResource(R.string.chat_glossary_save),
-                                    style = ZunoType.Micro,
-                                    color = ZunoColors.TextPrimary,
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(ZunoColors.SurfaceDefault)
-                                        .border(1.dp, ZunoColors.BorderDefault, CircleShape)
-                                        .clickable(role = Role.Button) { onSaveGlossary(entry) }
-                                        .padding(horizontal = ZunoSpace.s8, vertical = 4.dp),
+                                    text = entry,
+                                    style = ZunoType.FootnoteStrong,
+                                    color = ZunoColors.TextSecondary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
                                 )
+                                if (onSaveGlossary != null) {
+                                    Text(
+                                        text = stringResource(R.string.chat_glossary_save),
+                                        style = ZunoType.Micro,
+                                        color = ZunoColors.TextPrimary,
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(ZunoColors.SurfaceDefault)
+                                            .border(1.dp, ZunoColors.BorderDefault, CircleShape)
+                                            .clickable(role = Role.Button) { onSaveGlossary(entry) }
+                                            .padding(horizontal = ZunoSpace.s8, vertical = 4.dp),
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
         }
-        if (onListen != null || onListenSlow != null || onExplain != null) {
+        belowBubbleContent?.invoke()
+        if (onListen != null || onListenSlow != null || onTranslate != null || onExplain != null) {
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
+                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 onListen?.let { ZunoChip(listenLabel, it, leadingIcon = listenIcon) }
                 onListenSlow?.let { ZunoChip(listenSlowLabel, it, leadingIcon = R.drawable.zuno_ic_rotate_ccw_secondary) }
+                onTranslate?.let {
+                    ZunoChip(
+                        label = translateLabel,
+                        onClick = it,
+                        leadingIcon = R.drawable.zuno_ic_languages,
+                        selected = translateSelected,
+                    )
+                }
                 onExplain?.let { ZunoChip(explainLabel, it, leadingIcon = explainIcon) }
             }
         }
     }
 }
 
-/** Extracts the clean Unicode word under [offset] for mid-lesson tap-a-word lookup (UC-10). */
-internal fun extractWordAtOffset(text: String, offset: Int): String? {
+/** Extracts the clean Unicode word and its inclusive character range under [offset]. */
+internal fun extractWordWithRangeAtOffset(text: String, offset: Int): Pair<String, IntRange>? {
     if (text.isEmpty()) return null
     val idx = offset.coerceIn(0, text.lastIndex)
     if (!text[idx].isLetter()) return null
@@ -242,8 +301,15 @@ internal fun extractWordAtOffset(text: String, offset: Int): String? {
     while (end < text.length && (text[end].isLetter() || text[end] == '\'' || text[end] == '’' || text[end] == '-')) {
         end++
     }
-    return text.substring(start, end).trim('\'', '’', '-').takeIf { it.isNotEmpty() }
+    while (start < end && (text[start] == '\'' || text[start] == '’' || text[start] == '-')) start++
+    while (end > start && (text[end - 1] == '\'' || text[end - 1] == '’' || text[end - 1] == '-')) end--
+    if (start >= end) return null
+    return text.substring(start, end) to (start until end)
 }
+
+/** Extracts the clean Unicode word under [offset] for mid-lesson tap-a-word lookup (UC-10). */
+internal fun extractWordAtOffset(text: String, offset: Int): String? =
+    extractWordWithRangeAtOffset(text, offset)?.first
 
 /** Inline AI feedback under a user message (grammar, pronunciation). */
 @Composable
@@ -289,6 +355,9 @@ fun ZunoComposer(
     enabled: Boolean = true,
     attachments: (@Composable RowScope.() -> Unit)? = null,
     sendEnabled: Boolean = true,
+    leadingToolbarContent: (@Composable RowScope.() -> Unit)? = null,
+    keepVoiceButtonWithSend: Boolean = false,
+    inverseSendButton: Boolean = false,
 ) {
     val shape = RoundedCornerShape(ZunoRadius.xxl)
     Column(
@@ -352,22 +421,47 @@ fun ZunoComposer(
                     contentDescription = "Attach",
                 )
             }
+            leadingToolbarContent?.invoke(this)
             Spacer(Modifier.weight(1f))
-            if (value.isNotBlank() || attachments != null) {
+            val hasInput = value.isNotBlank() || attachments != null
+            if (hasInput) {
+                if (keepVoiceButtonWithSend) {
+                    ZunoIconButton(
+                        icon = R.drawable.zuno_ic_t_audio_lines,
+                        onClick = onVoice,
+                        style = ZunoIconButtonStyle.Ghost,
+                        size = ZunoIconButtonSize.Medium,
+                        tint = ZunoColors.IconPrimary,
+                        contentDescription = "Voice mode",
+                    )
+                }
                 val canSend = enabled && sendEnabled
                 Box(
                     modifier = Modifier
                         .size(40.dp)
                         .alpha(if (canSend) 1f else 0.4f)
-                        .zunoGlassElevated(
-                            CircleShape,
-                            fillColor = ZunoColors.SurfaceStronger,
-                            borderBrush = SolidColor(ZunoColors.BorderDefault),
+                        .then(
+                            if (inverseSendButton) {
+                                Modifier
+                                    .clip(CircleShape)
+                                    .background(ZunoColors.SurfaceInverse, CircleShape)
+                            } else {
+                                Modifier.zunoGlassElevated(
+                                    CircleShape,
+                                    fillColor = ZunoColors.SurfaceStronger,
+                                    borderBrush = SolidColor(ZunoColors.BorderDefault),
+                                )
+                            },
                         )
                         .clickable(enabled = canSend, role = Role.Button, onClick = onSend),
                     contentAlignment = Alignment.Center,
                 ) {
-                    ZunoIcon(R.drawable.zuno_ic_arrow_up, 20.dp, contentDescription = "Send")
+                    ZunoIcon(
+                        icon = if (inverseSendButton) R.drawable.zuno_ic_arrow_up_inverse else R.drawable.zuno_ic_arrow_up,
+                        size = 20.dp,
+                        tint = if (inverseSendButton) ZunoColors.IconOnInverse else ZunoColors.IconPrimary,
+                        contentDescription = "Send",
+                    )
                 }
             } else {
                 ZunoIconButton(

@@ -498,6 +498,47 @@ export const schedule = pgTable(
   (table) => [index("schedule_userId_idx").on(table.userId)],
 );
 
+export type StructuredExplanation = {
+  sentenceSegments: Array<{ text: string; highlight: boolean }>;
+  translation: string;
+  keyPhrases: Array<{ phrase: string; meaning: string }>;
+  patterns: Array<{
+    parts: Array<{ text: string; isSlot: boolean; muted?: boolean }>;
+    explanation: string;
+  }>;
+};
+
+export type AiFriendLearningCard =
+  | {
+      type: "rescue";
+      targetLanguageLabel?: string;
+      phrase: string;
+      translation: string;
+    }
+  | {
+      type: "clarification";
+      term: string;
+      meaning: string;
+      usageNote: string;
+      example: string;
+      exampleTranslation?: string;
+    }
+  | {
+      type: "pronunciation";
+      targetWord: string;
+      syllables: Array<{ text: string; stressed: boolean }>;
+      cue: string;
+    };
+
+export type VoiceNoteMetadata = {
+  storageKey: string;
+  mimeType: string;
+  durationSec: number;
+  waveform: number[];
+  targetWord?: string;
+  score?: number;
+};
+
 export const message = pgTable(
   "message",
   {
@@ -506,12 +547,13 @@ export const message = pgTable(
       .notNull()
       .references(() => conversation.id, { onDelete: "cascade" }),
     role: text("role", { enum: ["user", "assistant"] }).notNull(),
-    kind: text("kind", { enum: ["text", "call_summary"] }).default("text").notNull(),
+    kind: text("kind", { enum: ["text", "call_summary", "voice_note"] }).default("text").notNull(),
     text: text("text").notNull(),
     translation: text("translation"),
     feedback: text("feedback"),
     glossary: jsonb("glossary").$type<string[]>(),
     explanation: text("explanation"),
+    explanationData: jsonb("explanation_data").$type<StructuredExplanation>(),
     viaVoice: boolean("via_voice").default(false).notNull(),
     /** Short "Read menu photo · 4 items found" line shown above replies to messages with attachments. */
     contextNote: text("context_note"),

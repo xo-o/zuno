@@ -400,13 +400,21 @@ data class LessonCheckpointAckUi(
     val summaryText: String,
 )
 
+data class WordLookupExample(
+    val sentence: String,
+    val translation: String,
+)
+
 data class WordLookupResult(
     val word: String,
     val lemma: String,
     val partOfSpeech: String,
     val translation: String,
+    val grammarNote: String = "",
+    val inflectionNote: String = "",
     val exampleSentence: String,
     val exampleTranslation: String,
+    val moreExamples: List<WordLookupExample> = emptyList(),
     val syllableStress: String,
     val alreadySaved: Boolean,
     val savedVocabId: String? = null,
@@ -693,6 +701,95 @@ data class SuggestedReply(
     val translation: String,
 )
 
+data class PronunciationSyllable(
+    val text: String,
+    val stressed: Boolean = false,
+)
+
+sealed interface AiFriendLearningCard {
+    data class Rescue(
+        val targetLanguageLabel: String,
+        val phrase: String,
+        val translation: String,
+    ) : AiFriendLearningCard
+
+    data class Clarification(
+        val term: String,
+        val meaning: String,
+        val usageNote: String,
+        val example: String,
+        val exampleTranslation: String = "",
+    ) : AiFriendLearningCard
+
+    data class Pronunciation(
+        val targetWord: String,
+        val syllables: List<PronunciationSyllable>,
+        val cue: String,
+    ) : AiFriendLearningCard
+}
+
+data class VoiceNoteUi(
+    val audioUrl: String?,
+    val durationSec: Int,
+    val waveform: List<Float>,
+    val targetWord: String? = null,
+    val score: Int? = null,
+)
+
+data class ExplainSentenceSegment(
+    val text: String,
+    val highlight: Boolean,
+)
+
+data class ExplainKeyPhrase(
+    val phrase: String,
+    val meaning: String,
+    val alreadySaved: Boolean = false,
+)
+
+data class ExplainPatternPart(
+    val text: String,
+    val isSlot: Boolean,
+    val muted: Boolean = false,
+)
+
+data class ExplainPattern(
+    val parts: List<ExplainPatternPart>,
+    val explanation: String,
+)
+
+data class StructuredExplanation(
+    val sentenceSegments: List<ExplainSentenceSegment>,
+    val translation: String,
+    val keyPhrases: List<ExplainKeyPhrase>,
+    val patterns: List<ExplainPattern>,
+)
+
+data class ExplainMessageResult(
+    val explanation: String,
+    val structured: StructuredExplanation? = null,
+)
+
+data class CallSummarySaveResult(
+    val summaryMessage: Message,
+    val followUpMessage: Message? = null,
+    val title: String? = null,
+)
+
+data class VoiceNoteUploadResult(
+    val userMessage: Message,
+    val score: Int = 0,
+    val passed: Boolean = false,
+)
+
+/** Matches backend `normalizeVocabPhrase` for instant saved-state hydration on AI Friend cards. */
+fun normalizeVocabPhraseKey(raw: String): String =
+    raw
+        .replace(Regex("^[\\s“”\"«»'‘’`¿¡.,!?;:()\\[\\]]+|[\\s“”\"«»'‘’`.,!?;:()\\[\\]]+$"), "")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+        .lowercase()
+
 data class Message(
     val id: String,
     val isUser: Boolean,
@@ -710,12 +807,22 @@ data class Message(
     val callCoachingTips: List<String> = emptyList(),
     val callPhrases: List<CallNotePhrase> = emptyList(),
     val suggestedReplies: List<SuggestedReply> = emptyList(),
+    /** AI Friend Chat only: "praise" | "correction" | "none". */
+    val feedbackKind: String = "none",
+    /** AI Friend Chat only: optional structured learning card under assistant reply. */
+    val learningCard: AiFriendLearningCard? = null,
+    /** AI Friend Chat only: recorded learner pronunciation voice note. */
+    val voiceNote: VoiceNoteUi? = null,
 )
 
 /** A presigned R2 upload for a newly created attachment. */
 data class UploadTicket(val attachment: Attachment, val uploadUrl: String)
 
-data class ConversationThread(val conversation: Conversation, val messages: List<Message>)
+data class ConversationThread(
+    val conversation: Conversation,
+    val messages: List<Message>,
+    val savedNormalizedPhrases: Set<String> = emptySet(),
+)
 
 data class SendResult(
     val conversation: Conversation,
@@ -1196,6 +1303,92 @@ internal fun JSONObject.toUploadTicket() = UploadTicket(
     uploadUrl = getString("uploadUrl"),
 )
 
+internal fun JSONObject.toAiFriendLearningCard(): AiFriendLearningCard? {
+    val type = optString("type").trim()
+    return when (type) {
+        "rescue" -> {
+            val phrase = optString("phrase").trim()
+            if (phrase.isBlank()) null
+            else AiFriendLearningCard.Rescue(
+                targetLanguageLabel = optString("targetLanguageLabel").trim(),
+                phrase = phrase,
+                translation = optString("translation").trim(),
+            )
+        }
+        "clarification" -> {
+            val term = optString("term").trim()
+            val meaning = optString("meaning").trim()
+            if (term.isBlank() || meaning.isBlank()) null
+            else AiFriendLearningCard.Clarification(
+                term = term,
+                meaning = meaning,
+                usageNote = optString("usageNote").trim(),
+                example = optString("example").trim(),
+                exampleTranslation = optString("exampleTranslation").trim(),
+            )
+        }
+        "pronunciation" -> {
+            val word = optString("targetWord").trim()
+            val syllables = optJSONArray("syllables")?.objects()?.mapNotNull { s ->
+                val txt = s.optString("text").trim()
+                if (txt.isNotBlank()) PronunciationSyllable(txt, s.optBoolean("stressed", false)) else null
+            }.orEmpty()
+            val cue = optString("cue").trim()
+            if (word.isBlank() && syllables.isEmpty()) null
+            else AiFriendLearningCard.Pronunciation(
+                targetWord = word,
+                syllables = syllables,
+                cue = cue,
+            )
+        }
+        else -> null
+    }
+}
+
+internal fun JSONObject.toVoiceNoteUi(): VoiceNoteUi? {
+    val durationSec = optInt("durationSec", 0).coerceAtLeast(1)
+    val barsArr = optJSONArray("waveform")
+    val waveform = if (barsArr != null) {
+        List(barsArr.length()) { barsArr.optDouble(it, 0.3).toFloat().coerceIn(0.08f, 1f) }
+    } else {
+        emptyList()
+    }
+    return VoiceNoteUi(
+        audioUrl = optStringOrNull("audioUrl"),
+        durationSec = durationSec,
+        waveform = waveform,
+        targetWord = optStringOrNull("targetWord"),
+        score = if (has("score") && !isNull("score")) optInt("score") else null,
+    )
+}
+
+internal fun JSONObject.toStructuredExplanation(): StructuredExplanation? {
+    val segments = optJSONArray("sentenceSegments")?.objects()?.mapNotNull { s ->
+        val text = s.optString("text")
+        if (text.isNotEmpty()) ExplainSentenceSegment(text, s.optBoolean("highlight", false)) else null
+    }.orEmpty()
+    if (segments.isEmpty()) return null
+    val keyPhrases = optJSONArray("keyPhrases")?.objects()?.mapNotNull { kp ->
+        val phrase = kp.optString("phrase").trim()
+        val meaning = kp.optString("meaning").trim()
+        if (phrase.isNotBlank()) ExplainKeyPhrase(phrase, meaning, kp.optBoolean("alreadySaved", false)) else null
+    }.orEmpty()
+    val patterns = optJSONArray("patterns")?.objects()?.mapNotNull { p ->
+        val parts = p.optJSONArray("parts")?.objects()?.mapNotNull { part ->
+            val t = part.optString("text").trim()
+            if (t.isNotBlank()) ExplainPatternPart(t, part.optBoolean("isSlot", false), part.optBoolean("muted", false)) else null
+        }.orEmpty()
+        val explanation = p.optString("explanation").trim()
+        if (parts.isNotEmpty()) ExplainPattern(parts, explanation) else null
+    }.orEmpty()
+    return StructuredExplanation(
+        sentenceSegments = segments,
+        translation = optString("translation").trim(),
+        keyPhrases = keyPhrases,
+        patterns = patterns,
+    )
+}
+
 internal fun JSONObject.toMessage(): Message {
     val glossary = optJSONArray("glossary")
     val meta = optJSONObject("metadata")
@@ -1212,6 +1405,10 @@ internal fun JSONObject.toMessage(): Message {
         val tr = obj.optString("translation").trim()
         if (p.isNotBlank()) SuggestedReply(p, tr) else null
     }.orEmpty()
+    val feedbackKind = meta?.optString("feedbackKind")?.takeIf { it.isNotBlank() }
+        ?: if (!optStringOrNull("feedback").isNullOrBlank()) "praise" else "none"
+    val learningCard = meta?.optJSONObject("learningCard")?.toAiFriendLearningCard()
+    val voiceNote = meta?.optJSONObject("voiceNote")?.toVoiceNoteUi()
     return Message(
         id = getString("id"),
         isUser = optString("role") == "user",
@@ -1228,13 +1425,29 @@ internal fun JSONObject.toMessage(): Message {
         callCoachingTips = coachingTips,
         callPhrases = callPhrases,
         suggestedReplies = suggestedReplies,
+        feedbackKind = feedbackKind,
+        learningCard = learningCard,
+        voiceNote = voiceNote,
     )
 }
 
-internal fun JSONObject.toThread() = ConversationThread(
-    conversation = getJSONObject("conversation").toConversation(),
-    messages = getJSONArray("messages").objects().map { it.toMessage() },
-)
+internal fun JSONObject.toThread(): ConversationThread {
+    val savedArr = optJSONArray("savedNormalizedPhrases")
+    val saved = if (savedArr != null) {
+        buildSet {
+            for (i in 0 until savedArr.length()) {
+                savedArr.optString(i).trim().takeIf { it.isNotEmpty() }?.let(::add)
+            }
+        }
+    } else {
+        emptySet()
+    }
+    return ConversationThread(
+        conversation = getJSONObject("conversation").toConversation(),
+        messages = getJSONArray("messages").objects().map { it.toMessage() },
+        savedNormalizedPhrases = saved,
+    )
+}
 
 internal fun JSONObject.toSendResult() = SendResult(
     conversation = getJSONObject("conversation").toConversation(),
@@ -1483,8 +1696,15 @@ internal fun JSONObject.toWordLookupResult() = WordLookupResult(
     lemma = optString("lemma"),
     partOfSpeech = optString("partOfSpeech"),
     translation = optString("translation"),
+    grammarNote = optString("grammarNote"),
+    inflectionNote = optString("inflectionNote"),
     exampleSentence = optString("exampleSentence"),
     exampleTranslation = optString("exampleTranslation"),
+    moreExamples = optJSONArray("moreExamples")?.objects()?.mapNotNull { ex ->
+        val s = ex.optString("sentence").trim()
+        val t = ex.optString("translation").trim()
+        if (s.isNotBlank()) WordLookupExample(s, t) else null
+    }.orEmpty(),
     syllableStress = optString("syllableStress"),
     alreadySaved = optBoolean("alreadySaved", false),
     savedVocabId = optStringOrNull("savedVocabId"),

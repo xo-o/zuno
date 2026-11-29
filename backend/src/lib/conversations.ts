@@ -152,6 +152,19 @@ export async function sendUserMessage(
     tutorId: row.tutorId,
   });
 
+  const isAiFriend = row.kind === "freetalk" && Boolean(row.tutorId && row.tutorId.trim());
+  const userMetadata: Record<string, unknown> | null =
+    isAiFriend && reply.feedbackKind !== "none"
+      ? { feedbackKind: reply.feedbackKind }
+      : null;
+  const assistantMetadata: Record<string, unknown> = {};
+  if (reply.suggestedReplies.length > 0) {
+    assistantMetadata.suggestedReplies = reply.suggestedReplies;
+  }
+  if (isAiFriend && reply.learningCard) {
+    assistantMetadata.learningCard = reply.learningCard;
+  }
+
   const { userMessage, assistantMessage, linked } = await db.transaction(async (tx) => {
     const [userMessage, assistantMessage] = await tx
       .insert(message)
@@ -163,6 +176,7 @@ export async function sendUserMessage(
           text,
           feedback: reply.feedback.trim() || null,
           viaVoice,
+          metadata: userMetadata,
           createdAt: sql`now()`,
         },
         {
@@ -173,7 +187,7 @@ export async function sendUserMessage(
           translation: stripLangTags(reply.translation).trim() || null,
           glossary: reply.glossary,
           contextNote: attachments.length ? reply.contextNote.trim() || null : null,
-          metadata: reply.suggestedReplies.length > 0 ? { suggestedReplies: reply.suggestedReplies } : null,
+          metadata: Object.keys(assistantMetadata).length > 0 ? assistantMetadata : null,
           createdAt: sql`now() + interval '1 millisecond'`,
         },
       ])

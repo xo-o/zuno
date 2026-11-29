@@ -6,12 +6,14 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -609,7 +611,7 @@ class ZunoApi(
         durationSec: Int,
         isVideo: Boolean,
         turns: List<Pair<Boolean, String>> = emptyList(),
-    ): Pair<Message, String?> {
+    ): CallSummarySaveResult {
         val body = JSONObject()
             .put("durationSec", durationSec)
             .put("isVideo", isVideo)
@@ -622,7 +624,39 @@ class ZunoApi(
         }
         val res = send("POST", "/conversations/$conversationId/call-summary", body)
         val title = if (res.isNull("title")) null else res.optString("title").takeIf { it.isNotBlank() }
-        return res.getJSONObject("message").toMessage() to title
+        val followUp = res.optJSONObject("followUpMessage")?.toMessage()
+        return CallSummarySaveResult(
+            summaryMessage = res.getJSONObject("message").toMessage(),
+            followUpMessage = followUp,
+            title = title,
+        )
+    }
+
+    suspend fun sendVoiceNote(
+        conversationId: String,
+        audioFile: File,
+        durationSec: Int,
+        waveform: List<Float>,
+        targetWord: String? = null,
+        pronunciationCue: String? = null,
+    ): VoiceNoteUploadResult {
+        val builder = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart(
+                "audio",
+                audioFile.name,
+                audioFile.asRequestBody("audio/mp4".toMediaType()),
+            )
+            .addFormDataPart("durationSec", durationSec.toString())
+            .addFormDataPart("waveform", JSONArray(waveform.map { it.toDouble() }).toString())
+        targetWord?.takeIf { it.isNotBlank() }?.let { builder.addFormDataPart("targetWord", it) }
+        pronunciationCue?.takeIf { it.isNotBlank() }?.let { builder.addFormDataPart("pronunciationCue", it) }
+        val res = execute(request("/conversations/$conversationId/voice-note").post(builder.build()).build())
+        return VoiceNoteUploadResult(
+            userMessage = res.getJSONObject("userMessage").toMessage(),
+            score = res.optInt("score", 0),
+            passed = res.optBoolean("passed", false),
+        )
     }
 
     // Unified Chats, Peer Messaging & 1:1 Call Rooms
@@ -710,9 +744,25 @@ class ZunoApi(
     suspend fun explain(messageId: String): String =
         send("POST", "/messages/$messageId/explain").optString("explanation")
 
-    suspend fun typingHint(text: String, lastMessage: String? = null): String? {
+    suspend fun explainDetailed(messageId: String): ExplainMessageResult {
+        val res = send("POST", "/messages/$messageId/explain")
+        return ExplainMessageResult(
+            explanation = res.optString("explanation"),
+            structured = res.optJSONObject("structured")?.toStructuredExplanation(),
+        )
+    }
+
+    suspend fun translateMessage(messageId: String): String =
+        send("POST", "/messages/$messageId/translate").optString("translation").trim()
+
+    suspend fun typingHint(
+        text: String,
+        lastMessage: String? = null,
+        isAiFriend: Boolean = false,
+    ): String? {
         val body = JSONObject().put("text", text)
         lastMessage?.takeIf { it.isNotBlank() }?.let { body.put("lastMessage", it) }
+        if (isAiFriend) body.put("isAiFriend", true)
         return send("POST", "/tutor/hint", body).let {
             if (it.isNull("hint")) null else it.optString("hint").takeIf(String::isNotBlank)
         }

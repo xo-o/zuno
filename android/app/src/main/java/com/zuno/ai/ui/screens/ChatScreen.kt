@@ -45,11 +45,24 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.zuno.ai.R
+import com.zuno.ai.data.AiFriendLearningCard
 import com.zuno.ai.data.Attachment
+import com.zuno.ai.data.CoachPrompts
 import com.zuno.ai.data.Message
 import com.zuno.ai.data.SuggestedReply
+import com.zuno.ai.data.VoiceNoteUi
+import com.zuno.ai.data.WordLookupResult
+import com.zuno.ai.data.normalizeVocabPhraseKey
 import com.zuno.ai.avatar.catalog.LocalActiveTutor
 import com.zuno.ai.avatar.model.TutorAvatarProfile
+import com.zuno.ai.ui.components.AiFriendClarificationCard
+import com.zuno.ai.ui.components.AiFriendFeedbackPill
+import com.zuno.ai.ui.components.AiFriendGlossaryCard
+import com.zuno.ai.ui.components.AiFriendPronunciationCard
+import com.zuno.ai.ui.components.AiFriendRescueCard
+import com.zuno.ai.ui.components.AiFriendVoiceNoteBubble
+import com.zuno.ai.ui.components.AiFriendVoiceRecorderBar
+import com.zuno.ai.ui.components.AiFriendWordLookupCard
 import com.zuno.ai.ui.components.ZunoAiTutorAvatar
 import com.zuno.ai.ui.components.ZunoAssistantBubble
 import com.zuno.ai.ui.components.ZunoButton
@@ -68,6 +81,7 @@ import com.zuno.ai.ui.components.ZunoMenuAction
 import com.zuno.ai.ui.components.ZunoOverflowMenu
 import com.zuno.ai.ui.components.ZunoSessionStart
 import com.zuno.ai.ui.components.ZunoSheet
+import com.zuno.ai.ui.components.ZunoTabbedCoachCard
 import com.zuno.ai.ui.components.ZunoIconButtonSize
 import com.zuno.ai.ui.components.ZunoIconButtonStyle
 import com.zuno.ai.ui.components.ZunoTutorHint
@@ -83,7 +97,15 @@ import com.zuno.ai.ui.theme.zunoLayout
 import com.zuno.ai.viewmodel.DraftAttachment
 import com.zuno.ai.viewmodel.DraftUploadState
 
-/** Free Talk / roleplay / lesson conversation. The mic opens voice mode ([VoiceModeScreen]) for it. */
+data class ActiveWordLookupUi(
+    val messageId: String,
+    val word: String,
+    val range: IntRange,
+    val loading: Boolean,
+    val result: WordLookupResult? = null,
+)
+
+/** Free Talk / roleplay / lesson / AI Friend conversation. The mic opens voice mode ([VoiceModeScreen]) for it. */
 @Composable
 fun ChatScreen(
     title: String,
@@ -111,24 +133,50 @@ fun ChatScreen(
     onRetryAttachment: (DraftAttachment) -> Unit,
     onOpenAttachment: (Attachment) -> Unit,
     modifier: Modifier = Modifier,
-    /** Preferences · Show translations. */
+    /** Preferences · Show translations (non-AI-Friend chats). */
     showTranslations: Boolean = true,
-    /** Preferences · Suggest replies (shows collapsible Reply ideas above composer). */
+    /** Preferences · Suggest replies. */
     suggestRepliesEnabled: Boolean = true,
     levelLabel: String = "B1",
     languageLevelLabel: String = levelLabel,
+    targetLanguageName: String = "",
     /** AI persona for this thread (defaults to user's active tutor; overridden for Chats AI Friends). */
     tutor: TutorAvatarProfile = LocalActiveTutor.current,
+    /** Strictly enables `05b · AI Friend Chat — All Cases & Learning UX` for AI Friends Chat ONLY. */
+    isAiFriendChat: Boolean = false,
+    savedNormalizedPhrases: Set<String> = emptySet(),
+    pendingVoiceNote: VoiceNoteUi? = null,
+    activeWordLookup: ActiveWordLookupUi? = null,
+    activeVoiceNoteId: String? = null,
+    voiceNoteProgress: Float = 0f,
+    isRecordingVoiceNote: Boolean = false,
+    recordingTargetWord: String? = null,
+    recordingElapsedSec: Int = 0,
+    recordingLiveBars: List<Float> = emptyList(),
+    aiFriendIdeas: CoachPrompts? = null,
+    aiFriendIdeasLoading: Boolean = false,
     onListenSlow: ((String) -> Unit)? = null,
     onSaveGlossary: ((String) -> Unit)? = null,
     onSaveVocabPhrase: ((String, String) -> Unit)? = null,
+    onRequestTranslation: ((Message) -> Unit)? = null,
+    onWordTapLookup: ((messageId: String, word: String, range: IntRange, sentence: String) -> Unit)? = null,
+    onDismissWordLookup: (() -> Unit)? = null,
+    onStartPronunciationVoiceNote: ((targetWord: String, cue: String) -> Unit)? = null,
+    onCancelVoiceNoteRecording: (() -> Unit)? = null,
+    onSendVoiceNoteRecording: (() -> Unit)? = null,
+    onTogglePlayVoiceNote: ((messageId: String, audioUrl: String) -> Unit)? = null,
+    onRequestAiFriendIdeas: (() -> Unit)? = null,
 ) {
     val listState = rememberLazyListState()
     var activeCallNotes by remember { mutableStateOf<Message?>(null) }
     var showReplyIdeas by rememberSaveable { mutableStateOf(true) }
+    var ideasCardOpen by rememberSaveable { mutableStateOf(false) }
+    var revealedTranslations by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var composerDraft by rememberSaveable { mutableStateOf(savedDraft()) }
+    val composerFocusRequester = remember { FocusRequester() }
 
-    val latestSuggestedReplies = remember(messages, suggestRepliesEnabled) {
-        if (!suggestRepliesEnabled) {
+    val latestSuggestedReplies = remember(messages, suggestRepliesEnabled, isAiFriendChat) {
+        if (!suggestRepliesEnabled || isAiFriendChat) {
             emptyList()
         } else {
             messages.orEmpty()
@@ -139,12 +187,24 @@ fun ChatScreen(
     }
 
     // Re-scroll whenever content at the bottom changes — including the typing bubble being replaced by the reply.
-    LaunchedEffect(messages?.size, pendingText, error) {
+    LaunchedEffect(messages?.size, pendingText, pendingVoiceNote, error) {
         if (messages == null) return@LaunchedEffect
         val lastIndex = messages.size +
             (if (pendingText != null) 2 else 0) +
+            (if (pendingVoiceNote != null) 1 else 0) +
             (if (error != null && pendingText == null) 1 else 0)
         if (lastIndex > 0) listState.animateScrollToItem(lastIndex)
+    }
+
+    val topBarTitle = if (isAiFriendChat && (title.isBlank() || title.equals("Free Talk", ignoreCase = true))) {
+        stringResource(R.string.aifriend_new_chat)
+    } else {
+        title
+    }
+    val effectiveSessionLabel = if (isAiFriendChat) {
+        stringResource(R.string.aifriend_today_session, languageLevelLabel)
+    } else {
+        sessionLabel
     }
 
     Box(modifier.fillMaxSize().zunoCanvasBackground()) {
@@ -157,7 +217,7 @@ fun ChatScreen(
         ) {
             AiTutorTopBar(
                 tutor = tutor,
-                subtitle = if (title.isNotBlank()) "$title · $levelLabel" else levelLabel,
+                subtitle = if (topBarTitle.isNotBlank()) "$topBarTitle · $levelLabel" else levelLabel,
                 onBack = onBack,
                 onStartCall = onStartVoice,
                 menu = menu,
@@ -171,9 +231,9 @@ fun ChatScreen(
                     state = listState,
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentPadding = PaddingValues(start = zunoLayout.screenPaddingH, end = zunoLayout.screenPaddingH, top = ZunoSpace.s8, bottom = ZunoSpace.s8),
-                    verticalArrangement = Arrangement.spacedBy(ZunoSpace.s20),
+                    verticalArrangement = Arrangement.spacedBy(ZunoSpace.s16),
                 ) {
-                    item(key = "start") { ZunoSessionStart(sessionLabel) }
+                    item(key = "start") { ZunoSessionStart(effectiveSessionLabel) }
                     itemsIndexed(messages, key = { _, message -> message.id }) { index, message ->
                         if (message.kind == "call_summary") {
                             ReturnedCallSummaryCard(
@@ -181,24 +241,181 @@ fun ChatScreen(
                                 onNotesClick = { activeCallNotes = message },
                             )
                         } else if (message.isUser) {
-                            UserTurn(message.text, message.feedback) {
-                                if (message.attachments.isNotEmpty()) ZunoMessageAttachments(message.attachments, onOpenAttachment)
+                            if (isAiFriendChat && message.kind == "voice_note" && message.voiceNote != null) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = Alignment.End,
+                                    verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
+                                ) {
+                                    AiFriendVoiceNoteBubble(
+                                        voiceNote = message.voiceNote,
+                                        isPlaying = activeVoiceNoteId == message.id,
+                                        playbackProgress = if (activeVoiceNoteId == message.id) voiceNoteProgress else 0f,
+                                        onTogglePlay = {
+                                            val url = message.voiceNote.audioUrl
+                                            if (!url.isNullOrBlank()) onTogglePlayVoiceNote?.invoke(message.id, url)
+                                        },
+                                    )
+                                    message.feedback?.takeIf { it.isNotBlank() }?.let { fb ->
+                                        AiFriendFeedbackPill(text = fb, feedbackKind = message.feedbackKind)
+                                    }
+                                }
+                            } else if (isAiFriendChat) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = Alignment.End,
+                                    verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
+                                ) {
+                                    if (message.attachments.isNotEmpty()) {
+                                        ZunoMessageAttachments(message.attachments, onOpenAttachment)
+                                    }
+                                    if (message.text.isNotBlank()) ZunoUserBubble(message = message.text)
+                                    else Text(stringResource(R.string.chat_sender_you), style = ZunoType.Micro, color = ZunoColors.TextTertiary)
+                                    message.feedback?.takeIf { it.isNotBlank() }?.let { fb ->
+                                        AiFriendFeedbackPill(text = fb, feedbackKind = message.feedbackKind)
+                                    }
+                                }
+                            } else {
+                                UserTurn(message.text, message.feedback) {
+                                    if (message.attachments.isNotEmpty()) ZunoMessageAttachments(message.attachments, onOpenAttachment)
+                                }
                             }
                         } else {
                             // The note describes files on the learner turn just above; tapping it opens the first one.
                             val source = messages.getOrNull(index - 1)?.attachments?.firstOrNull()
-                            ZunoAssistantBubble(
-                                message = message.text,
-                                translation = message.translation.takeIf { showTranslations },
-                                glossary = message.glossary,
-                                senderLabel = tutor.displayName,
-                                onListen = { onListen(message.text) },
-                                onListenSlow = onListenSlow?.let { slow -> { slow(message.text) } },
-                                onExplain = { onExplain(message) },
-                                onListenGlossary = onListen,
-                                onSaveGlossary = onSaveGlossary,
-                                contextNote = message.contextNote,
-                                onContextClick = source?.let { { onOpenAttachment(it) } },
+                            if (isAiFriendChat) {
+                                val isTranslationRevealed = message.id in revealedTranslations
+                                val card = message.learningCard
+                                val isPronCard = card is AiFriendLearningCard.Pronunciation
+                                val showExplainChip = card == null && messages.getOrNull(index - 1)?.kind != "call_summary"
+                                val activeLookupForMsg = activeWordLookup?.takeIf { it.messageId == message.id }
+
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
+                                ) {
+                                    ZunoAssistantBubble(
+                                        message = message.text,
+                                        translation = message.translation.takeIf { isTranslationRevealed },
+                                        glossary = emptyList(),
+                                        senderLabel = tutor.displayName,
+                                        onListen = if (isPronCard) null else ({ onListen(message.text) }),
+                                        onTranslate = if (isPronCard) null else {
+                                            {
+                                                if (isTranslationRevealed) {
+                                                    revealedTranslations = revealedTranslations - message.id
+                                                } else {
+                                                    revealedTranslations = revealedTranslations + message.id
+                                                    if (message.translation.isNullOrBlank()) {
+                                                        onRequestTranslation?.invoke(message)
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        translateSelected = isTranslationRevealed,
+                                        onExplain = if (showExplainChip) ({ onExplain(message) }) else null,
+                                        explainLabel = stringResource(R.string.aifriend_action_explain),
+                                        contextNote = message.contextNote,
+                                        contextNoteAboveSender = true,
+                                        onContextClick = source?.let { { onOpenAttachment(it) } },
+                                        highlightedWordRange = activeLookupForMsg?.range,
+                                        onWordTapWithRange = { word, range ->
+                                            onWordTapLookup?.invoke(message.id, word, range, message.text)
+                                        },
+                                        belowBubbleContent = {
+                                            when (card) {
+                                                is AiFriendLearningCard.Rescue -> {
+                                                    val saved = normalizeVocabPhraseKey(card.phrase) in savedNormalizedPhrases
+                                                    AiFriendRescueCard(
+                                                        card = card,
+                                                        fallbackLanguageName = targetLanguageName,
+                                                        isSaved = saved,
+                                                        onListen = { onListen(card.phrase) },
+                                                        onListenSlow = { (onListenSlow ?: onListen)(card.phrase) },
+                                                        onSave = { onSaveVocabPhrase?.invoke(card.phrase, card.translation) },
+                                                    )
+                                                }
+                                                is AiFriendLearningCard.Clarification -> {
+                                                    val saved = normalizeVocabPhraseKey(card.term) in savedNormalizedPhrases
+                                                    AiFriendClarificationCard(
+                                                        card = card,
+                                                        isSaved = saved,
+                                                        onListenExample = { onListen(card.example.ifBlank { card.term }) },
+                                                        onSave = { onSaveVocabPhrase?.invoke(card.term, card.meaning) },
+                                                    )
+                                                }
+                                                is AiFriendLearningCard.Pronunciation -> {
+                                                    AiFriendPronunciationCard(
+                                                        card = card,
+                                                        onListen = { onListen(card.targetWord) },
+                                                        onListenSlow = { (onListenSlow ?: onListen)(card.targetWord) },
+                                                        onTrySayingIt = {
+                                                            onStartPronunciationVoiceNote?.invoke(card.targetWord, card.cue)
+                                                        },
+                                                    )
+                                                }
+                                                null -> {
+                                                    if (message.glossary.isNotEmpty()) {
+                                                        AiFriendGlossaryCard(
+                                                            entries = message.glossary,
+                                                            savedNormalizedPhrases = savedNormalizedPhrases,
+                                                            onListenPhrase = onListen,
+                                                            onSaveEntry = { phrase, meaning ->
+                                                                onSaveVocabPhrase?.invoke(phrase, meaning)
+                                                            },
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        },
+                                    )
+
+                                    if (activeLookupForMsg != null) {
+                                        val lookupWord = activeLookupForMsg.result?.word?.ifBlank { null } ?: activeLookupForMsg.word
+                                        val isSaved = activeLookupForMsg.result?.alreadySaved == true ||
+                                            normalizeVocabPhraseKey(lookupWord) in savedNormalizedPhrases
+                                        AiFriendWordLookupCard(
+                                            word = activeLookupForMsg.word,
+                                            result = activeLookupForMsg.result,
+                                            loading = activeLookupForMsg.loading,
+                                            isSaved = isSaved,
+                                            onListen = onListen,
+                                            onListenSlow = onListenSlow ?: onListen,
+                                            onSave = {
+                                                val res = activeLookupForMsg.result
+                                                val phrase = res?.word?.ifBlank { null } ?: activeLookupForMsg.word
+                                                val meaning = res?.translation.orEmpty()
+                                                onSaveVocabPhrase?.invoke(phrase, meaning)
+                                            },
+                                            onDismiss = { onDismissWordLookup?.invoke() },
+                                        )
+                                    }
+                                }
+                            } else {
+                                ZunoAssistantBubble(
+                                    message = message.text,
+                                    translation = message.translation.takeIf { showTranslations },
+                                    glossary = message.glossary,
+                                    senderLabel = tutor.displayName,
+                                    onListen = { onListen(message.text) },
+                                    onListenSlow = onListenSlow?.let { slow -> { slow(message.text) } },
+                                    onExplain = { onExplain(message) },
+                                    onListenGlossary = onListen,
+                                    onSaveGlossary = onSaveGlossary,
+                                    contextNote = message.contextNote,
+                                    onContextClick = source?.let { { onOpenAttachment(it) } },
+                                )
+                            }
+                        }
+                    }
+                    if (pendingVoiceNote != null) {
+                        item(key = "pending-voice-note") {
+                            AiFriendVoiceNoteBubble(
+                                voiceNote = pendingVoiceNote,
+                                isPlaying = false,
+                                playbackProgress = 0f,
+                                isEvaluating = true,
+                                onTogglePlay = {},
                             )
                         }
                     }
@@ -224,7 +441,51 @@ fun ChatScreen(
                 }
             }
 
-            if (latestSuggestedReplies.isNotEmpty() && pendingText == null) {
+            if (isAiFriendChat && isRecordingVoiceNote) {
+                AiFriendVoiceRecorderBar(
+                    targetWord = recordingTargetWord,
+                    elapsedSec = recordingElapsedSec,
+                    liveBars = recordingLiveBars,
+                    onCancel = { onCancelVoiceNoteRecording?.invoke() },
+                    onSend = { onSendVoiceNoteRecording?.invoke() },
+                    modifier = Modifier.padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s6),
+                )
+            } else if (isAiFriendChat && ideasCardOpen && pendingText == null) {
+                val prompts = aiFriendIdeas
+                if (prompts != null && (prompts.answers.isNotEmpty() || prompts.followUps.isNotEmpty() || prompts.questions.isNotEmpty())) {
+                    ZunoTabbedCoachCard(
+                        prompts = prompts,
+                        onSpeakPhrase = onListen,
+                        defaultTab = 0,
+                        onSelectPhrase = { phrase ->
+                            composerDraft = phrase
+                            onDraftChanged(phrase)
+                            onSaveDraft(phrase)
+                            ideasCardOpen = false
+                            runCatching { composerFocusRequester.requestFocus() }
+                        },
+                        modifier = Modifier.padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s6),
+                    )
+                } else if (aiFriendIdeasLoading) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s6)
+                            .zunoGlassSubtle(
+                                RoundedCornerShape(ZunoRadius.xxxl),
+                                fillColor = ZunoColors.SurfaceDefault,
+                                borderBrush = SolidColor(ZunoColors.BorderDefault),
+                            )
+                            .padding(horizontal = ZunoSpace.s16, vertical = ZunoSpace.s14),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.aifriend_ideas_loading),
+                            style = ZunoType.FootnoteRegular,
+                            color = ZunoColors.TextSecondary,
+                        )
+                    }
+                }
+            } else if (!isAiFriendChat && latestSuggestedReplies.isNotEmpty() && pendingText == null) {
                 ReplyIdeasStrip(
                     suggestions = latestSuggestedReplies,
                     languageLevelLabel = languageLevelLabel,
@@ -237,17 +498,33 @@ fun ChatScreen(
             }
 
             ComposerFooter(
-                enabled = messages != null && pendingText == null,
+                draft = composerDraft,
+                onDraftValueChange = {
+                    composerDraft = it
+                    onDraftChanged(it)
+                    onSaveDraft(it)
+                },
+                focusRequester = composerFocusRequester,
+                enabled = messages != null && pendingText == null && !isRecordingVoiceNote,
                 placeholder = placeholder,
                 typingHint = typingHint,
                 drafts = drafts,
+                isAiFriendChat = isAiFriendChat,
+                ideasOpen = ideasCardOpen,
+                onToggleIdeas = {
+                    val next = !ideasCardOpen
+                    ideasCardOpen = next
+                    if (next) onRequestAiFriendIdeas?.invoke()
+                },
                 onAttach = onAttach,
                 onRemoveAttachment = onRemoveAttachment,
                 onRetryAttachment = onRetryAttachment,
-                onDraftChanged = onDraftChanged,
-                savedDraft = savedDraft,
-                onSaveDraft = onSaveDraft,
-                onSend = onSend,
+                onSend = { text ->
+                    ideasCardOpen = false
+                    onSend(text)
+                    composerDraft = ""
+                    onSaveDraft("")
+                },
                 onVoice = onStartVoice,
             )
         }
@@ -682,43 +959,38 @@ private fun UserTurn(text: String, feedback: String?, attachments: @Composable (
 
 @Composable
 private fun ComposerFooter(
+    draft: String,
+    onDraftValueChange: (String) -> Unit,
+    focusRequester: FocusRequester,
     enabled: Boolean,
     placeholder: String,
     typingHint: String?,
     drafts: List<DraftAttachment>,
+    isAiFriendChat: Boolean,
+    ideasOpen: Boolean,
+    onToggleIdeas: () -> Unit,
     onAttach: () -> Unit,
     onRemoveAttachment: (DraftAttachment) -> Unit,
     onRetryAttachment: (DraftAttachment) -> Unit,
-    onDraftChanged: (String) -> Unit,
-    savedDraft: () -> String,
-    onSaveDraft: (String) -> Unit,
     onSend: (String) -> Unit,
     onVoice: () -> Unit,
 ) {
-    var draft by rememberSaveable { mutableStateOf(savedDraft()) }
     val attachmentsReady = drafts.all { it.state == DraftUploadState.Ready }
-    val focusRequester = remember { FocusRequester() }
     Column(
         modifier = Modifier.padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s8),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
     ) {
         AnimatedVisibility(visible = typingHint != null && draft.isNotBlank()) {
-            ZunoTutorHint(typingHint.orEmpty())
+            ZunoTutorHint(text = typingHint.orEmpty(), fillWidth = isAiFriendChat)
         }
         ZunoComposer(
             value = draft,
-            onValueChange = {
-                draft = it
-                onDraftChanged(it)
-                onSaveDraft(it)
-            },
+            onValueChange = onDraftValueChange,
             onSend = {
                 val text = draft.trim()
                 if ((text.isNotEmpty() || drafts.isNotEmpty()) && enabled && attachmentsReady) {
                     onSend(text)
-                    draft = ""
-                    onSaveDraft("")
                 }
             },
             onAttach = onAttach,
@@ -739,6 +1011,20 @@ private fun ComposerFooter(
                 }
             },
             sendEnabled = attachmentsReady,
+            leadingToolbarContent = if (isAiFriendChat) {
+                {
+                    ZunoChip(
+                        label = stringResource(R.string.aifriend_action_ideas),
+                        leadingIcon = R.drawable.zuno_ic_lightbulb,
+                        selected = ideasOpen,
+                        onClick = onToggleIdeas,
+                    )
+                }
+            } else {
+                null
+            },
+            keepVoiceButtonWithSend = isAiFriendChat,
+            inverseSendButton = isAiFriendChat,
         )
     }
 }

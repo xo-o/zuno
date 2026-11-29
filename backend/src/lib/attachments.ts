@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, lt } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import mammoth from "mammoth";
-import { attachment, type AttachmentDigest } from "../db/app-schema.js";
+import { attachment, message, type AttachmentDigest } from "../db/app-schema.js";
 import { db } from "../db/index.js";
 import type { GeminiFile } from "./gemini.js";
 import { fetchPage, parseLink, UnreadableLinkError, youtubeTitle, youtubeUrl } from "./links.js";
@@ -332,11 +332,24 @@ export async function deleteAttachment(row: AttachmentRow) {
 /** Call before deleting conversations; returns a function that removes their files from R2 afterwards. */
 export async function collectConversationFiles(conversationIds: string[]) {
   if (conversationIds.length === 0) return async () => {};
-  const rows = await db
-    .select({ key: attachment.storageKey })
-    .from(attachment)
-    .where(inArray(attachment.conversationId, conversationIds));
-  return () => deleteObjects(storedKeys(rows));
+  const [rows, voiceRows] = await Promise.all([
+    db
+      .select({ key: attachment.storageKey })
+      .from(attachment)
+      .where(inArray(attachment.conversationId, conversationIds)),
+    db
+      .select({ metadata: message.metadata })
+      .from(message)
+      .where(and(inArray(message.conversationId, conversationIds), eq(message.kind, "voice_note"))),
+  ]);
+  const voiceKeys = voiceRows
+    .map((r) => {
+      const vn = (r.metadata as { voiceNote?: { storageKey?: unknown } } | null)?.voiceNote;
+      return typeof vn?.storageKey === "string" ? vn.storageKey : "";
+    })
+    .filter(Boolean);
+  const allKeys = [...storedKeys(rows), ...voiceKeys];
+  return () => deleteObjects(allKeys);
 }
 
 /** Call before deleting a topic; returns a function that removes its learning material from R2 afterwards. */

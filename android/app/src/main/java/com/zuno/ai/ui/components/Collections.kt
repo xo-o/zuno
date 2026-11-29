@@ -403,17 +403,27 @@ fun ZunoSegmentedProgress(total: Int, completed: Int, modifier: Modifier = Modif
 
 /** Live typing tip above the composer. */
 @Composable
-fun ZunoTutorHint(text: String, modifier: Modifier = Modifier) {
+fun ZunoTutorHint(
+    text: String,
+    modifier: Modifier = Modifier,
+    fillWidth: Boolean = false,
+) {
     val shape = RoundedCornerShape(ZunoRadius.md)
     Row(
         modifier = modifier
+            .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
             .zunoGlassSubtle(shape)
             .padding(start = ZunoSpace.s10, end = ZunoSpace.s12, top = ZunoSpace.s8, bottom = ZunoSpace.s8),
         horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ZunoIcon(R.drawable.zuno_ic_sparkles, 14.dp)
-        Text(text, style = ZunoType.FootnoteStrong, color = ZunoColors.TextSecondary, modifier = Modifier.widthIn(max = 306.dp))
+        Text(
+            text = text,
+            style = ZunoType.FootnoteStrong,
+            color = ZunoColors.TextSecondary,
+            modifier = if (fillWidth) Modifier.weight(1f) else Modifier.widthIn(max = 306.dp),
+        )
     }
 }
 

@@ -2849,111 +2849,36 @@ fun ZunoApp(
                 }
 
                 is ZunoRoute.Chat -> {
-                    val chat = chats[screen.conversationId]
-                    LaunchedEffect(screen.conversationId) {
-                        if (chat == null) zunoViewModel.loadConversation(screen.conversationId)
-                        zunoViewModel.restoreDraft(screen.conversationId)
-                    }
-                    val conversation = chat?.conversation
-                    val chatTutor = conversation?.tutorId?.let { TutorAvatarCatalog.resolve(it) } ?: activeTutor
-                    val isAiFriendChat = conversation?.kind == ConversationKind.FreeTalk && !conversation.tutorId.isNullOrBlank()
-                    val isBilingualFreeTalk = conversation?.kind == ConversationKind.FreeTalk &&
-                        !isAiFriendChat &&
-                        !conversation.levelCheck &&
-                        preferences?.teachInTarget != true
-                    val composerPlaceholder = if (isBilingualFreeTalk) {
-                        stringResource(R.string.free_talk_composer_placeholder, language.displayName(appLanguage))
-                    } else {
-                        language.placeholder
-                    }
-                    val lastAssistantText = chat?.messages
-                        ?.lastOrNull { !it.isUser && it.kind != "call_summary" }
-                        ?.text
-                    val chatLangLevelLabel = "${language.displayName(appLanguage)} ${profile?.level ?: "B1"}"
-                    ChatScreen(
-                        title = conversation?.title.orEmpty(),
-                        sessionLabel = conversation?.let { sessionLabel(localizedContext, it) }.orEmpty(),
-                        messages = chat?.messages,
-                        pendingText = chat?.pendingText,
-                        pendingAttachments = chat?.pendingAttachments.orEmpty(),
+                    ChatRouteHost(
+                        conversationId = screen.conversationId,
+                        chat = chats[screen.conversationId],
                         drafts = drafts[screen.conversationId].orEmpty(),
-                        error = chat?.error,
-                        placeholder = composerPlaceholder,
                         typingHint = typingHint,
                         menu = conversationMenu(screen.conversationId),
+                        zunoViewModel = zunoViewModel,
+                        tts = tts,
+                        toasts = toasts,
+                        localizedContext = localizedContext,
+                        language = language,
+                        appLanguage = appLanguage,
+                        profile = profile,
+                        preferences = preferences,
+                        activeTutor = activeTutor,
+                        sessionLabelOf = { conv -> sessionLabel(localizedContext, conv) },
+                        withMicrophone = ::withMicrophone,
+                        onStartVoice = { initialCaptionsOn, tutorId ->
+                            startVoice(
+                                screen.conversationId,
+                                initialCaptionsOn = initialCaptionsOn,
+                                isAudioOnly = false,
+                                tutorId = tutorId,
+                            )
+                        },
                         onBack = ::pop,
-                        onRetryLoad = { zunoViewModel.loadConversation(screen.conversationId) },
-                        onSend = { text -> zunoViewModel.send(screen.conversationId, text) },
-                        onDraftChanged = {
-                            if (preferences?.suggestReplies != false) {
-                                zunoViewModel.onDraftChanged(it, lastAssistantText)
-                            }
-                        },
-                        savedDraft = { zunoViewModel.draftText(screen.conversationId) },
-                        onSaveDraft = { zunoViewModel.saveDraftText(screen.conversationId, it) },
-                        onStartVoice = {
-                            if (chat?.pendingText == null) {
-                                withMicrophone {
-                                    val kind = chat?.conversation?.kind
-                                    startVoice(
-                                        screen.conversationId,
-                                        initialCaptionsOn = kind == ConversationKind.Lesson || kind == ConversationKind.Roleplay,
-                                        isAudioOnly = false,
-                                        tutorId = chatTutor.id,
-                                    )
-                                }
-                            } else toast(str(R.string.chat_still_replying))
-                        },
-                        onListen = { text ->
-                            tts.speak(
-                                text = text,
-                                language = language.code,
-                                nativeLanguage = appLanguage.code,
-                                defaultLanguage = appLanguage.code.takeIf { isBilingualFreeTalk },
-                                voiceKey = chatTutor.id,
-                            )
-                        },
-                        onListenSlow = { text ->
-                            tts.speak(
-                                text = text,
-                                language = language.code,
-                                nativeLanguage = appLanguage.code,
-                                defaultLanguage = appLanguage.code.takeIf { isBilingualFreeTalk },
-                                voiceKey = chatTutor.id,
-                                slow = true,
-                            )
-                        },
-                        onSaveGlossary = { entry ->
-                            val parts = entry.split("—", " - ", limit = 2)
-                            val phrase = parts.firstOrNull()?.trim().orEmpty()
-                            val translation = parts.getOrNull(1)?.trim()
-                            if (phrase.isNotBlank()) {
-                                zunoViewModel.captureVocabPhrases(
-                                    listOf(Triple(phrase, translation, chatTutor.displayName)),
-                                ) {
-                                    toasts.show(ToastEvent(str(R.string.chat_glossary_saved_toast, phrase), ToastIcon.Check))
-                                }
-                            }
-                        },
-                        onSaveVocabPhrase = { phrase, translation ->
-                            if (phrase.isNotBlank()) {
-                                zunoViewModel.captureVocabPhrases(
-                                    listOf(Triple(phrase, translation.takeIf { it.isNotBlank() }, chatTutor.displayName)),
-                                ) {
-                                    toasts.show(ToastEvent(str(R.string.chat_glossary_saved_toast, phrase), ToastIcon.Check))
-                                }
-                            }
-                        },
-                        onExplain = ::explain,
+                        onLegacyExplain = ::explain,
                         onAttach = { openAttachmentSheet(screen.conversationId) },
-                        onRemoveAttachment = { zunoViewModel.removeAttachment(screen.conversationId, it.localId) },
-                        onRetryAttachment = { zunoViewModel.retryAttachment(screen.conversationId, it.localId) },
                         onOpenAttachment = ::openAttachment,
-                        showTranslations = preferences?.showTranslations != false,
-                        suggestRepliesEnabled = preferences?.suggestReplies != false,
-                        levelLabel = profile?.level ?: "B1",
-                        languageLevelLabel = chatLangLevelLabel,
-                        tutor = chatTutor,
+                        onToast = ::toast,
                         modifier = screenModifier,
                     )
                 }
