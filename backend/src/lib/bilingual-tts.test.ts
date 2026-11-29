@@ -26,6 +26,12 @@ test("bilingual-tts: stripRomanization strips parenthesized latin after non-lati
   const ru = "Привет (privet)";
   assert.equal(stripRomanization(ru), "Привет");
 
+  const bn = "নমস্কার (nomoshkar)";
+  assert.equal(stripRomanization(bn), "নমস্কার");
+
+  const el = "Καλημέρα (kalimera)";
+  assert.equal(stripRomanization(el), "Καλημέρα");
+
   const normal = "Hola (amigo)";
   assert.equal(stripRomanization(normal), "Hola (amigo)");
 });

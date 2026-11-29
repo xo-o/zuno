@@ -19,10 +19,11 @@ import { sendEmail } from "../lib/email.js";
 import { cancelJob, enqueue, pollSoon } from "../lib/jobs.js";
 import { parseBody, rateLimit, requireAuth, type AuthEnv } from "../lib/http.js";
 import { CHAT_REMINDER_JOB, onTopicCompleted } from "../lib/notifications.js";
-import { getProfile } from "../lib/profile.js";
+import { getProfile, getProfileForLanguage } from "../lib/profile.js";
 import { serializeConversation, serializeMessage, serializeMessages, shareUrlOf, topicProgressLabel } from "../lib/serializers.js";
-import { explainGrammar, generateTypingHint } from "../lib/tutor.js";
-import { TUTOR_IDS } from "../lib/voices.js";
+import { explainGrammar, generateCallCoachingNotes, generateTypingHint } from "../lib/tutor.js";
+import { resolveTutor, TUTOR_IDS } from "../lib/voices.js";
+import { sanitizeExtractedPhrase } from "./vocabulary.js";
 
 const createSchema = z.object({
   kind: z.literal("freetalk").default("freetalk"),
@@ -30,6 +31,10 @@ const createSchema = z.object({
   levelCheck: z.boolean().default(false),
   /** Optional Chats AI Friend persona id (scoped to this conversation; null uses profile.tutorId). */
   tutorId: z.enum(TUTOR_IDS).optional(),
+  /** Generate an initial AI Friend opening greeting in the target language. */
+  withOpening: z.boolean().default(false),
+  /** Optional topic chip tapped on the AI Friend Profile Sheet to seed the opening. */
+  topicStarter: z.string().trim().max(120).optional(),
 });
 const messageSchema = z
   .object({
@@ -49,9 +54,16 @@ const transcriptSchema = z.object({
 const callSummarySchema = z.object({
   durationSec: z.number().int().min(0).max(36_000),
   isVideo: z.boolean().default(false),
-  tipsCount: z.number().int().min(0).max(50).default(2),
+  tipsCount: z.number().int().min(0).max(50).optional(),
+  turns: z
+    .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().trim().min(1).max(2000) }))
+    .max(80)
+    .optional(),
 });
-const hintSchema = z.object({ text: z.string().trim().min(1).max(300) });
+const hintSchema = z.object({
+  text: z.string().trim().min(1).max(300),
+  lastMessage: z.string().trim().max(600).optional(),
+});
 const updateSchema = z
   .object({
     title: z.string().trim().min(1).max(80).optional(),
@@ -182,6 +194,7 @@ export const conversationRoutes = new Hono<AuthEnv>()
     const userId = c.get("user").id;
     const body = await parseBody(c, createSchema);
     const profile = await getProfile(userId);
+    const shouldGenerateOpening = Boolean(body.withOpening && body.tutorId && !body.levelCheck);
     const row = await createConversation(
       {
         userId,
@@ -193,9 +206,13 @@ export const conversationRoutes = new Hono<AuthEnv>()
         tutorId: body.tutorId ?? null,
       },
       profile,
-      { withOpening: false },
+      { withOpening: shouldGenerateOpening, topicStarter: body.topicStarter ?? null },
     );
-    return c.json({ conversation: serializeConversation(row), messages: [] }, 201);
+    const initialMessages = shouldGenerateOpening ? await listMessages(row.id) : [];
+    return c.json(
+      { conversation: serializeConversation(row), messages: await serializeMessages(initialMessages) },
+      201,
+    );
   })
   .get("/:id", async (c) => {
     const row = await requireConversation(c.get("user").id, c.req.param("id"));
@@ -326,6 +343,7 @@ export const conversationRoutes = new Hono<AuthEnv>()
       reply: await serializeMessage(result.assistantMessage),
       lessonCompleted: result.lessonCompleted,
       levelAssessed: result.levelAssessed,
+      suggestedReplies: result.suggestedReplies,
     });
   })
   .post("/:id/transcript", async (c) => {
@@ -349,6 +367,73 @@ export const conversationRoutes = new Hono<AuthEnv>()
     const secs = body.durationSec % 60;
     const durationLabel = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
     const title = `${body.isVideo ? "Video call" : "Voice call"} · ${durationLabel} · Ended`;
+
+    const effectiveProfile = await getProfileForLanguage(userId, row.language);
+    const tutor = row.tutorId
+      ? resolveTutor(row.tutorId)
+      : resolveTutor(effectiveProfile.tutorId, effectiveProfile.tutorVoice);
+
+    // Gather recent voice turns since the last call_summary to produce real coaching notes & backfill translations.
+    const existingMessages = await listMessages(row.id);
+    const lastSummaryIdx = existingMessages.map((m) => m.kind).lastIndexOf("call_summary");
+    const recentVoiceRows = existingMessages
+      .slice(lastSummaryIdx + 1)
+      .filter((m) => m.viaVoice && m.kind !== "call_summary");
+
+    const turnsForNotes: Array<{ role: "user" | "assistant"; text: string }> =
+      recentVoiceRows.length > 0
+        ? recentVoiceRows.map((m) => ({
+            role: m.role === "user" ? "user" : "assistant",
+            text: m.text,
+          }))
+        : (body.turns ?? []);
+
+    const needsTitle = row.kind === "freetalk" && !row.titleEdited && row.title === DEFAULT_FREE_TALK_TITLE;
+    const hasUntranslatedAssistant = recentVoiceRows.some((m) => m.role === "assistant" && !m.translation);
+
+    let coachingTips: string[] = [];
+    let phrases: Array<{ phrase: string; translation: string }> = [];
+    let updatedTitle: string | null = null;
+
+    if (turnsForNotes.length > 0) {
+      try {
+        const notes = await generateCallCoachingNotes({
+          turns: turnsForNotes.slice(-30),
+          profile: effectiveProfile,
+          tutorName: tutor.name,
+          needsTitle,
+          backfillTranslations: hasUntranslatedAssistant,
+        });
+        coachingTips = notes.coachingTips.map((tip) => tip.trim()).filter(Boolean).slice(0, 3);
+        const seen = new Set<string>();
+        for (const item of notes.phrases) {
+          const clean = sanitizeExtractedPhrase(item.phrase);
+          if (!clean) continue;
+          const key = clean.toLowerCase();
+          if (seen.has(key)) continue;
+          seen.add(key);
+          phrases.push({ phrase: clean, translation: item.translation.trim() });
+        }
+        if (needsTitle && notes.title.trim()) {
+          updatedTitle = notes.title.trim();
+        }
+        if (recentVoiceRows.length > 0 && notes.assistantTranslations.length > 0) {
+          const sliceOffset = Math.max(0, recentVoiceRows.length - 30);
+          await Promise.all(
+            notes.assistantTranslations.map(async (tr) => {
+              const targetRow = recentVoiceRows[sliceOffset + tr.index];
+              const cleanTr = tr.translation.trim();
+              if (targetRow && targetRow.role === "assistant" && !targetRow.translation && cleanTr) {
+                await db.update(message).set({ translation: cleanTr }).where(eq(message.id, targetRow.id));
+              }
+            }),
+          );
+        }
+      } catch (err) {
+        console.warn("generateCallCoachingNotes failed:", err);
+      }
+    }
+
     const [saved] = await db
       .insert(message)
       .values({
@@ -361,17 +446,29 @@ export const conversationRoutes = new Hono<AuthEnv>()
         metadata: {
           durationSec: body.durationSec,
           isVideo: body.isVideo,
-          tipsCount: body.tipsCount,
+          tipsCount: coachingTips.length,
+          coachingTips,
+          phrases,
         },
       })
       .returning();
-    await db.update(conversation).set({ updatedAt: sql`now()`, unreadCount: 0, lastReadAt: new Date() }).where(eq(conversation.id, row.id));
+
+    await db
+      .update(conversation)
+      .set({
+        updatedAt: sql`now()`,
+        unreadCount: 0,
+        lastReadAt: new Date(),
+        ...(updatedTitle ? { title: updatedTitle } : {}),
+      })
+      .where(eq(conversation.id, row.id));
+
     if (body.durationSec > 0) {
       await recordPracticeActivity(userId, row.language, { spokenSec: body.durationSec }).catch((err) =>
         console.warn("recordPracticeActivity(call-summary) failed:", err),
       );
     }
-    return c.json({ message: await serializeMessage(saved) }, 201);
+    return c.json({ message: await serializeMessage(saved), title: updatedTitle ?? row.title }, 201);
   });
 
 /** Queues the "Topic complete" milestone once every lesson is done. */
@@ -436,10 +533,10 @@ export const tutorRoutes = new Hono<AuthEnv>()
   .use(requireAuth)
   .post("/hint", hintLimit, async (c) => {
     const userId = c.get("user").id;
-    const { text } = await parseBody(c, hintSchema);
+    const { text, lastMessage } = await parseBody(c, hintSchema);
     const profile = await getProfile(userId);
     // "Suggest a reply" off: no live tips while typing.
     if (!profile.suggestReplies) return c.json({ hint: null });
-    return c.json({ hint: await generateTypingHint(text, profile) });
+    return c.json({ hint: await generateTypingHint(text, profile, lastMessage) });
   });
 

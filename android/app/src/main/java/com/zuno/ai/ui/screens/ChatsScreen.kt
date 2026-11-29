@@ -95,6 +95,9 @@ fun ChatsScreen(
     onOpenPeerChat: (PeerLearner) -> Unit,
     onInvitePeerToTalk: (PeerLearner) -> Unit,
     onTogglePartner: (PeerLearner, Boolean) -> Unit,
+    onStartAiFriendChatWithTopic: ((String, String) -> Unit)? = null,
+    onPreviewAiFriendVoice: ((String) -> Unit)? = null,
+    isPreviewingVoice: Boolean = false,
     onNavigateTab: (HomeNavTab) -> Unit = {},
     onBack: () -> Unit = { onNavigateTab(HomeNavTab.Home) },
     modifier: Modifier = Modifier,
@@ -435,7 +438,17 @@ fun ChatsScreen(
             friend = friend,
             languageName = data.languageName,
             level = data.level,
+            isPreviewingVoice = isPreviewingVoice,
             onDismiss = { selectedAiFriend = null },
+            onPreviewVoice = onPreviewAiFriendVoice?.let { preview -> { preview(friend.id) } },
+            onSelectTopic = { topicLabel ->
+                selectedAiFriend = null
+                if (onStartAiFriendChatWithTopic != null) {
+                    onStartAiFriendChatWithTopic(friend.id, topicLabel)
+                } else {
+                    onStartAiFriendChat(friend.id)
+                }
+            },
             onStartVoiceCall = {
                 selectedAiFriend = null
                 onStartAiFriendCall(friend.id, false)
@@ -1245,7 +1258,10 @@ private fun AiFriendProfileSheet(
     friend: TutorAvatarProfile,
     languageName: String,
     level: String,
+    isPreviewingVoice: Boolean,
     onDismiss: () -> Unit,
+    onPreviewVoice: (() -> Unit)?,
+    onSelectTopic: (String) -> Unit,
     onStartVoiceCall: () -> Unit,
     onMessage: () -> Unit,
     onStartVideoCall: () -> Unit,
@@ -1317,20 +1333,51 @@ private fun AiFriendProfileSheet(
                 textAlign = TextAlign.Center,
             )
 
+            if (onPreviewVoice != null) {
+                Row(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(ZunoColors.SurfaceSubtle)
+                        .border(1.dp, ZunoColors.BorderDefault, CircleShape)
+                        .clickable(role = Role.Button, onClick = onPreviewVoice)
+                        .padding(horizontal = ZunoSpace.s14, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ZunoIcon(
+                        icon = R.drawable.zuno_ic_t_volume,
+                        size = 14.dp,
+                        tint = ZunoColors.IconPrimary,
+                    )
+                    Text(
+                        text = if (isPreviewingVoice) {
+                            stringResource(R.string.ai_friend_playing_sample)
+                        } else {
+                            stringResource(R.string.ai_friend_hear_sample, friend.displayName)
+                        },
+                        style = ZunoType.FootnoteStrong,
+                        color = ZunoColors.TextPrimary,
+                        maxLines = 1,
+                    )
+                }
+            }
+
             if (friend.topicChipRes.isNotEmpty()) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8, Alignment.CenterHorizontally),
                     verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
                 ) {
                     friend.topicChipRes.forEach { chipRes ->
+                        val chipLabel = stringResource(chipRes)
                         Text(
-                            text = stringResource(chipRes),
+                            text = chipLabel,
                             style = ZunoType.FootnoteStrong,
                             color = ZunoColors.TextSecondary,
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .background(ZunoColors.SurfaceSubtle)
                                 .border(1.dp, ZunoColors.BorderSubtle, CircleShape)
+                                .clickable(role = Role.Button) { onSelectTopic(chipLabel) }
                                 .padding(horizontal = ZunoSpace.s12, vertical = 5.dp),
                         )
                     }

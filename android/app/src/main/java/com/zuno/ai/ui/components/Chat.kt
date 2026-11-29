@@ -8,8 +8,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,7 +41,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.zuno.ai.R
 import com.zuno.ai.ui.theme.ZunoColors
@@ -53,7 +61,7 @@ fun ZunoUserBubble(
     message: String,
     modifier: Modifier = Modifier,
     showSender: Boolean = true,
-    senderLabel: String = "You",
+    senderLabel: String = stringResource(R.string.chat_sender_you),
 ) {
     val shape = RoundedCornerShape(
         topStart = ZunoRadius.xl,
@@ -98,13 +106,18 @@ fun ZunoAssistantBubble(
     showSender: Boolean = true,
     senderLabel: String = "ZunoAI",
     onListen: (() -> Unit)? = null,
+    onListenSlow: (() -> Unit)? = null,
     onExplain: (() -> Unit)? = null,
-    listenLabel: String = "Listen",
+    onListenGlossary: ((String) -> Unit)? = null,
+    onSaveGlossary: ((String) -> Unit)? = null,
+    listenLabel: String = stringResource(R.string.chat_action_listen),
     listenIcon: Int = R.drawable.zuno_ic_volume,
-    explainLabel: String = "Explain grammar",
+    listenSlowLabel: String = stringResource(R.string.voice_chip_speed_slow),
+    explainLabel: String = stringResource(R.string.chat_action_explain_grammar),
     explainIcon: Int = R.drawable.zuno_ic_sparkles,
     contextNote: String? = null,
     onContextClick: (() -> Unit)? = null,
+    onWordTap: ((String) -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(
         topStart = ZunoRadius.xs,
@@ -130,7 +143,24 @@ fun ZunoAssistantBubble(
                 .padding(ZunoSpace.s16),
             verticalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
         ) {
-            Text(message, style = ZunoType.BodyMedium, color = ZunoColors.TextPrimary)
+            if (onWordTap != null) {
+                var layoutResult by remember(message) { mutableStateOf<TextLayoutResult?>(null) }
+                Text(
+                    text = message,
+                    style = ZunoType.BodyMedium,
+                    color = ZunoColors.TextPrimary,
+                    onTextLayout = { layoutResult = it },
+                    modifier = Modifier.pointerInput(message, onWordTap) {
+                        detectTapGestures { offset ->
+                            val layout = layoutResult ?: return@detectTapGestures
+                            val charIdx = layout.getOffsetForPosition(offset)
+                            extractWordAtOffset(message, charIdx)?.let(onWordTap)
+                        }
+                    },
+                )
+            } else {
+                Text(message, style = ZunoType.BodyMedium, color = ZunoColors.TextPrimary)
+            }
             if (!translation.isNullOrBlank()) {
                 ZunoGlassHairline()
                 Text(translation, style = ZunoType.BodySmall, color = ZunoColors.TextSecondary)
@@ -141,22 +171,78 @@ fun ZunoAssistantBubble(
                     modifier = Modifier
                         .fillMaxWidth()
                         .zunoGlassSubtle(glossaryShape)
-                        .padding(horizontal = ZunoSpace.s12, vertical = ZunoSpace.s10),
-                    verticalArrangement = Arrangement.spacedBy(ZunoSpace.s4),
+                        .padding(horizontal = ZunoSpace.s12, vertical = ZunoSpace.s8),
+                    verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
                 ) {
                     glossary.forEach { entry ->
-                        Text(entry, style = ZunoType.FootnoteStrong, color = ZunoColors.TextSecondary)
+                        val headPhrase = entry.substringBefore("—").substringBefore(" - ").trim()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(
+                                    if (onListenGlossary != null && headPhrase.isNotBlank()) {
+                                        Modifier.clickable(role = Role.Button) { onListenGlossary(headPhrase) }
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                            horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = entry,
+                                style = ZunoType.FootnoteStrong,
+                                color = ZunoColors.TextSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (onSaveGlossary != null) {
+                                Text(
+                                    text = stringResource(R.string.chat_glossary_save),
+                                    style = ZunoType.Micro,
+                                    color = ZunoColors.TextPrimary,
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(ZunoColors.SurfaceDefault)
+                                        .border(1.dp, ZunoColors.BorderDefault, CircleShape)
+                                        .clickable(role = Role.Button) { onSaveGlossary(entry) }
+                                        .padding(horizontal = ZunoSpace.s8, vertical = 4.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
-        if (onListen != null || onExplain != null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8)) {
+        if (onListen != null || onListenSlow != null || onExplain != null) {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 onListen?.let { ZunoChip(listenLabel, it, leadingIcon = listenIcon) }
+                onListenSlow?.let { ZunoChip(listenSlowLabel, it, leadingIcon = R.drawable.zuno_ic_rotate_ccw_secondary) }
                 onExplain?.let { ZunoChip(explainLabel, it, leadingIcon = explainIcon) }
             }
         }
     }
+}
+
+/** Extracts the clean Unicode word under [offset] for mid-lesson tap-a-word lookup (UC-10). */
+internal fun extractWordAtOffset(text: String, offset: Int): String? {
+    if (text.isEmpty()) return null
+    val idx = offset.coerceIn(0, text.lastIndex)
+    if (!text[idx].isLetter()) return null
+    var start = idx
+    while (start > 0 && (text[start - 1].isLetter() || text[start - 1] == '\'' || text[start - 1] == '’' || text[start - 1] == '-')) {
+        start--
+    }
+    var end = idx + 1
+    while (end < text.length && (text[end].isLetter() || text[end] == '\'' || text[end] == '’' || text[end] == '-')) {
+        end++
+    }
+    return text.substring(start, end).trim('\'', '’', '-').takeIf { it.isNotEmpty() }
 }
 
 /** Inline AI feedback under a user message (grammar, pronunciation). */
@@ -299,7 +385,10 @@ fun ZunoComposer(
 
 /** Assistant placeholder while the tutor is composing a reply (`2021:1526` Typing Indicator). */
 @Composable
-fun ZunoTypingBubble(modifier: Modifier = Modifier) {
+fun ZunoTypingBubble(
+    modifier: Modifier = Modifier,
+    senderLabel: String = "ZunoAI",
+) {
     val shape = RoundedCornerShape(
         topStart = ZunoRadius.xs,
         topEnd = ZunoRadius.xl,
@@ -314,7 +403,7 @@ fun ZunoTypingBubble(modifier: Modifier = Modifier) {
         label = "typingPhase",
     )
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6)) {
-        Text("ZunoAI", style = ZunoType.Micro, color = ZunoColors.TextTertiary)
+        Text(senderLabel, style = ZunoType.Micro, color = ZunoColors.TextTertiary)
         Row(
             modifier = Modifier
                 .zunoGlassSubtle(shape)

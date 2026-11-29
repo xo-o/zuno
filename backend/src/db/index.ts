@@ -123,6 +123,53 @@ export async function ensureRuntimeSchema(): Promise<void> {
       WHERE "tutor_id" = 'sofia' AND "tutor_voice" <> 'warm';
     `);
 
+    await pool.query(`ALTER TABLE "user_profile" ADD COLUMN IF NOT EXISTS "keyboard_tip_dismissed_at" timestamp;`);
+    await pool.query(`ALTER TABLE "user_daily_activity" ADD COLUMN IF NOT EXISTS "written_sec" integer NOT NULL DEFAULT 0;`);
+    await pool.query(`ALTER TABLE "vocab_phrase" ADD COLUMN IF NOT EXISTS "normalized_phrase" text;`);
+    await pool.query(`
+      CREATE INDEX IF NOT EXISTS "vocab_phrase_norm_idx"
+      ON "vocab_phrase" ("user_id", "language", "normalized_phrase");
+    `);
+    await pool.query(`ALTER TABLE "lesson_evaluation" ADD COLUMN IF NOT EXISTS "session_id" text;`);
+    await pool.query(`
+      CREATE UNIQUE INDEX IF NOT EXISTS "lesson_evaluation_session_id_unique"
+      ON "lesson_evaluation" ("session_id") WHERE "session_id" IS NOT NULL;
+    `);
+    await pool.query(`ALTER TABLE "lesson_evaluation" ADD COLUMN IF NOT EXISTS "speaking_score" integer;`);
+    await pool.query(`ALTER TABLE "lesson_evaluation" ADD COLUMN IF NOT EXISTS "writing_score" integer;`);
+    await pool.query(`ALTER TABLE "lesson_evaluation" ADD COLUMN IF NOT EXISTS "spoken_turns_count" integer NOT NULL DEFAULT 0;`);
+    await pool.query(`ALTER TABLE "lesson_evaluation" ADD COLUMN IF NOT EXISTS "written_turns_count" integer NOT NULL DEFAULT 0;`);
+    await pool.query(`ALTER TABLE "lesson_evaluation" ADD COLUMN IF NOT EXISTS "partial" boolean NOT NULL DEFAULT false;`);
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS "lesson_session_checkpoint" (
+        "id" text PRIMARY KEY,
+        "user_id" text NOT NULL REFERENCES "user"("id") ON DELETE CASCADE,
+        "lesson_id" text NOT NULL REFERENCES "topic_lesson"("id") ON DELETE CASCADE,
+        "topic_id" text NOT NULL REFERENCES "topic"("id") ON DELETE CASCADE,
+        "conversation_id" text REFERENCES "conversation"("id") ON DELETE SET NULL,
+        "status" text NOT NULL DEFAULT 'active',
+        "stage" text NOT NULL DEFAULT 'teach_model',
+        "stage_number" integer NOT NULL DEFAULT 1,
+        "total_stages" integer NOT NULL DEFAULT 4,
+        "stage_label" text NOT NULL DEFAULT 'Stage 1',
+        "progress_pct" integer NOT NULL DEFAULT 0,
+        "elapsed_sec" integer NOT NULL DEFAULT 0,
+        "quiet_mode" boolean NOT NULL DEFAULT false,
+        "state_snapshot" jsonb NOT NULL DEFAULT '{}'::jsonb,
+        "recent_turns" jsonb NOT NULL DEFAULT '[]'::jsonb,
+        "created_at" timestamp NOT NULL DEFAULT now(),
+        "updated_at" timestamp NOT NULL DEFAULT now()
+      );
+    `);
+    await pool.query(`
+      CREATE UNIQUE INDEX IF NOT EXISTS "lesson_session_checkpoint_user_lesson_idx"
+      ON "lesson_session_checkpoint" ("user_id", "lesson_id");
+    `);
+    await pool.query(`
+      CREATE INDEX IF NOT EXISTS "lesson_session_checkpoint_topic_idx"
+      ON "lesson_session_checkpoint" ("user_id", "topic_id", "status");
+    `);
+
     // One-time idempotent cleanup of legacy synthetic seed:* accounts, fake peer threads, and fake live room members.
     await pool.query(`UPDATE "live_room" SET "host_user_id" = NULL WHERE "source_kind" = 'system' AND "host_user_id" LIKE 'seed:%';`);
     await pool.query(`DELETE FROM "live_room" WHERE "id" LIKE 'pub-food-%' AND ("host_user_id" LIKE 'seed:%' OR "host_user_id" IS NULL);`);

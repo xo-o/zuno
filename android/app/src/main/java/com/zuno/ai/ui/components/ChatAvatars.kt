@@ -293,6 +293,8 @@ fun ZunoCallControlsBar(
     modifier: Modifier = Modifier,
     endCallLabel: String = stringResource(R.string.voice_end_call),
     cameraAvailable: Boolean = true,
+    @DrawableRes rightSlotIcon: Int = R.drawable.zuno_ic_captions,
+    rightSlotContentDescription: String? = null,
 ) {
     Row(
         modifier = modifier
@@ -313,7 +315,7 @@ fun ZunoCallControlsBar(
                 active = cameraAvailable && isCameraOn,
                 activeSubtle = true,
                 disabled = !cameraAvailable,
-                onClick = onToggleCamera,
+                onClick = if (cameraAvailable) onToggleCamera else ({}),
                 contentDescription = stringResource(R.string.call_toggle_camera),
             )
         }
@@ -333,11 +335,13 @@ fun ZunoCallControlsBar(
                 contentDescription = stringResource(R.string.call_toggle_speaker),
             )
             RoundCallControlButton(
-                icon = R.drawable.zuno_ic_captions,
+                icon = rightSlotIcon,
                 active = isCaptionsOn,
                 activeSubtle = true,
                 onClick = onToggleCaptions,
-                contentDescription = stringResource(if (isCaptionsOn) R.string.voice_hide_captions else R.string.voice_show_captions),
+                contentDescription = rightSlotContentDescription ?: stringResource(
+                    if (isCaptionsOn) R.string.voice_hide_captions else R.string.voice_show_captions,
+                ),
             )
         }
     }
@@ -362,9 +366,9 @@ private fun RoundCallControlButton(
     Box(
         modifier = Modifier
             .size(44.dp)
-            .alpha(if (disabled) 0.35f else 1f)
+            .alpha(if (disabled) 0.25f else 1f)
             .then(surfaceModifier)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = !disabled, role = Role.Button, onClick = onClick)
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {

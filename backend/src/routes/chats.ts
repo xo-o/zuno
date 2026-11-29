@@ -20,7 +20,7 @@ import {
   startPeerCall,
   updatePeerConversation,
 } from "../lib/peers.js";
-import { resolveTutor } from "../lib/voices.js";
+import { resolveTutor, TUTOR_IDS } from "../lib/voices.js";
 import { getProfile } from "../lib/profile.js";
 
 const openToSpeakSchema = z.object({
@@ -50,7 +50,8 @@ const endCallSchema = z.object({
 });
 
 const coachPromptsSchema = z.object({
-  mode: z.enum(["freetalk", "peer"]).optional(),
+  mode: z.enum(["freetalk", "peer", "ai_friend"]).optional(),
+  tutorId: z.enum(TUTOR_IDS).optional(),
   targetLanguage: z.string().trim().min(2).max(16).optional(),
   contextLabel: z.string().trim().max(160).optional(),
   partnerName: z.string().trim().max(80).optional(),
@@ -150,13 +151,14 @@ export const chatRoutes = new Hono<AuthEnv>()
   .post("/coach-prompts", async (c) => {
     const profile = await getProfile(c.get("user").id);
     const body = await parseBody(c, coachPromptsSchema);
-    const tutor = resolveTutor(profile.tutorId, profile.tutorVoice);
+    const tutor = body.tutorId ? resolveTutor(body.tutorId) : resolveTutor(profile.tutorId, profile.tutorVoice);
     const prompts = await generateCoachPrompts({
-      mode: body.mode,
+      mode: body.mode ?? (body.tutorId ? "ai_friend" : undefined),
       targetLanguage: body.targetLanguage ?? profile.targetLanguage,
       nativeLanguage: profile.nativeLanguage,
       level: profile.level,
       tutorName: tutor.name,
+      tutorSubtitle: tutor.chatSubtitle,
       contextLabel: body.contextLabel,
       partnerName: body.partnerName,
       lastLine: body.lastLine,

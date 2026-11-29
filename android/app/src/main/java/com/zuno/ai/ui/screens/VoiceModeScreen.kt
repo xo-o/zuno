@@ -1,5 +1,7 @@
 package com.zuno.ai.ui.screens
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -44,8 +47,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -72,6 +77,7 @@ import com.zuno.ai.avatar.audio.AvatarSpeechSink
 import com.zuno.ai.avatar.catalog.TutorAvatarCatalog
 import com.zuno.ai.avatar.model.TutorAvatarProfile
 import com.zuno.ai.avatar.ui.TutorStageAvatar
+import com.zuno.ai.data.AudioAlertUi
 import com.zuno.ai.data.CoachPromptItem
 import com.zuno.ai.data.CoachPrompts
 import com.zuno.ai.data.LessonCardUi
@@ -80,6 +86,8 @@ import com.zuno.ai.data.LessonStageUi
 import com.zuno.ai.data.LessonTurnUi
 import com.zuno.ai.data.PronunciationEvalUi
 import com.zuno.ai.data.RescuePayloadUi
+import com.zuno.ai.data.WordLookupResult
+import com.zuno.ai.data.WritingEvalUi
 import com.zuno.ai.model.ChatMessage
 import com.zuno.ai.model.Speaker
 import com.zuno.ai.ui.components.AgentGlowState
@@ -90,7 +98,10 @@ import com.zuno.ai.ui.components.TurnPillState
 import com.zuno.ai.ui.components.VoiceOrbState
 import com.zuno.ai.ui.components.ZunoAgentGlow
 import com.zuno.ai.ui.components.ZunoAssistantBubble
+import com.zuno.ai.ui.components.ZunoAudioPromptBubble
 import com.zuno.ai.ui.components.ZunoOpenToSpeakAvatar
+import com.zuno.ai.ui.components.ZunoPauseLessonSheet
+import com.zuno.ai.ui.components.ZunoWordLookupInlineCard
 import com.zuno.ai.ui.components.ZunoButton
 import com.zuno.ai.ui.components.ZunoButtonSize
 import com.zuno.ai.ui.components.ZunoButtonVariant
@@ -132,6 +143,7 @@ import com.zuno.ai.ui.theme.zunoLayout
 import io.livekit.android.room.Room
 import io.livekit.android.room.track.VideoTrack
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** What the live call is doing, as shown under the orb. */
 enum class VoiceCallStatus(val orb: VoiceOrbState) {
@@ -180,8 +192,23 @@ fun VoiceModeScreen(
     lessonStage: LessonStageUi? = null,
     lessonTurns: List<LessonTurnUi> = emptyList(),
     pronunciationEval: PronunciationEvalUi? = null,
+    writingEval: WritingEvalUi? = null,
+    audioAlert: AudioAlertUi? = null,
     rescuePayload: RescuePayloadUi? = null,
+    isQuietMode: Boolean = false,
+    isReconnecting: Boolean = false,
+    hasConnectionLost: Boolean = false,
+    savedVocabPhrases: Set<String> = emptySet(),
+    targetLanguageName: String = "Spanish",
     onLessonAction: (action: String, payload: String?) -> Unit = { _, _ -> },
+    onSendTextTurn: (text: String, source: String) -> Unit = { _, _ -> },
+    onPauseAndSave: (() -> Unit)? = null,
+    onFinishEarly: (() -> Unit)? = null,
+    onReconnect: (() -> Unit)? = null,
+    onLookupWord: (suspend (word: String, sentence: String) -> WordLookupResult?)? = null,
+    onSaveLookupWord: ((word: String, translation: String?) -> Unit)? = null,
+    onPlayLocalSample: ((text: String, slow: Boolean) -> Unit)? = null,
+    onDismissKeyboardTip: () -> Unit = {},
     sessionKindLabel: String = "Free talk",
     languageLevelLabel: String = "Spanish $learnerLevel",
     initialCaptionsOn: Boolean? = null,
@@ -206,6 +233,7 @@ fun VoiceModeScreen(
     onToggleSpeaker: () -> Unit = {},
     onSpeakCoachPhrase: (String) -> Unit = {},
     onTranslate: ((String) -> Unit)? = null,
+    onTranslateTurn: ((String, String) -> Unit)? = null,
     onSlowReplay: ((String) -> Unit)? = null,
     onSwitchTopic: (() -> Unit)? = null,
     userAudioLevel: () -> Float = level,
@@ -215,13 +243,21 @@ fun VoiceModeScreen(
 ) {
     val effectiveIsLesson = callMode == VoiceCallMode.Lesson || isLessonMode || lessonStage != null
     val effectiveAudioOnly = callMode == VoiceCallMode.HomeAudioOnly
-    val effectiveCameraOn = isCameraOn && !effectiveAudioOnly
-    val defaultCaptions = initialCaptionsOn ?: effectiveIsLesson
+    val effectiveCameraOn = isCameraOn && !effectiveAudioOnly && !effectiveIsLesson
+    val defaultCaptions = if (effectiveIsLesson) true else (initialCaptionsOn ?: false)
     var captionsOn by rememberSaveable(effectiveIsLesson, initialCaptionsOn) { mutableStateOf(defaultCaptions) }
+    var composerOpen by rememberSaveable(effectiveIsLesson) { mutableStateOf(isQuietMode) }
     var confirmExitLesson by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(isQuietMode) {
+        if (isQuietMode) composerOpen = true
+    }
 
     val handleExitRequest = {
         when {
+            effectiveIsLesson && composerOpen && !isQuietMode && lessonStage?.composer?.visible != true -> {
+                composerOpen = false
+            }
             effectiveIsLesson -> confirmExitLesson = true
             onMinimize != null -> onMinimize()
             else -> onEnd()
@@ -243,6 +279,7 @@ fun VoiceModeScreen(
     val elapsedRaw = rememberElapsed(startedAtMillis)
     val elapsed = if (status == VoiceCallStatus.Connecting && startedAtMillis == null) "" else elapsedRaw
     val topBarLabel = when {
+        effectiveIsLesson -> "Topic session"
         effectiveCameraOn -> stringResource(R.string.call_video_label)
         !effectiveAudioOnly -> stringResource(R.string.call_voice_label)
         else -> sessionKindLabel
@@ -261,12 +298,13 @@ fun VoiceModeScreen(
             .fillMaxSize()
             .zunoCanvasBackground()
             .statusBarsPadding()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .then(if (effectiveIsLesson) Modifier.imePadding() else Modifier),
     ) {
         ZunoCallTopBar(
             sessionLabel = topBarLabel,
             elapsed = elapsed,
-            showAvatars = captionsOn,
+            showAvatars = if (effectiveIsLesson) true else captionsOn,
             avatars = topAvatars,
             onBack = handleExitRequest,
             trailing = {
@@ -287,30 +325,35 @@ fun VoiceModeScreen(
                 hasError = hasError,
                 tutorLine = tutorLine,
                 userLine = userLine,
-                captionsOn = captionsOn,
+                composerOpen = composerOpen,
                 isMuted = isMuted,
-                isCameraOn = isCameraOn,
                 isSpeakerOn = isSpeakerOn,
-                learnerLevel = learnerLevel,
-                userName = userName,
-                userInitial = userInitial,
-                userImageUrl = userImageUrl,
-                room = room,
-                localVideoTrack = localVideoTrack,
+                isQuietMode = isQuietMode,
+                isReconnecting = isReconnecting,
+                hasConnectionLost = hasConnectionLost,
+                savedVocabPhrases = savedVocabPhrases,
+                targetLanguageName = targetLanguageName,
                 tutor = tutor,
-                avatarSpeechSink = avatarSpeechSink,
                 lessonStage = lessonStage,
                 lessonTurns = lessonTurns,
                 pronunciationEval = pronunciationEval,
+                writingEval = writingEval,
+                audioAlert = audioAlert,
                 rescuePayload = rescuePayload,
                 pulseFirstWord = pulseFirstWord,
                 onInterrupt = onInterrupt,
                 onToggleMute = onToggleMute,
-                onToggleCamera = onToggleCamera,
                 onToggleSpeaker = onToggleSpeaker,
                 onEnd = handleExitRequest,
-                onToggleCaptions = { captionsOn = !captionsOn },
+                onToggleComposer = { composerOpen = !composerOpen },
+                onOpenComposer = { composerOpen = true },
                 onLessonAction = onLessonAction,
+                onSendTextTurn = onSendTextTurn,
+                onReconnect = onReconnect,
+                onLookupWord = onLookupWord,
+                onSaveLookupWord = onSaveLookupWord,
+                onPlayLocalSample = onPlayLocalSample,
+                onDismissKeyboardTip = onDismissKeyboardTip,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
         } else {
@@ -348,6 +391,7 @@ fun VoiceModeScreen(
                 onToggleCaptions = { captionsOn = !captionsOn },
                 onSpeakCoachPhrase = onSpeakCoachPhrase,
                 onTranslate = onTranslate,
+                onTranslateTurn = onTranslateTurn,
                 onSlowReplay = onSlowReplay,
                 onSwitchTopic = onSwitchTopic,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -356,17 +400,28 @@ fun VoiceModeScreen(
     }
 
     if (confirmExitLesson) {
-        ZunoDialog(
-            title = "End lesson early?",
-            body = "Your progress in Lesson $lessonPosition won't be marked complete.",
-            confirmLabel = "End call",
-            dismissLabel = "Continue lesson",
-            destructive = true,
-            onConfirm = {
+        ZunoPauseLessonSheet(
+            lessonPosition = lessonPosition,
+            stageNumber = lessonStage?.stageNumber ?: 1,
+            totalStages = lessonStage?.totalStages ?: 4,
+            stageLabel = lessonStage?.stageLabel.orEmpty(),
+            onSaveAndPause = {
                 confirmExitLesson = false
-                onEnd()
+                if (onPauseAndSave != null) {
+                    onPauseAndSave()
+                } else {
+                    onEnd()
+                }
             },
-            onDismiss = { confirmExitLesson = false },
+            onFinishAndSummary = {
+                confirmExitLesson = false
+                if (onFinishEarly != null) {
+                    onFinishEarly()
+                } else {
+                    onLessonAction("finish_early", null)
+                }
+            },
+            onKeepPracticing = { confirmExitLesson = false },
         )
     }
 }
@@ -406,6 +461,7 @@ private fun PortraitVoiceCallBody(
     onToggleCaptions: () -> Unit,
     onSpeakCoachPhrase: (String) -> Unit,
     onTranslate: ((String) -> Unit)?,
+    onTranslateTurn: ((String, String) -> Unit)?,
     onSlowReplay: ((String) -> Unit)?,
     onSwitchTopic: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -494,7 +550,10 @@ private fun PortraitVoiceCallBody(
                                                 message = turn.text,
                                                 translation = turn.translation,
                                                 senderLabel = liveLabel,
-                                                onListen = { onTranslate?.invoke(turn.text) },
+                                                onListen = {
+                                                    onTranslateTurn?.invoke(turn.id, turn.text)
+                                                        ?: onTranslate?.invoke(turn.text)
+                                                },
                                                 listenLabel = stringResource(R.string.voice_chip_translate),
                                                 listenIcon = R.drawable.zuno_ic_languages,
                                                 onExplain = { onSlowReplay?.invoke(turn.text) },
@@ -1223,36 +1282,51 @@ private fun LessonAvatarVoiceBody(
     hasError: Boolean,
     tutorLine: String?,
     userLine: String?,
-    captionsOn: Boolean,
+    composerOpen: Boolean,
     isMuted: Boolean,
-    isCameraOn: Boolean,
     isSpeakerOn: Boolean,
-    learnerLevel: String,
-    userName: String,
-    userInitial: String,
-    userImageUrl: String?,
-    room: Room?,
-    localVideoTrack: VideoTrack?,
+    isQuietMode: Boolean,
+    isReconnecting: Boolean,
+    hasConnectionLost: Boolean,
+    savedVocabPhrases: Set<String>,
+    targetLanguageName: String,
     tutor: TutorAvatarProfile,
-    avatarSpeechSink: AvatarSpeechSink?,
     lessonStage: LessonStageUi?,
     lessonTurns: List<LessonTurnUi>,
     pronunciationEval: PronunciationEvalUi?,
+    writingEval: WritingEvalUi?,
+    audioAlert: AudioAlertUi?,
     rescuePayload: RescuePayloadUi?,
     pulseFirstWord: Boolean,
     onInterrupt: () -> Unit,
     onToggleMute: () -> Unit,
-    onToggleCamera: () -> Unit,
     onToggleSpeaker: () -> Unit,
     onEnd: () -> Unit,
-    onToggleCaptions: () -> Unit,
+    onToggleComposer: () -> Unit,
+    onOpenComposer: () -> Unit,
     onLessonAction: (action: String, payload: String?) -> Unit,
+    onSendTextTurn: (text: String, source: String) -> Unit,
+    onReconnect: (() -> Unit)?,
+    onLookupWord: (suspend (word: String, sentence: String) -> WordLookupResult?)?,
+    onSaveLookupWord: ((word: String, translation: String?) -> Unit)?,
+    onPlayLocalSample: ((text: String, slow: Boolean) -> Unit)?,
+    onDismissKeyboardTip: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tutorSpeaking = status == VoiceCallStatus.Speaking
     val stageKind = lessonStage?.stage
-
     val tutorName = tutor.displayName
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var draftText by remember(lessonStage?.stage, lessonStage?.seq) { mutableStateOf("") }
+
+    // UC-10 · Mid-lesson tap-a-word inline lookup state
+    var lookupTurnId by remember { mutableStateOf<String?>(null) }
+    var lookupWord by remember { mutableStateOf<String?>(null) }
+    var lookupResult by remember { mutableStateOf<WordLookupResult?>(null) }
+    var lookupLoading by remember { mutableStateOf(false) }
+
     val displayTurns = remember(lessonTurns, lessonStage, tutorLine, tutorName) {
         if (lessonTurns.isNotEmpty()) {
             lessonTurns
@@ -1267,6 +1341,7 @@ private fun LessonAvatarVoiceBody(
                             text = card.phrase,
                             translation = card.translation.takeIf { it.isNotBlank() },
                             actions = listOf("listen_normal", "listen_slow"),
+                            wordLookupEnabled = true,
                         ),
                     )
                     is LessonCardUi.ScaffoldCard -> add(
@@ -1278,7 +1353,31 @@ private fun LessonAvatarVoiceBody(
                             actions = listOf("hint", "reveal"),
                         ),
                     )
-                    null -> {
+                    is LessonCardUi.DictationCard -> add(
+                        LessonTurnUi(
+                            id = "stage-dict",
+                            isUser = false,
+                            senderLabel = "$tutorName · Audio prompt (text hidden)",
+                            text = "",
+                            modality = "audio_prompt",
+                            textHidden = true,
+                            audioDurationSec = card.audioDurationSec,
+                            actions = listOf("listen_normal", "listen_slow", "reveal_text"),
+                        ),
+                    )
+                    is LessonCardUi.ListeningCheckCard -> add(
+                        LessonTurnUi(
+                            id = "stage-lc",
+                            isUser = false,
+                            senderLabel = "${card.speakerRole} · Audio clip (text hidden)",
+                            text = "",
+                            modality = "audio_prompt",
+                            textHidden = true,
+                            audioDurationSec = card.audioDurationSec,
+                            actions = listOf("listen_normal", "listen_slow", "reveal_text"),
+                        ),
+                    )
+                    else -> {
                         val recall = lessonStage?.recallPrompt
                         if (stageKind == LessonStageKind.ActiveRecall && recall != null) {
                             add(
@@ -1299,10 +1398,11 @@ private fun LessonAvatarVoiceBody(
                                     senderLabel = if (tutorSpeaking) "$roleLabel · Speaking" else roleLabel,
                                     text = tutorLine,
                                     actions = if (stageKind == LessonStageKind.Roleplay) {
-                                        listOf("translate", "listen_slow")
+                                        listOf("listen_normal", "translate", "listen_slow")
                                     } else {
                                         listOf("listen_normal", "listen_slow")
                                     },
+                                    wordLookupEnabled = true,
                                 ),
                             )
                         }
@@ -1312,117 +1412,149 @@ private fun LessonAvatarVoiceBody(
         }
     }
 
-    val liveUserText = userLine?.trim()?.takeIf { it.isNotEmpty() }
+    val liveUserText = userLine?.trim()?.takeIf { it.isNotEmpty() && !isQuietMode }
     val lastUserBubble = displayTurns.lastOrNull { it.isUser }?.text?.trim('“', '”', '"', ' ')
     val showLiveUserBubble = liveUserText != null && liveUserText != lastUserBubble
     val hasActiveUserSpeech = showLiveUserBubble || displayTurns.any { it.isUser && !it.isFinal }
     val turnPillState = rememberTurnPillState(
-        status = status,
+        status = if (isReconnecting) VoiceCallStatus.Connecting else status,
         userAudioLevel = userAudioLevel,
         activeSpeaker = activeSpeaker,
         hasActiveUserSpeech = hasActiveUserSpeech,
-        hasError = hasError,
+        hasError = hasError || hasConnectionLost,
     )
     val listState = rememberLazyListState()
     val lastTurnText = displayTurns.lastOrNull()?.text.orEmpty()
 
-    LaunchedEffect(captionsOn, displayTurns.size, lastTurnText, liveUserText, showLiveUserBubble, rescuePayload) {
-        if (!captionsOn) return@LaunchedEffect
-        val total = displayTurns.size + (if (showLiveUserBubble) 1 else 0) + (if (rescuePayload != null) 1 else 0)
+    LaunchedEffect(displayTurns.size, lastTurnText, liveUserText, showLiveUserBubble, rescuePayload, lookupWord) {
+        val total = displayTurns.size +
+            (if (showLiveUserBubble) 1 else 0) +
+            (if (rescuePayload != null) 1 else 0) +
+            (if (lookupWord != null) 1 else 0)
         if (total > 0) {
             delay(50)
             listState.animateScrollToItem(total - 1)
         }
     }
 
-    val sessionKindLabel = lessonStage?.pill?.role?.takeIf { it.isNotBlank() } ?: stringResource(R.string.session_kind_lesson)
-
     Column(modifier = modifier) {
+        if (isReconnecting || hasConnectionLost) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s4)
+                    .clip(RoundedCornerShape(ZunoRadius.lg))
+                    .background(ZunoColors.SurfaceDefault)
+                    .border(1.dp, ZunoColors.BorderDefault, RoundedCornerShape(ZunoRadius.lg))
+                    .padding(horizontal = ZunoSpace.s12, vertical = ZunoSpace.s8),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (isReconnecting) "Reconnecting to your lesson…" else "Connection paused — progress is saved",
+                    style = ZunoType.FootnoteStrong,
+                    color = ZunoColors.TextSecondary,
+                    modifier = Modifier.weight(1f),
+                )
+                if (hasConnectionLost && onReconnect != null) {
+                    ZunoChip(label = "Reconnect", selected = true, onClick = onReconnect)
+                }
+            }
+        }
+
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .padding(bottom = ZunoSpace.s4),
         ) {
-            when {
-                isCameraOn && !captionsOn -> {
-                    StackedAiVideoParticipants(
-                        tutor = tutor,
-                        avatarSpeechSink = avatarSpeechSink,
-                        tutorSpeaking = tutorSpeaking,
-                        isMuted = isMuted,
-                        audioLevel = level,
-                        sessionKindLabel = if (tutorSpeaking) {
-                            "${stringResource(R.string.voice_status_dot_speaking)} · $sessionKindLabel"
-                        } else {
-                            sessionKindLabel
-                        },
-                        learnerLevel = learnerLevel,
-                        userName = userName,
-                        userInitial = userInitial,
-                        userImageUrl = userImageUrl,
-                        room = room,
-                        localVideoTrack = localVideoTrack,
-                        onInterrupt = onInterrupt,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s8),
-                    )
-                }
-
-                captionsOn -> {
-                    LessonConversationAndCoach(
-                        displayTurns = displayTurns,
-                        listState = listState,
-                        stageKind = stageKind,
-                        tutorName = tutorName,
-                        turnPillState = turnPillState,
-                        audioLevel = level,
-                        userAudioLevel = userAudioLevel,
-                        liveUserText = liveUserText,
-                        showLiveUserBubble = showLiveUserBubble,
-                        lessonStage = lessonStage,
-                        pronunciationEval = pronunciationEval,
-                        rescuePayload = rescuePayload,
-                        pulseFirstWord = pulseFirstWord,
-                        onInterrupt = onInterrupt,
-                        onToggleMute = onToggleMute,
-                        onLessonAction = onLessonAction,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = zunoLayout.screenPaddingH),
-                    )
-                }
-
-                // `03g · Voice — No Captions (Avatar Only)` (`7352:15550`) & `11.15 · Sprint — No Captions` (`7352:15637`)
-                else -> {
-                    PortraitStageCard(
-                        tutor = tutor,
-                        avatarSpeechSink = avatarSpeechSink,
-                        tutorSpeaking = tutorSpeaking,
-                        isCameraOn = false,
-                        room = room,
-                        localVideoTrack = localVideoTrack,
-                        bottomScrimHeight = 48.dp,
-                        pipWidth = 96.dp,
-                        pipHeight = 132.dp,
-                        onInterrupt = onInterrupt,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
+            LessonConversationAndCoach(
+                displayTurns = displayTurns,
+                listState = listState,
+                stageKind = stageKind,
+                tutorName = tutorName,
+                turnPillState = turnPillState,
+                audioLevel = level,
+                userAudioLevel = userAudioLevel,
+                liveUserText = liveUserText,
+                showLiveUserBubble = showLiveUserBubble,
+                lessonStage = lessonStage,
+                pronunciationEval = pronunciationEval,
+                writingEval = writingEval,
+                audioAlert = audioAlert,
+                rescuePayload = rescuePayload,
+                pulseFirstWord = pulseFirstWord,
+                isQuietMode = isQuietMode,
+                composerOpen = composerOpen,
+                draftText = draftText,
+                onDraftChange = { draftText = it },
+                onSendText = { txt, src ->
+                    val clean = txt.trim()
+                    if (clean.isNotEmpty()) {
+                        draftText = ""
+                        onSendTextTurn(clean, src)
+                    }
+                },
+                onOpenComposer = onOpenComposer,
+                lookupTurnId = lookupTurnId,
+                lookupWord = lookupWord,
+                lookupResult = lookupResult,
+                lookupLoading = lookupLoading,
+                savedVocabPhrases = savedVocabPhrases,
+                targetLanguageName = targetLanguageName,
+                onWordTap = { turnId, word, sentence ->
+                    if (onLookupWord != null) {
+                        lookupTurnId = turnId
+                        lookupWord = word
+                        lookupResult = null
+                        lookupLoading = true
+                        scope.launch {
+                            lookupResult = onLookupWord(word, sentence)
+                            lookupLoading = false
+                        }
+                    }
+                },
+                onDismissLookup = {
+                    lookupTurnId = null
+                    lookupWord = null
+                    lookupResult = null
+                },
+                onSaveLookup = { w, trans ->
+                    onSaveLookupWord?.invoke(w, trans)
+                    lookupResult = lookupResult?.copy(alreadySaved = true)
+                },
+                onPlayLocalSample = onPlayLocalSample,
+                onDismissKeyboardTip = onDismissKeyboardTip,
+                onOpenKeyboardSettings = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Settings.ACTION_INPUT_METHOD_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                },
+                onInterrupt = onInterrupt,
+                onToggleMute = onToggleMute,
+                onLessonAction = onLessonAction,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = zunoLayout.screenPaddingH),
+            )
         }
 
         ZunoCallControlsBar(
             isMuted = isMuted,
-            isCameraOn = isCameraOn,
+            isCameraOn = false,
             isSpeakerOn = isSpeakerOn,
-            isCaptionsOn = captionsOn,
+            isCaptionsOn = composerOpen,
             onToggleMute = onToggleMute,
-            onToggleCamera = onToggleCamera,
+            onToggleCamera = {},
             onEndCall = onEnd,
             onToggleSpeaker = onToggleSpeaker,
-            onToggleCaptions = onToggleCaptions,
+            onToggleCaptions = onToggleComposer,
+            endCallLabel = "End",
+            cameraAvailable = false,
+            rightSlotIcon = R.drawable.zuno_ic_keyboard,
+            rightSlotContentDescription = if (composerOpen) "Hide keyboard" else "Show keyboard",
         )
     }
 }
@@ -1440,8 +1572,28 @@ private fun LessonConversationAndCoach(
     showLiveUserBubble: Boolean,
     lessonStage: LessonStageUi?,
     pronunciationEval: PronunciationEvalUi?,
+    writingEval: WritingEvalUi?,
+    audioAlert: AudioAlertUi?,
     rescuePayload: RescuePayloadUi?,
     pulseFirstWord: Boolean,
+    isQuietMode: Boolean,
+    composerOpen: Boolean,
+    draftText: String,
+    onDraftChange: (String) -> Unit,
+    onSendText: (text: String, source: String) -> Unit,
+    onOpenComposer: () -> Unit,
+    lookupTurnId: String?,
+    lookupWord: String?,
+    lookupResult: WordLookupResult?,
+    lookupLoading: Boolean,
+    savedVocabPhrases: Set<String>,
+    targetLanguageName: String,
+    onWordTap: (turnId: String, word: String, sentence: String) -> Unit,
+    onDismissLookup: () -> Unit,
+    onSaveLookup: (word: String, translation: String?) -> Unit,
+    onPlayLocalSample: ((text: String, slow: Boolean) -> Unit)?,
+    onDismissKeyboardTip: () -> Unit,
+    onOpenKeyboardSettings: () -> Unit,
     onInterrupt: () -> Unit,
     onToggleMute: () -> Unit,
     onLessonAction: (action: String, payload: String?) -> Unit,
@@ -1462,44 +1614,90 @@ private fun LessonConversationAndCoach(
             itemsIndexed(displayTurns, key = { _, turn -> turn.id }) { index, turn ->
                 val isOlder = index < displayTurns.lastIndex && !showLiveUserBubble
                 val turnMod = if (isOlder) Modifier.alpha(0.78f) else Modifier
-                if (!turn.isUser) {
-                    val a1 = turn.actions.getOrNull(0)
-                    val a2 = turn.actions.getOrNull(1)
-                    val (l1, i1, cb1) = mapTurnAction(a1, turn.text, onLessonAction)
-                    val (l2, i2, cb2) = mapTurnAction(a2, turn.text, onLessonAction)
-                    val displaySender = if (!turn.isFinal && !turn.senderLabel.contains("Speaking", ignoreCase = true)) {
-                        "${turn.senderLabel} · ${stringResource(R.string.voice_status_dot_speaking)}"
+                Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6)) {
+                    if (!turn.isUser && turn.textHidden) {
+                        ZunoAudioPromptBubble(
+                            senderLabel = turn.senderLabel,
+                            durationSec = turn.audioDurationSec ?: 4f,
+                            onReplay = { onLessonAction("listen_normal", null) },
+                            onSlowReplay = { onLessonAction("listen_slow", null) },
+                            onRevealText = { onLessonAction("reveal_text", null) },
+                            modifier = turnMod,
+                        )
+                    } else if (!turn.isUser) {
+                        val a1 = turn.actions.getOrNull(0)
+                        val a2 = turn.actions.getOrNull(1)
+                        val (l1, i1, cb1) = mapTurnAction(a1, turn.id, turn.text, onLessonAction, onSaveLookup)
+                        val (l2, i2, cb2) = mapTurnAction(a2, turn.id, turn.text, onLessonAction, onSaveLookup)
+                        val displaySender = if (!turn.isFinal && !turn.senderLabel.contains("Speaking", ignoreCase = true)) {
+                            "${turn.senderLabel} · ${stringResource(R.string.voice_status_dot_speaking)}"
+                        } else {
+                            turn.senderLabel
+                        }
+                        ZunoAssistantBubble(
+                            message = turn.text,
+                            translation = if (stageKind == LessonStageKind.ActiveRecall) null else turn.translation,
+                            senderLabel = displaySender,
+                            onListen = cb1,
+                            listenLabel = l1,
+                            listenIcon = i1,
+                            onExplain = cb2,
+                            explainLabel = l2,
+                            explainIcon = i2,
+                            onWordTap = if (turn.wordLookupEnabled) {
+                                { tapped -> onWordTap(turn.id, tapped, turn.text) }
+                            } else {
+                                null
+                            },
+                            modifier = turnMod,
+                        )
+                        if (lookupTurnId == turn.id && lookupWord != null) {
+                            val activeWord = lookupResult?.word?.ifBlank { null } ?: lookupWord
+                            val isAlreadySaved = (lookupResult?.alreadySaved == true) ||
+                                savedVocabPhrases.any { it.equals(activeWord, ignoreCase = true) }
+                            ZunoWordLookupInlineCard(
+                                word = activeWord,
+                                result = lookupResult,
+                                loading = lookupLoading,
+                                saved = isAlreadySaved,
+                                onListen = {
+                                    if (onPlayLocalSample != null) onPlayLocalSample(activeWord, false)
+                                    else onLessonAction("play_chunk", activeWord)
+                                },
+                                onSlowListen = {
+                                    if (onPlayLocalSample != null) onPlayLocalSample(activeWord, true)
+                                    else onLessonAction("listen_slow", activeWord)
+                                },
+                                onSave = { onSaveLookup(activeWord, lookupResult?.translation) },
+                                onDismiss = onDismissLookup,
+                            )
+                        }
                     } else {
-                        turn.senderLabel
+                        val evalSuffix = if (
+                            stageKind == LessonStageKind.ShadowDrill &&
+                            index == displayTurns.lastIndex &&
+                            pronunciationEval != null &&
+                            !turn.senderLabel.contains("%")
+                        ) {
+                            "You · ${pronunciationEval.score}% spoken"
+                        } else {
+                            turn.senderLabel
+                        }
+                        ZunoUserBubble(
+                            message = turn.text,
+                            senderLabel = evalSuffix,
+                            modifier = turnMod,
+                        )
+                        val bannerText = turn.feedbackBanner?.text
+                            ?: if (stageKind == LessonStageKind.ShadowDrill && index == displayTurns.lastIndex) {
+                                pronunciationEval?.feedbackText?.takeIf { it.isNotBlank() }
+                            } else {
+                                null
+                            }
+                        if (!bannerText.isNullOrBlank()) {
+                            ZunoFeedbackPill(text = bannerText, fillWidth = true)
+                        }
                     }
-                    ZunoAssistantBubble(
-                        message = turn.text,
-                        translation = if (stageKind == LessonStageKind.ActiveRecall) null else turn.translation,
-                        senderLabel = displaySender,
-                        onListen = cb1,
-                        listenLabel = l1,
-                        listenIcon = i1,
-                        onExplain = cb2,
-                        explainLabel = l2,
-                        explainIcon = i2,
-                        modifier = turnMod,
-                    )
-                } else {
-                    val evalSuffix = if (
-                        stageKind == LessonStageKind.ShadowDrill &&
-                        index == displayTurns.lastIndex &&
-                        pronunciationEval != null &&
-                        !turn.senderLabel.contains("%")
-                    ) {
-                        "You · ${pronunciationEval.score}% match"
-                    } else {
-                        turn.senderLabel
-                    }
-                    ZunoUserBubble(
-                        message = turn.text,
-                        senderLabel = evalSuffix,
-                        modifier = turnMod,
-                    )
                 }
             }
 
@@ -1544,8 +1742,19 @@ private fun LessonConversationAndCoach(
             ZunoLessonCoachCard(
                 lessonStage = lessonStage,
                 pronunciationEval = pronunciationEval,
+                writingEval = writingEval,
+                audioAlert = audioAlert,
                 rescuePayload = rescuePayload,
                 pulseFirstWord = pulseFirstWord,
+                isQuietMode = isQuietMode,
+                composerOpen = composerOpen,
+                draftText = draftText,
+                onDraftChange = onDraftChange,
+                onSendText = onSendText,
+                onOpenComposer = onOpenComposer,
+                onDismissKeyboardTip = onDismissKeyboardTip,
+                onOpenKeyboardSettings = onOpenKeyboardSettings,
+                languageName = targetLanguageName,
                 onLessonAction = onLessonAction,
             )
         }
@@ -1555,8 +1764,10 @@ private fun LessonConversationAndCoach(
 @Composable
 private fun mapTurnAction(
     action: String?,
+    turnId: String,
     turnText: String,
     onLessonAction: (action: String, payload: String?) -> Unit,
+    onSavePhrase: (word: String, translation: String?) -> Unit = { _, _ -> },
 ): Triple<String, Int, (() -> Unit)?> = when (action) {
     "listen_normal" -> Triple(
         "Listen",
@@ -1578,15 +1789,23 @@ private fun mapTurnAction(
         R.drawable.zuno_ic_sparkles,
         { onLessonAction("first_word", null) },
     )
-    "reveal" -> Triple(
+    "reveal", "reveal_text" -> Triple(
         stringResource(R.string.lesson_bubble_reveal),
         R.drawable.zuno_ic_t_book_open,
-        { onLessonAction("reveal", null) },
+        { onLessonAction(action, null) },
     )
     "translate" -> Triple(
         stringResource(R.string.voice_chip_translate),
         R.drawable.zuno_ic_languages,
-        { onLessonAction("translate", turnText) },
+        {
+            val payload = org.json.JSONObject().put("turnId", turnId).put("text", turnText).toString()
+            onLessonAction("translate", payload)
+        },
+    )
+    "save_phrase" -> Triple(
+        "Save",
+        R.drawable.zuno_ic_bookmark,
+        { onSavePhrase(turnText, null) },
     )
     else -> Triple("", R.drawable.zuno_ic_volume, null)
 }

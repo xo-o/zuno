@@ -1,12 +1,14 @@
 # 03 · Topics & Guided Lessons
 
-**Figma Section:** [`03 · Topics`](https://www.figma.com/design/9ERB1VeMLPgQLUSyfQdsMG/ZunoAI-V2?node-id=2677-27327) (`2677:27327`)
+**Figma Sections:**
+- [`03 · Topics`](https://www.figma.com/design/9ERB1VeMLPgQLUSyfQdsMG/ZunoAI-V2?node-id=2677-27327) (`2677:27327`) — Library, Syllabus, Evaluation & Community
+- [`Topic Session`](https://www.figma.com/design/9ERB1VeMLPgQLUSyfQdsMG/ZunoAI-V2?node-id=11178-1695) (`11178:1695`) — Core Lesson Flow (`03a`–`03f`) & Speaking/Writing Use Cases (`UC-01`–`UC-14`)
 
 ---
 
 ## 1. Overview
 
-Topics organize structured speaking practice into **5-lesson mini-courses** (~5 minutes per lesson). Learners keep a clean personal library of their own or saved community topics, create custom topics through a natural chat with Zuno (optionally uploading PDFs or photos mid-chat), browse Zuno Official and community-shared topics, and complete interactive 5-stage voice lessons.
+Topics organize structured **Speaking & Writing** practice into **5-lesson mini-courses** (~5 minutes per lesson). Learners keep a clean personal library of their own or saved community topics, create custom topics through a natural chat with Zuno (optionally uploading PDFs or photos mid-chat), browse Zuno Official and community-shared topics, and complete interactive hybrid Topic sessions with mid-lesson pause/resume and tap-a-word vocabulary lookup.
 
 ---
 
@@ -53,28 +55,25 @@ Topics List (01) or Empty (06)
 | **02 / 05 · Topic Detail** | `2677:27375` / `2677:27421` | Progress header, current lesson CTA, full 5-lesson syllabus (`05` advances to next lesson after completion) | Continue lesson, tap any lesson, open `⋮` menu |
 | **11 / 13 / 14 · Share & Overflow** | `2998:13327` / `3018:13926` / `3018:13969` | Visibility & share sheet (`11`); Owner overflow (`13`: Start next, Schedule, Pin, Share when public, Settings, Delete); Saved overflow (`14`: includes Report & Remove, no Settings) | Manage, schedule, share, report, or remove |
 
-### Interactive Voice Lesson & Evaluation
+### Interactive Topic Session & Evaluation
 | Screen | Figma Node | What It Shows | Key Actions |
 | :--- | :--- | :--- | :--- |
-| **03a · Teach & Model** | `2677:27447` | Zuno introduces key phrase with syllable breakdown (`au · to · BÚS`) and meaning | Listen, tap slow/replay |
-| **03b · Shadow & Pronunciation** | `2677:27468` | Pronunciation drill highlighting stressed syllable (*Stress “-BÚS”*) and practice chunks | Repeat aloud |
-| **03c · Building Blocks** | `2677:27492` | Pattern substitution card (*la estación · train station* + stem hint *¿Este autobús…?*) | Speak combined phrase |
-| **03d · Active Recall** | `2677:27518` | Target phrase hidden as blank tiles (`_ _ _ _ _`); learner recalls from situational cue | Speak from memory or use rescue hint |
-| **03e / 03f · Mini-Roleplay** | `2677:27548` / `2677:27574` | Short in-character exchange with goal tracker (`Goal 1`, `Goal 2`) and rescue chips | Complete roleplay goals |
-| **03g · Voice — No Captions** | `7352:15550` | Full-screen **animated AI Tutor avatar** (matching the selected tutor) with transcripts hidden; if video is enabled, shows the learner's self-camera preview overlay | Pure listening & speaking; toggle captions or camera anytime |
-| **04 · Lesson Complete — Evaluation** | `2677:27395` | Completion summary (~5 min), score, helpful recasts, and **Practiced phrases** with 1-tap bookmarking (**Save** / **Save all**) | Save phrases to Vocabulary, continue |
+| **03a · Teach & Model** | `2677:27447` | Framing prompt + model phrase card + non-button stress guide (`au · to · BÚS`) + next-step cue | Listen, tap `0.75×` |
+| **03b · Shadow & Pronunciation** | `2677:27468` | Pronunciation feedback pill + tappable audio chunks + `Next →` | Repeat aloud, tap chunks, or type |
+| **03c · Building Blocks** | `2677:27492` | Pattern template + labeled new vocab audio chip (`la estación`) — plus Cloze (`UC-03`), Word-Order (`UC-04`), and Register Rewrite (`UC-06`) | Speak, tap tiles, or type |
+| **03d · Active Recall** | `2677:27518` | Target phrase hidden as labeled blank tiles + `Type answer` button | Speak or type from memory, or use rescue hint |
+| **03e / 03f · Mini-Roleplay** | `2677:27548` / `2677:27574` | In-character exchange with sequential goal tracker (`Goal 1` → `Goal 2`), optional written exact detail (`UC-07`), and `Idea`/`Rescue` | Complete roleplay goals by voice or text |
+| **UC-01–UC-14 · Hybrid Use Cases** | `11178:1695` | Dictation & comprehension (text hidden), Cloze, Word-Order, Speak→Write Lock-In, Register Rewrite, Quiet Mode, Native Rescue, Tap-a-Word Lookup, Quick Repair, Noise Fallback, Pause/Resume, and Reconnect | Full speaking + writing modality switching |
+| **04 · Lesson Complete — Evaluation** | `2677:27395` | Completion or partial summary (~5 min), `Speaking %` / `Writing %` / `Goals`, playable Speaking & Writing Coach Notes, and modality-tagged **Practiced phrases** with persisted 1-tap bookmarking (**Save** / **Save all**) | Save phrases to Vocabulary, continue or resume |
 
 ---
 
 ## 4. How It Works
 
-- **Avatars & Video in Voice Lessons:**
-  - **Voice-Only (Camera Off):** Displays the active **AI Tutor's avatar** in the call top bar when Captions are On (`03a`–`03f`), and the **full-screen animated AI Tutor avatar** when Captions are Off (`03g`).
-  - **Video Enabled (Camera On):** Keeps the **AI Tutor's animated, lip-synced avatar/video** active and adds the **learner's live camera** preview (falling back to the learner's avatar if camera permission/feed is unavailable).
-- **Personal list stays uncluttered:** The root Topics list shows only topics the learner created or explicitly saved from Community/Official explore.
-- **No upfront upload wall:** When creating a topic, Zuno starts a chat right away; learners can describe what they want in plain text or attach itineraries, notes, or PDFs at any turn mid-conversation.
-- **Structured 5-stage learning:** Every lesson guides the learner naturally from hearing & shadowing phrases (`03a`–`03b`), swapping words (`03c`), recalling from memory (`03d`), to using them in a quick mini-roleplay (`03e`–`03f`).
-- **One-tap Vocabulary capture:** On the Lesson Evaluation screen (`04`), learners can bookmark individual phrases or tap **Save all** to add them straight to their Vocabulary SRS deck.
+- **Hybrid Controls in Topic Sessions:** Captions and interactive Coach Cards are always active (no avatar-only `03g` flow). Bottom controls show `Mic`, `Video-off` (disabled at `25%` opacity), `End`, `Speaker`, and `Keyboard`.
+- **Language-Agnostic Writing:** Native OS keyboard/IME with diacritic-tolerant grading and a 1-time OS keyboard settings tip when accents are missed (`UC-05`).
+- **Pause, Resume & Reconnect:** Tapping `End` or `Back` opens the 3-action Pause Sheet (`Save & continue later`, `Finish & see summary`, `Keep practicing`). Network drops show a non-destructive `Reconnect` banner without discarding state.
+- **One-tap Vocabulary capture:** Learners can tap any word mid-lesson (`UC-10`) or bookmark practiced phrases on `04 · Evaluation` to persist straight to their Vocabulary SRS deck.
 
 ---
 

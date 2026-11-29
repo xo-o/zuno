@@ -11,7 +11,7 @@ import {
 } from "./attachments.js";
 import type { GeminiTurn } from "./gemini.js";
 import { stripLangTags } from "./bilingual-tts.js";
-import { updateProfile, type LearnerProfile } from "./profile.js";
+import { getProfileForLanguage, updateProfile, type LearnerProfile } from "./profile.js";
 import { DEFAULT_LESSONS_PER_TOPIC, generateOpening, generateReply, type ConversationContext } from "./tutor.js";
 
 export type ConversationRow = typeof conversation.$inferSelect;
@@ -81,18 +81,19 @@ async function touch(row: ConversationRow) {
 export async function createConversation(
   values: Omit<typeof conversation.$inferInsert, "id">,
   profile: LearnerProfile,
-  options: { withOpening: boolean },
+  options: { withOpening: boolean; topicStarter?: string | null },
 ) {
   const [row] = await db.insert(conversation).values({ id: randomUUID(), ...values }).returning();
   if (options.withOpening) {
-    const opening = await generateOpening(await contextFor(row), profile, row.tutorId);
+    const opening = await generateOpening(await contextFor(row), profile, row.tutorId, options.topicStarter);
     await db.insert(message).values({
       id: randomUUID(),
       conversationId: row.id,
       role: "assistant",
-      text: opening.reply,
-      translation: opening.translation.trim() || null,
+      text: stripLangTags(opening.reply) || opening.reply,
+      translation: stripLangTags(opening.translation).trim() || null,
       glossary: opening.glossary,
+      metadata: opening.suggestedReplies.length > 0 ? { suggestedReplies: opening.suggestedReplies } : null,
     });
   }
   await touch(row);
@@ -102,10 +103,12 @@ export async function createConversation(
 /**
  * Builds the tutor's view of the conversation. Files shared earlier appear as their digest
  * text; the most recent images are resent as pixels; new files are sent in full.
+ * Excludes non-dialogue UI cards such as `call_summary`.
  */
-async function buildTurns(recent: MessageWithAttachments[], text: string, attachments: AttachmentRow[]) {
-  const resent = await loadImageFiles(recentImages(recent.flatMap((m) => m.attachments)));
-  const turns: GeminiTurn[] = recent.map((m) => {
+export async function buildTurns(recent: MessageWithAttachments[], text: string, attachments: AttachmentRow[]) {
+  const dialogue = recent.filter((m) => m.kind !== "call_summary");
+  const resent = await loadImageFiles(recentImages(dialogue.flatMap((m) => m.attachments)));
+  const turns: GeminiTurn[] = dialogue.map((m) => {
     const notes = m.attachments.map(describeAttachment);
     return {
       role: m.role === "user" ? "user" : "model",
@@ -132,13 +135,17 @@ export async function sendUserMessage(
   viaVoice: boolean,
   attachments: AttachmentRow[] = [],
 ) {
+  const effectiveProfile =
+    row.language !== profile.targetLanguage
+      ? await getProfileForLanguage(row.userId, row.language)
+      : profile;
   const history = await listMessages(row.id);
   const turns = await buildTurns(history.slice(-HISTORY_LIMIT), text, attachments);
 
   const needsTitle = row.kind === "freetalk" && !row.titleEdited && row.title === DEFAULT_FREE_TALK_TITLE;
   const reply = await generateReply({
     context: await contextFor(row),
-    profile,
+    profile: effectiveProfile,
     history: turns,
     needsTitle,
     withAttachments: attachments.length > 0,
@@ -166,6 +173,7 @@ export async function sendUserMessage(
           translation: stripLangTags(reply.translation).trim() || null,
           glossary: reply.glossary,
           contextNote: attachments.length ? reply.contextNote.trim() || null : null,
+          metadata: reply.suggestedReplies.length > 0 ? { suggestedReplies: reply.suggestedReplies } : null,
           createdAt: sql`now() + interval '1 millisecond'`,
         },
       ])
@@ -224,6 +232,7 @@ export async function sendUserMessage(
     conversation: updated,
     lessonCompleted,
     levelAssessed,
+    suggestedReplies: reply.suggestedReplies ?? [],
   };
 }
 

@@ -38,6 +38,7 @@ export const userProfile = pgTable(
     interests: jsonb("interests").$type<string[]>().default([]).notNull(),
     goalNote: text("goal_note"),
     onboardingCompletedAt: timestamp("onboarding_completed_at"),
+    keyboardTipDismissedAt: timestamp("keyboard_tip_dismissed_at"),
     recommendedTopics: jsonb("recommended_topics").$type<RecommendedTopic[]>(),
     openToSpeak: boolean("open_to_speak").default(true).notNull(),
     allowCallInvites: boolean("allow_call_invites").default(true).notNull(),
@@ -125,13 +126,40 @@ export type LessonCurriculum = {
     syllables: string;
     pronunciationCue: string;
     chunks: string[];
+    lockInWord?: {
+      target: string;
+      meaningNative: string;
+    };
+  }>;
+  dictationItems?: Array<{
+    id: string;
+    promptNative: string;
+    audioText: string;
+    translation: string;
+    focusWord: string;
+  }>;
+  listeningChecks?: Array<{
+    id: string;
+    speakerRole: string;
+    clipText: string;
+    clipTranslation: string;
+    questionNative: string;
+    expectedAnswers: string[];
+    keyPhrase: string;
+    hintNative: string;
   }>;
   buildingBlocks: Array<{
+    exerciseType?: "pattern_swap" | "cloze" | "word_order" | "register_rewrite";
     promptNative: string;
     newWord: string;
     meaning: string;
     stemHint: string;
     expectedTarget: string;
+    clozeTemplate?: string;
+    clozeTranslation?: string;
+    options?: string[];
+    tiles?: string[];
+    registerOpeners?: string[];
   }>;
   recallPrompts: Array<{
     situationNative: string;
@@ -145,6 +173,7 @@ export type LessonCurriculum = {
       id: string;
       label: string;
       description: string;
+      preferredModality?: "any" | "speak" | "write";
     }>;
   };
 };
@@ -153,12 +182,47 @@ export type CoachNoteItem = {
   category: string;
   correction: string;
   ttsSampleText: string;
-  kind: "grammar" | "pronunciation";
+  kind: "speaking" | "writing" | "grammar" | "pronunciation";
 };
 
 export type PhraseResultItem = {
   phrase: string;
   status: "mastered" | "practice";
+  modality?: "spoken" | "written" | "both";
+};
+
+export type LessonCheckpointTurn = {
+  id: string;
+  speaker: "agent" | "user";
+  senderLabel: string;
+  text: string;
+  translation?: string | null;
+  modality?: "spoken" | "written" | "quiet" | "audio_prompt";
+  score?: number | null;
+  textHidden?: boolean;
+  audioDurationSec?: number | null;
+  actions?: string[];
+  isFinal?: boolean;
+};
+
+export type LessonCheckpointState = {
+  phraseIdx?: number;
+  dictationIdx?: number;
+  listeningIdx?: number;
+  blockIdx?: number;
+  recallIdx?: number;
+  completedGoalIds?: string[];
+  roleplayTurns?: number;
+  quietMode?: boolean;
+  speakingScores?: number[];
+  writingScores?: number[];
+  spokenTurnsCount?: number;
+  writtenTurnsCount?: number;
+  phraseResults?: Record<string, { status: "mastered" | "practice"; modality: "spoken" | "written" | "both" }>;
+  recastNotes?: Array<{ user_said: string; natural_recast: string; kind?: string }>;
+  rescueCount?: number;
+  lockInCompletedIds?: string[];
+  lastSeq?: number;
 };
 
 export type RoleplayGoalItem = {
@@ -519,6 +583,7 @@ export const lessonEvaluation = pgTable(
   "lesson_evaluation",
   {
     id: text("id").primaryKey(),
+    sessionId: text("session_id").unique(),
     lessonId: text("lesson_id")
       .notNull()
       .references(() => topicLesson.id, { onDelete: "cascade" }),
@@ -528,6 +593,11 @@ export const lessonEvaluation = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     durationSec: integer("duration_sec").notNull(),
     pronunciationScore: integer("pronunciation_score").notNull(),
+    speakingScore: integer("speaking_score"),
+    writingScore: integer("writing_score"),
+    spokenTurnsCount: integer("spoken_turns_count").default(0).notNull(),
+    writtenTurnsCount: integer("written_turns_count").default(0).notNull(),
+    partial: boolean("partial").default(false).notNull(),
     goalsCompleted: integer("goals_completed").notNull(),
     goalsTotal: integer("goals_total").notNull(),
     fluencyLabel: text("fluency_label", { enum: ["Developing", "Steady", "Natural", "Fluent"] }).notNull(),
@@ -540,6 +610,51 @@ export const lessonEvaluation = pgTable(
     index("lesson_evaluation_userId_idx").on(table.userId, table.createdAt),
   ],
 );
+
+export const lessonSessionCheckpoint = pgTable(
+  "lesson_session_checkpoint",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    lessonId: text("lesson_id")
+      .notNull()
+      .references(() => topicLesson.id, { onDelete: "cascade" }),
+    topicId: text("topic_id")
+      .notNull()
+      .references(() => topic.id, { onDelete: "cascade" }),
+    conversationId: text("conversation_id").references(() => conversation.id, { onDelete: "set null" }),
+    status: text("status", { enum: ["active", "paused", "completed"] }).default("active").notNull(),
+    stage: text("stage").default("teach_model").notNull(),
+    stageNumber: integer("stage_number").default(1).notNull(),
+    totalStages: integer("total_stages").default(4).notNull(),
+    stageLabel: text("stage_label").default("Stage 1").notNull(),
+    progressPct: integer("progress_pct").default(0).notNull(),
+    elapsedSec: integer("elapsed_sec").default(0).notNull(),
+    quietMode: boolean("quiet_mode").default(false).notNull(),
+    stateSnapshot: jsonb("state_snapshot").$type<LessonCheckpointState>().default({}).notNull(),
+    recentTurns: jsonb("recent_turns").$type<LessonCheckpointTurn[]>().default([]).notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("lesson_session_checkpoint_user_lesson_idx").on(table.userId, table.lessonId),
+    index("lesson_session_checkpoint_topic_idx").on(table.userId, table.topicId, table.status),
+  ],
+);
+
+export const lessonSessionCheckpointRelations = relations(lessonSessionCheckpoint, ({ one }) => ({
+  lesson: one(topicLesson, { fields: [lessonSessionCheckpoint.lessonId], references: [topicLesson.id] }),
+  topic: one(topic, { fields: [lessonSessionCheckpoint.topicId], references: [topic.id] }),
+  conversation: one(conversation, {
+    fields: [lessonSessionCheckpoint.conversationId],
+    references: [conversation.id],
+  }),
+}));
 
 export const lessonEvaluationRelations = relations(lessonEvaluation, ({ one }) => ({
   lesson: one(topicLesson, { fields: [lessonEvaluation.lessonId], references: [topicLesson.id] }),
@@ -724,6 +839,7 @@ export const vocabPhrase = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     language: text("language").notNull(),
     phrase: text("phrase").notNull(),
+    normalizedPhrase: text("normalized_phrase"),
     translation: text("translation").notNull(),
     source: text("source").default("Added manually").notNull(),
     contextNote: text("context_note"),
@@ -744,6 +860,7 @@ export const vocabPhrase = pgTable(
   (table) => [
     index("vocab_phrase_userId_lang_idx").on(table.userId, table.language, table.bucket),
     index("vocab_phrase_dueAt_idx").on(table.userId, table.dueAt),
+    index("vocab_phrase_norm_idx").on(table.userId, table.language, table.normalizedPhrase),
   ],
 );
 
@@ -759,6 +876,7 @@ export const userDailyActivity = pgTable(
     localDate: date("local_date", { mode: "string" }).notNull(),
     language: text("language").notNull(),
     spokenSec: integer("spoken_sec").default(0).notNull(),
+    writtenSec: integer("written_sec").default(0).notNull(),
     messagesCount: integer("messages_count").default(0).notNull(),
     lessonsCompleted: integer("lessons_completed").default(0).notNull(),
     vocabReviewed: integer("vocab_reviewed").default(0).notNull(),

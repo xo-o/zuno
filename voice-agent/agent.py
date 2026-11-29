@@ -34,7 +34,6 @@ import livekit.plugins.silero as silero
 
 from avatar_session import MuseTalkAvatarSession
 from bilingual import (
-    detect_clause_language,
     strip_lang_tags,
     strip_lang_tags_stream,
 )
@@ -155,9 +154,27 @@ def cefr_voice_guidance(level: str) -> str:
     return CEFR_VOICE_GUIDANCE.get((level or "B1").strip().upper(), CEFR_VOICE_GUIDANCE["B1"])
 
 
+def cefr_endpointing_params(level: str, hands_free: bool = True) -> tuple[float, float]:
+    """Returns (min_endpointing_delay, vad_min_silence_duration) calibrated to CEFR level
+    so A1/A2 learners aren't interrupted mid-thought while B2–C2 stay snappy."""
+    if not hands_free:
+        return (1.6, 0.70)
+    norm = (level or "B1").strip().upper()
+    if norm == "A1":
+        return (1.20, 0.70)
+    if norm == "A2":
+        return (0.95, 0.60)
+    if norm == "B1":
+        return (0.75, 0.50)
+    return (0.55, 0.45)
+
+
 def _build_voice_Guardrails(
     *,
     is_free_talk: bool,
+    is_ai_friend: bool = False,
+    teach_in_target: bool = False,
+    level_checked: bool = True,
     native_code: str,
     native_name: str,
     target_code: str,
@@ -166,7 +183,8 @@ def _build_voice_Guardrails(
     level: str = "B1",
     multi_stt_active: bool,
 ) -> str:
-    level_guide = cefr_voice_guidance(level)
+    norm_level = (level or "B1").strip().upper()
+    level_guide = cefr_voice_guidance(norm_level)
     if is_free_talk:
         stt_rule = (
             ""
@@ -183,23 +201,75 @@ def _build_voice_Guardrails(
             f"- USER-LANGUAGE DEFAULT: Speak in {native_name} by default. "
             "Chat warmly and naturally about ANY topic the learner brings up (daily life, travel, culture, work, hobbies, grammar, or vocabulary).\n"
             f"- SEAMLESS BILINGUAL SWITCHING: Include {target_name} ({variety_name}) words, phrases, or examples directly and naturally in your speech, "
-            f"strictly calibrated to CEFR {level}. "
-            f"If the learner speaks in {target_name} or asks to practice in {target_name}, mirror and converse in {target_name} at CEFR {level}, "
+            f"strictly calibrated to CEFR {norm_level}. "
+            f"If the learner speaks in {target_name} or asks to practice in {target_name}, mirror and converse in {target_name} at CEFR {norm_level}, "
             f"switching back smoothly to {native_name} whenever they speak {native_name} or ask for help.\n"
             f"- PRONUNCIATION & 'HOW DO I SAY' COACHING: When the learner asks how to say or pronounce something in {target_name}, "
             f"give a brief 1-sentence tip in {native_name}, model the {target_name} phrase naturally, and invite them to try it. "
-            "NEVER write fake English phonetic spellings (like 'reh-free-heh-rah-dor').\n"
+            "NEVER write fake English phonetic spellings.\n"
             f"{stt_rule}"
             "- Keep responses concise and conversational: 1 to 3 short sentences.\n"
             "- NEVER output XML tags (<lang>), markdown headers (#), bold (**), italics (*), bullets (-), or numbered lists.\n"
             "- NEVER output stage directions like (laughs), (sighs), or romanization in parentheses."
         )
 
+    is_beginner = norm_level in ("A1", "A2")
+    is_advanced = norm_level in ("C1", "C2")
+    same_lang = native_code == target_code
+
+    if norm_level == "A1":
+        turn_pacing = (
+            f"1 very short, simple {target_name} sentence plus 1 easy either/or or yes/no question "
+            "so the learner can answer effortlessly."
+        )
+    elif norm_level == "A2":
+        turn_pacing = f"1 to 2 short, clear {target_name} sentences plus 1 friendly everyday question."
+    elif is_advanced:
+        turn_pacing = f"2 to 3 natural {target_name} sentences with authentic nuance and an engaging follow-up."
+    else:
+        turn_pacing = f"1 to 2 natural {target_name} sentences plus 1 engaging follow-up question."
+
+    if is_ai_friend:
+        if teach_in_target or same_lang or is_advanced:
+            rescue_line = (
+                f"- IMMERSION RULE: Stay 100% in {target_name} ({variety_name}); "
+                f"if the learner seems unsure, clarify using simpler {target_name}.\n"
+            )
+        elif is_beginner:
+            rescue_line = (
+                f"- 90/10 BEGINNER RESCUE: Always open and converse in {target_name} ({variety_name}). "
+                f"If the learner speaks in {native_name}, mixes languages, or asks how to say/understand something, "
+                f"warmly understand them, give 1 brief rescue sentence in {native_name}, model the natural {target_name} phrase, "
+                f"and continue in {target_name}.\n"
+            )
+        else:
+            rescue_line = (
+                f"- 95/5 TARGET-FIRST FLOW: Keep 95%+ of the conversation in {target_name} ({variety_name}), "
+                f"recasting slips naturally without breaking momentum. Only use a brief 1-sentence {native_name} aside "
+                f"if the learner explicitly asks for translation or clarification, then immediately continue in {target_name}.\n"
+            )
+        calib_line = (
+            f"- DYNAMIC CALIBRATION: Start at CEFR {norm_level}"
+            + (" (gently probing since level is unchecked)" if not level_checked else "")
+            + ". Simplify immediately if the learner hesitates or replies with very short turns; "
+              "subtly raise complexity if they speak effortlessly above level.\n"
+        )
+        return (
+            "CRITICAL AI FRIEND VOICE RULES:\n"
+            f"- LEARNER LEVEL CALIBRATION: {level_guide}\n"
+            f"- TURN PACING: {turn_pacing}\n"
+            f"{rescue_line}"
+            f"{calib_line}"
+            "- NEVER output XML tags (<lang>), markdown headers (#), bold (**), italics (*), bullets (-), or numbered lists.\n"
+            "- NEVER output stage directions like (laughs), (sighs), or romanization in parentheses.\n"
+            "- Respond directly, warmly, and immediately."
+        )
+
     return (
         "CRITICAL VOICE FORMATTING RULES:\n"
         f"- LEARNER LEVEL CALIBRATION: {level_guide}\n"
-        f"- Speak primarily in {target_name} ({variety_name}) calibrated to CEFR {level} unless clarification in {native_name} is needed.\n"
-        "- Keep responses short, concise, and natural: 1 to 2 sentences typically (under 140 characters).\n"
+        f"- Speak primarily in {target_name} ({variety_name}) calibrated to CEFR {norm_level} unless clarification in {native_name} is needed.\n"
+        f"- TURN PACING: {turn_pacing}\n"
         "- NEVER output XML tags (<lang>), markdown headers (#), bold (**), italics (*), bullets (-), or numbered lists.\n"
         "- NEVER output stage directions like (laughs), (sighs), or romanization in parentheses.\n"
         "- Respond directly, warmly, and immediately."
@@ -221,6 +291,8 @@ class ConversationalAgent(Agent):
         native_language_name: str = "English",
         level: str = "B1",
         conversation_kind: str = "freetalk",
+        is_ai_friend: bool = False,
+        level_checked: bool = True,
         teach_in_target: bool = False,
         multi_stt_active: bool = True,
         tutor_id: str = "sofia",
@@ -239,6 +311,8 @@ class ConversationalAgent(Agent):
         self.native_language_name = native_language_name
         self.level = (level or "B1").strip().upper()
         self.conversation_kind = conversation_kind
+        self.is_ai_friend = is_ai_friend
+        self.level_checked = level_checked
         self.teach_in_target = teach_in_target
         self.multi_stt_active = multi_stt_active
         self._stt_engine = stt
@@ -258,12 +332,16 @@ class ConversationalAgent(Agent):
         target_base = (language or "es").lower().split("-")[0]
         self.is_free_talk = (
             conversation_kind == "freetalk"
+            and not is_ai_friend
             and not teach_in_target
             and native_base != target_base
         )
 
         guardrails = _build_voice_Guardrails(
             is_free_talk=self.is_free_talk,
+            is_ai_friend=self.is_ai_friend,
+            teach_in_target=self.teach_in_target,
+            level_checked=self.level_checked,
             native_code=native_base,
             native_name=native_language_name,
             target_code=target_base,
@@ -372,7 +450,15 @@ class ConversationalAgent(Agent):
                     )
                 )
             return
-        if self.is_free_talk:
+        if self.is_ai_friend:
+            self.session.generate_reply(
+                instructions=(
+                    f"Say a warm, natural 1-sentence greeting in {self.target_language_name} ({self.variety_name}) "
+                    f"as {self.tutor_name} calibrated to CEFR {self.level}, ending with one easy, inviting question "
+                    "to get the learner talking right away."
+                )
+            )
+        elif self.is_free_talk:
             self.session.generate_reply(
                 instructions=(
                     f"Say a warm, friendly 1-sentence hello in {self.native_language_name} "
@@ -408,7 +494,17 @@ class ConversationalAgent(Agent):
             return
 
         if action == "translate" and self.broadcast:
-            line = strip_lang_tags(payload or self.last_tutor_line).strip()
+            turn_id: str | None = None
+            raw_text = payload or self.last_tutor_line
+            if payload and payload.lstrip().startswith("{"):
+                try:
+                    parsed_payload = json.loads(payload)
+                    if isinstance(parsed_payload, dict):
+                        turn_id = str(parsed_payload.get("turnId") or "") or None
+                        raw_text = str(parsed_payload.get("text") or self.last_tutor_line)
+                except Exception:
+                    pass
+            line = strip_lang_tags(raw_text).strip()
             if not line:
                 return
             try:
@@ -419,34 +515,34 @@ class ConversationalAgent(Agent):
                         http_options=types.HttpOptions(api_version="v1beta"),
                     )
                 client = self._genai_client
-                detected_lang = detect_clause_language(
-                    line,
-                    native_lang=self.native_language,
-                    target_lang=self.language,
-                    default_lang=self.default_spoken_lang,
-                )
-                native_base = self.native_language.lower().split("-")[0]
-                dest_lang_name = (
-                    self.target_language_name
-                    if detected_lang == native_base and native_base != self.language.lower().split("-")[0]
-                    else self.native_language_name
-                )
+                target_name = self.target_language_name
+                native_name = self.native_language_name
 
                 def _translate() -> str:
+                    prompt = (
+                        f"The learner's native language is {native_name} and target language is {target_name}. "
+                        f"If the text below is primarily in {target_name}, translate it naturally into {native_name}. "
+                        f"If it is primarily in {native_name}, translate it naturally into {target_name}. "
+                        f"If it mixes both languages, translate the entire sentence naturally into {native_name}. "
+                        f'Return JSON: {{"translation": string}}.\n\nText: "{line}"'
+                    )
                     resp = client.models.generate_content(
                         model="gemini-2.5-flash",
-                        contents=f"Translate naturally into {dest_lang_name}: '{line}'. Return JSON: {{\"translation\": string}}",
+                        contents=prompt,
                         config=types.GenerateContentConfig(temperature=0.1, response_mime_type="application/json"),
                     )
                     return str(json.loads(resp.text or "{}").get("translation") or "").strip()
 
                 translation = await asyncio.to_thread(_translate)
                 if translation:
-                    await self.broadcast({
+                    event_payload: dict = {
                         "type": "rescue_payload",
                         "action": "translate",
                         "text": translation,
-                    })
+                    }
+                    if turn_id:
+                        event_payload["turnId"] = turn_id
+                    await self.broadcast(event_payload)
             except Exception as e:
                 logger.warning("Conversational translate fallback error: %s", e)
 
@@ -743,17 +839,21 @@ async def entrypoint(ctx: JobContext) -> None:
     native_language_name = str(meta.get("nativeLanguageName") or "English")
     teach_in_target = bool(meta.get("teachInTarget", False))
     conversation_kind = str(meta.get("conversationKind") or "freetalk")
+    is_ai_friend = bool(meta.get("isAiFriend", False))
+    level_checked = bool(meta.get("levelChecked", True))
 
     is_bilingual_free_talk = (
         mode == "conversation"
         and conversation_kind == "freetalk"
+        and not is_ai_friend
         and not teach_in_target
         and native_language.lower().split("-")[0] != current_language.lower().split("-")[0]
     )
 
     logger.info(
-        f"Initialized session: mode={mode}, kind={conversation_kind}, provider=elevenlabs, "
-        f"voice={current_voice}, target_lang={current_language}, native_lang={native_language}, accent={current_accent}"
+        f"Initialized session: mode={mode}, kind={conversation_kind}, ai_friend={is_ai_friend}, "
+        f"level={learner_level}, provider=elevenlabs, voice={current_voice}, "
+        f"target_lang={current_language}, native_lang={native_language}, accent={current_accent}"
     )
 
     multi_stt_supported = can_use_multi_stt(current_language, native_language)
@@ -762,14 +862,18 @@ async def entrypoint(ctx: JobContext) -> None:
         stt_accent = None
     elif is_bilingual_free_talk and not multi_stt_supported:
         # Non-multi language pair (e.g. English + Korean/Mandarin/Arabic): start in user's native language
-        # so Free Talk works naturally out of the box, with `set_listening_language` tool for dynamic switches.
+        # so Home Free Talk works naturally out of the box, with `set_listening_language` tool for dynamic switches.
         stt_lang = native_language
         stt_accent = None
     else:
         stt_lang = current_language
         stt_accent = current_accent
 
-    vad = silero.VAD.load(min_speech_duration=0.10, min_silence_duration=0.45)
+    conv_endpointing, conv_silence = cefr_endpointing_params(learner_level, hands_free)
+    vad = silero.VAD.load(
+        min_speech_duration=0.10,
+        min_silence_duration=conv_silence if mode == "conversation" else 0.45,
+    )
     use_multilingual_stt = mode in ("lesson", "roleplay", "conversation")
     stt = create_stt(
         stt_lang,
@@ -856,6 +960,8 @@ async def entrypoint(ctx: JobContext) -> None:
             native_language_name=native_language_name,
             level=learner_level,
             conversation_kind=conversation_kind,
+            is_ai_friend=is_ai_friend,
+            level_checked=level_checked,
             teach_in_target=teach_in_target,
             multi_stt_active=(use_multilingual_stt and multi_stt_supported),
             tutor_id=tutor_id or "sofia",
@@ -866,7 +972,7 @@ async def entrypoint(ctx: JobContext) -> None:
             opening=opening,
         )
         agent = conversational_agent
-        initial_endpointing = 0.55 if hands_free else 1.6
+        initial_endpointing = conv_endpointing
 
     avatar_id_meta = meta.get("avatarId") or ((tutor_id or "sofia") if meta.get("videoAvatar") else None)
     render_mode = str(meta.get("renderMode") or "server").lower()
@@ -907,6 +1013,8 @@ async def entrypoint(ctx: JobContext) -> None:
 
     async def _on_agent_caption(seg_id: str, text: str, is_final: bool) -> None:
         if lesson_orchestrator is not None:
+            if lesson_orchestrator.suppress_caption:
+                return
             await lesson_orchestrator.on_agent_caption(seg_id, text, is_final)
         elif roleplay_orchestrator is not None:
             await roleplay_orchestrator.on_agent_caption(seg_id, text, is_final)
@@ -926,9 +1034,10 @@ async def entrypoint(ctx: JobContext) -> None:
     caption_output = LiveCaptionTextOutput(on_caption=_on_agent_caption)
 
     async def _cleanup_resources() -> None:
-        await session_synthesizer.aclose()
         if lesson_orchestrator is not None:
+            await lesson_orchestrator.aclose()
             await lesson_orchestrator.synthesizer.aclose()
+        await session_synthesizer.aclose()
         if onboarding_orchestrator is not None and hasattr(onboarding_orchestrator, "synthesizer"):
             await onboarding_orchestrator.synthesizer.aclose()
         if avatar_session is not None:
@@ -1061,6 +1170,37 @@ async def entrypoint(ctx: JobContext) -> None:
                     pass
                 return
 
+            if msg_type == "lesson_text_turn" and lesson_orchestrator is not None:
+                client_turn_id = str(data.get("clientTurnId") or "")
+                turn_text = str(data.get("text") or "")
+                source = str(data.get("source") or "typed")
+                asyncio.create_task(
+                    lesson_orchestrator.handle_text_turn(
+                        client_turn_id=client_turn_id,
+                        text=turn_text,
+                        source=source,
+                    )
+                )
+                return
+
+            if msg_type == "set_input_mode" and lesson_orchestrator is not None:
+                input_mode = str(data.get("mode") or "hybrid")
+                mic_muted = bool(data.get("micMuted", False))
+                speaker_muted = data.get("speakerMuted")
+                asyncio.create_task(
+                    lesson_orchestrator.set_input_mode(
+                        mode=input_mode,
+                        mic_muted=mic_muted,
+                        speaker_muted=bool(speaker_muted) if speaker_muted is not None else None,
+                    )
+                )
+                return
+
+            if msg_type == "sync_state" and lesson_orchestrator is not None:
+                last_seq = int(data.get("lastSeq") or 0)
+                asyncio.create_task(lesson_orchestrator.broadcast_state_snapshot(last_seq=last_seq))
+                return
+
             if msg_type in ("lesson_action", "roleplay_action"):
                 action = str(data.get("action") or "")
                 payload = data.get("payload")
@@ -1103,6 +1243,7 @@ async def entrypoint(ctx: JobContext) -> None:
         room_options=room_io.RoomOptions(
             audio_input=room_io.AudioInputOptions(),
             audio_output=not use_video_avatar,
+            text_input=False if mode == "lesson" else room_io.TextInputOptions(),
             text_output=room_io.TextOutputOptions(
                 next_in_chain=caption_output,
                 sync_transcription=True,

@@ -121,15 +121,19 @@ fun TopicScreen(
 
             Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s16)) {
                 if (upNextLesson != null) {
-                    val eyebrow = when (summary.status) {
-                        TopicStatus.Completed -> stringResource(R.string.topics_review_eyebrow)
-                        TopicStatus.NotStarted -> stringResource(R.string.topics_start_eyebrow, upNextLesson.position)
-                        TopicStatus.InProgress -> stringResource(R.string.topics_up_next_eyebrow, upNextLesson.position)
+                    val cp = upNextLesson.checkpoint
+                    val eyebrow = when {
+                        cp != null && upNextLesson.state == LessonState.Paused ->
+                            "Paused · Lesson ${upNextLesson.position} · ${cp.stageNumber}/${cp.totalStages} stages"
+                        summary.status == TopicStatus.Completed -> stringResource(R.string.topics_review_eyebrow)
+                        summary.status == TopicStatus.NotStarted -> stringResource(R.string.topics_start_eyebrow, upNextLesson.position)
+                        else -> stringResource(R.string.topics_up_next_eyebrow, upNextLesson.position)
                     }
-                    val actionLabel = when (summary.status) {
-                        TopicStatus.Completed -> "Review"
-                        TopicStatus.NotStarted -> "Start"
-                        TopicStatus.InProgress -> "Continue"
+                    val actionLabel = when {
+                        cp != null && upNextLesson.state == LessonState.Paused -> "Resume Stage ${cp.stageNumber}"
+                        summary.status == TopicStatus.Completed -> "Review"
+                        summary.status == TopicStatus.NotStarted -> "Start"
+                        else -> "Continue"
                     }
                     ZunoTopicUpNextCard(
                         eyebrow = eyebrow,
@@ -154,11 +158,12 @@ fun TopicScreen(
                                     title = lesson.title,
                                     status = when (lesson.state) {
                                         LessonState.Done -> LessonStatus.Done
-                                        LessonState.Current -> LessonStatus.Current
+                                        LessonState.Paused, LessonState.Current -> LessonStatus.Current
                                         LessonState.Upcoming -> LessonStatus.Upcoming
                                     },
                                     meta = when (lesson.state) {
-                                        LessonState.Done -> stringResource(R.string.topics_lesson_done_meta)
+                                        LessonState.Done -> "Done · Speak & Write"
+                                        LessonState.Paused -> "Paused · ${lesson.checkpoint?.progressPct ?: 25}%"
                                         LessonState.Current -> stringResource(R.string.topics_lesson_est_min)
                                         LessonState.Upcoming -> stringResource(R.string.topics_lesson_est_min)
                                     },
@@ -166,7 +171,7 @@ fun TopicScreen(
                                     onClick = {
                                         if (!busy) {
                                             when (lesson.state) {
-                                                LessonState.Current -> onStartLesson(lesson)
+                                                LessonState.Paused, LessonState.Current -> onStartLesson(lesson)
                                                 LessonState.Done -> onOpenEvaluation(lesson)
                                                 LessonState.Upcoming -> jumpAheadLesson = lesson
                                             }
@@ -199,8 +204,8 @@ fun TopicScreen(
 private fun TopicHero(topic: TopicDetail) {
     val summary = topic.summary
     val baseMeta = when (summary.status) {
-        TopicStatus.Completed -> "Completed · ${summary.totalLessons} lessons"
-        else -> "${summary.completedLessons} of ${summary.totalLessons} lessons · ${summary.estimatedMinutesLeft} min left"
+        TopicStatus.Completed -> "Completed · ${summary.totalLessons} lessons · ${topic.modeSummary}"
+        else -> "${summary.completedLessons} of ${summary.totalLessons} lessons · ${summary.estimatedMinutesLeft} min left · ${topic.modeSummary}"
     }
     val metaText = if (summary.isPublic) {
         "$baseMeta · ${stringResource(R.string.topics_public_badge)}"

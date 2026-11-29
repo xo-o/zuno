@@ -130,7 +130,11 @@ fun LessonEvaluationScreen(
             Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s14)) {
                 Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6)) {
                     Text(
-                        text = "Lesson complete · $minutes min",
+                        text = if (evaluation.partial) {
+                            "Partial summary · $minutes min · Progress saved"
+                        } else {
+                            "Lesson complete · $minutes min"
+                        },
                         style = ZunoType.FootnoteStrong,
                         color = ZunoColors.TextTertiary,
                     )
@@ -141,23 +145,27 @@ fun LessonEvaluationScreen(
                     )
                 }
 
+                val speakingDisplay = evaluation.speakingScore?.let { "$it%" }
+                    ?: if (evaluation.spokenTurnsCount > 0 || evaluation.writingScore == null) "${evaluation.pronunciationScore}%" else "—"
+                val writingDisplay = evaluation.writingScore?.let { "$it%" } ?: "—"
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
                 ) {
                     EvalStatCard(
-                        value = "${evaluation.pronunciationScore}%",
-                        label = "Pronunciation",
+                        value = speakingDisplay,
+                        label = "Speaking",
+                        modifier = Modifier.weight(1f),
+                    )
+                    EvalStatCard(
+                        value = writingDisplay,
+                        label = "Writing",
                         modifier = Modifier.weight(1f),
                     )
                     EvalStatCard(
                         value = "${evaluation.goalsCompleted} of ${evaluation.goalsTotal}",
                         label = "Goals",
-                        modifier = Modifier.weight(1f),
-                    )
-                    EvalStatCard(
-                        value = evaluation.fluencyLabel,
-                        label = "Fluency",
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -225,7 +233,16 @@ fun LessonEvaluationScreen(
             verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
         ) {
             val nextId = evaluation.nextLessonId
-            if (nextId != null) {
+            if (evaluation.partial) {
+                ZunoButton(
+                    label = "Resume lesson",
+                    onClick = { if (!busy) onPracticeAgain() },
+                    variant = ZunoButtonVariant.Primary,
+                    size = ZunoButtonSize.Large,
+                    loading = busy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else if (nextId != null) {
                 ZunoButton(
                     label = "Next lesson",
                     onClick = { if (!busy) onNextLesson(nextId) },
@@ -289,7 +306,11 @@ private fun CoachNoteCard(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(ZunoRadius.xl)
-    val categoryIcon = if (note.kind == "pronunciation") R.drawable.zuno_ic_waveform else R.drawable.zuno_ic_sparkles
+    val categoryIcon = when (note.kind) {
+        "pronunciation", "speaking" -> R.drawable.zuno_ic_waveform
+        "writing" -> R.drawable.zuno_ic_keyboard
+        else -> R.drawable.zuno_ic_sparkles
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -376,8 +397,16 @@ private fun PhraseRow(
             modifier = Modifier.weight(1f),
         )
 
+        val modalityPrefix = when (item.modality) {
+            "spoken" -> "Spoken · "
+            "written" -> "Written · "
+            "both" -> "Speak & Write · "
+            else -> ""
+        }
+        val statusLabel = "$modalityPrefix${if (isMastered) "Mastered" else "Practice"}"
+
         Text(
-            text = if (isMastered) "Mastered" else "Practice",
+            text = statusLabel,
             style = ZunoType.FootnoteStrong,
             color = if (isMastered) ZunoColors.TextSuccess else ZunoColors.TextSecondary,
         )

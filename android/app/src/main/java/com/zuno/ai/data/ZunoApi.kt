@@ -231,8 +231,50 @@ class ZunoApi(
     suspend fun resetTopic(id: String): TopicDetail =
         send("POST", "/topics/$id/reset").getJSONObject("topic").toTopicDetail()
 
-    suspend fun startLessonSession(lessonId: String): LessonSessionTicket =
-        send("POST", "/lessons/$lessonId/session").toLessonSessionTicket()
+    suspend fun startLessonSession(
+        lessonId: String,
+        quietMode: Boolean = false,
+        resume: Boolean = true,
+        startFresh: Boolean = false,
+    ): LessonSessionTicket =
+        send(
+            "POST",
+            "/lessons/$lessonId/session",
+            JSONObject()
+                .put("quietMode", quietMode)
+                .put("resume", resume)
+                .put("startFresh", startFresh),
+        ).toLessonSessionTicket()
+
+    suspend fun saveLessonCheckpoint(
+        lessonId: String,
+        conversationId: String?,
+        stage: String,
+        stageNumber: Int,
+        totalStages: Int,
+        stageLabel: String,
+        progressPct: Int,
+        elapsedSec: Int,
+        quietMode: Boolean,
+    ): TopicDetail? {
+        val body = JSONObject().apply {
+            conversationId?.let { put("conversationId", it) }
+            put("status", "paused")
+            put("stage", stage)
+            put("stageNumber", stageNumber)
+            put("totalStages", totalStages)
+            put("stageLabel", stageLabel)
+            put("progressPct", progressPct)
+            put("elapsedSec", elapsedSec)
+            put("quietMode", quietMode)
+        }
+        val json = send("PUT", "/lessons/$lessonId/checkpoint", body)
+        return json.optJSONObject("topic")?.toTopicDetail()
+    }
+
+    suspend fun dismissKeyboardTip() {
+        send("PATCH", "/me", JSONObject().put("keyboardTipDismissed", true))
+    }
 
     suspend fun completeLessonEvaluation(
         lessonId: String,
@@ -277,6 +319,24 @@ class ZunoApi(
                 when {
                     it.code == 401 -> throw ApiException("Your session has expired. Please sign in again.", unauthorized = true)
                     !it.isSuccessful -> throw ApiException("Voice preview unavailable (${it.code}).")
+                    else -> it.body?.bytes() ?: ByteArray(0)
+                }
+            }
+        }
+
+    suspend fun ttsFriendSample(tutorId: String): ByteArray =
+        withContext(Dispatchers.IO) {
+            val body = JSONObject().put("tutorId", tutorId)
+            val req = request("/tts/friend-sample").post(body.toString().toRequestBody(JSON)).build()
+            val response = try {
+                client.newCall(req).execute()
+            } catch (_: IOException) {
+                throw ApiException("Can't reach Zuno. Check your connection and try again.")
+            }
+            response.use {
+                when {
+                    it.code == 401 -> throw ApiException("Your session has expired. Please sign in again.", unauthorized = true)
+                    !it.isSuccessful -> throw ApiException("Voice sample unavailable (${it.code}).")
                     else -> it.body?.bytes() ?: ByteArray(0)
                 }
             }
@@ -389,9 +449,17 @@ class ZunoApi(
 
     // Conversations
 
-    suspend fun createFreeTalk(levelCheck: Boolean = false, tutorId: String? = null): ConversationThread {
-        val body = JSONObject().put("levelCheck", levelCheck)
+    suspend fun createFreeTalk(
+        levelCheck: Boolean = false,
+        tutorId: String? = null,
+        withOpening: Boolean = false,
+        topicStarter: String? = null,
+    ): ConversationThread {
+        val body = JSONObject()
+            .put("levelCheck", levelCheck)
+            .put("withOpening", withOpening)
         if (!tutorId.isNullOrBlank()) body.put("tutorId", tutorId)
+        if (!topicStarter.isNullOrBlank()) body.put("topicStarter", topicStarter.trim())
         return send("POST", "/conversations", body).toThread()
     }
 
@@ -540,16 +608,22 @@ class ZunoApi(
         conversationId: String,
         durationSec: Int,
         isVideo: Boolean,
-        tipsCount: Int = 2,
-    ): Message =
-        send(
-            "POST",
-            "/conversations/$conversationId/call-summary",
-            JSONObject()
-                .put("durationSec", durationSec)
-                .put("isVideo", isVideo)
-                .put("tipsCount", tipsCount),
-        ).getJSONObject("message").toMessage()
+        turns: List<Pair<Boolean, String>> = emptyList(),
+    ): Pair<Message, String?> {
+        val body = JSONObject()
+            .put("durationSec", durationSec)
+            .put("isVideo", isVideo)
+        if (turns.isNotEmpty()) {
+            val array = JSONArray()
+            turns.forEach { (isUser, text) ->
+                array.put(JSONObject().put("role", if (isUser) "user" else "assistant").put("text", text))
+            }
+            body.put("turns", array)
+        }
+        val res = send("POST", "/conversations/$conversationId/call-summary", body)
+        val title = if (res.isNull("title")) null else res.optString("title").takeIf { it.isNotBlank() }
+        return res.getJSONObject("message").toMessage() to title
+    }
 
     // Unified Chats, Peer Messaging & 1:1 Call Rooms
 
@@ -621,9 +695,11 @@ class ZunoApi(
         contextLabel: String? = null,
         partnerName: String? = null,
         lastLine: String? = null,
+        tutorId: String? = null,
     ): CoachPrompts {
         val body = JSONObject()
         mode?.takeIf { it.isNotBlank() }?.let { body.put("mode", it) }
+        tutorId?.takeIf { it.isNotBlank() }?.let { body.put("tutorId", it) }
         targetLanguage?.takeIf { it.isNotBlank() }?.let { body.put("targetLanguage", it) }
         contextLabel?.takeIf { it.isNotBlank() }?.let { body.put("contextLabel", it) }
         partnerName?.takeIf { it.isNotBlank() }?.let { body.put("partnerName", it) }
@@ -634,10 +710,13 @@ class ZunoApi(
     suspend fun explain(messageId: String): String =
         send("POST", "/messages/$messageId/explain").optString("explanation")
 
-    suspend fun typingHint(text: String): String? =
-        send("POST", "/tutor/hint", JSONObject().put("text", text)).let {
+    suspend fun typingHint(text: String, lastMessage: String? = null): String? {
+        val body = JSONObject().put("text", text)
+        lastMessage?.takeIf { it.isNotBlank() }?.let { body.put("lastMessage", it) }
+        return send("POST", "/tutor/hint", body).let {
             if (it.isNull("hint")) null else it.optString("hint").takeIf(String::isNotBlank)
         }
+    }
 
     // Account Privacy, Avatar Removal & Data Export
 
@@ -670,6 +749,17 @@ class ZunoApi(
     // 12 · Vocabulary SRS Library
 
     suspend fun vocabulary(): VocabLibrary = get("/vocabulary").toVocabLibrary()
+
+    suspend fun lookupVocabWord(
+        word: String,
+        sentenceContext: String? = null,
+        language: String? = null,
+    ): WordLookupResult {
+        val body = JSONObject().put("word", word.trim())
+        sentenceContext?.takeIf { it.isNotBlank() }?.let { body.put("sentenceContext", it.trim()) }
+        language?.takeIf { it.isNotBlank() }?.let { body.put("language", it.trim()) }
+        return send("POST", "/vocabulary/lookup", body).toWordLookupResult()
+    }
 
     suspend fun previewVocabPhrase(phrase: String, contextNote: String? = null): VocabPreview {
         val body = JSONObject().put("phrase", phrase.trim())

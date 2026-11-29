@@ -42,11 +42,11 @@ function makeProfile(overrides: Partial<LearnerProfile> = {}): LearnerProfile {
     focus: "conversation",
     interests: [],
     goalNote: null,
+    levelChecked: true,
+    onboardingCompleted: true,
     onboardingCompletedAt: null,
+    keyboardTipDismissed: false,
     recommendedTopics: [],
-    openToSpeak: true,
-    allowCallInvites: true,
-    whoCanMessage: "partners",
     plan: "free",
     planExpiresAt: null,
     ...overrides,
@@ -159,36 +159,43 @@ test("tutor: onboarding turn schemas support correctedName and empty inputs retu
 test("tutor: AI Friend personas adapt across CEFR levels and any target language (Chinese, Italian, Spanish)", () => {
   assert.deepEqual([...CHATS_FRIEND_ORDER], ["sofia", "mateo", "valeria", "claire", "lucas", "ethan"]);
 
-  // Chinese A1 with Ethan: relaxed without obscure slang + automatic romanization
-  const zhA1 = makeProfile({ targetLanguage: "zh", accent: "zh-CN", level: "A1", tutorId: "sofia" });
+  // Chinese A1 with Ethan: target-language-first + 90/10 beginner rescue + relaxed without obscure slang + automatic romanization
+  const zhA1 = makeProfile({ targetLanguage: "zh", accent: "mainland", level: "A1", tutorId: "sofia", teachInTarget: false });
   const ethanZhA1 = tutorSystem({ kind: "freetalk" }, zhA1, "ethan");
   assert.match(ethanZhA1, /You are Ethan/i);
   assert.match(ethanZhA1, /Persona \(Ethan · Relaxed\)/);
   assert.match(ethanZhA1, /zero obscure slang/i);
+  assert.match(ethanZhA1, /90\/10 Beginner Rescue/i);
   assert.match(ethanZhA1, /Chinese/i);
   assert.match(ethanZhA1, /romanisation/i);
+  assert.doesNotMatch(ethanZhA1, /Reply in English by default/i);
   assert.doesNotMatch(ethanZhA1, /Madrid|Spanish/i);
 
-  // Italian C1 with Ethan: authentic colloquialisms + C1 calibration
-  const itC1 = makeProfile({ targetLanguage: "it", accent: "it-IT", level: "C1", tutorId: "sofia" });
+  // Italian C1 with Ethan: target-language-first + 100% immersion + authentic colloquialisms + C1 calibration
+  const itC1 = makeProfile({ targetLanguage: "it", accent: "standard", level: "C1", tutorId: "sofia", teachInTarget: false });
   const ethanItC1 = voiceInstructions({ kind: "freetalk" }, itC1, "ethan");
   assert.match(ethanItC1, /You are Ethan/i);
   assert.match(ethanItC1, /Persona \(Ethan · Relaxed\)/);
+  assert.match(ethanItC1, /Immersion rule: stay 100% in Italian/i);
   assert.match(ethanItC1, /colloquialisms/i);
   assert.match(ethanItC1, /Italian/i);
   assert.match(ethanItC1, /CEFR C1/);
+  assert.doesNotMatch(ethanItC1, /Speak in English by default/i);
 
-  // Italian B2 with Mateo: language-agnostic banter without hardcoded Madrid/Spanish
-  const itB2 = makeProfile({ targetLanguage: "it", accent: "it-IT", level: "B2", tutorId: "sofia" });
+  // Italian B2 with Mateo: 95/5 target-first + language-agnostic banter without hardcoded Madrid/Spanish
+  const itB2 = makeProfile({ targetLanguage: "it", accent: "standard", level: "B2", tutorId: "sofia", teachInTarget: false });
   const mateoItB2 = tutorSystem({ kind: "freetalk" }, itB2, "mateo");
   assert.match(mateoItB2, /You are Mateo/i);
   assert.match(mateoItB2, /Persona \(Mateo · Energetic\)/);
+  assert.match(mateoItB2, /95\/5 Target-First Flow/i);
   assert.match(mateoItB2, /Italian/i);
+  assert.doesNotMatch(mateoItB2, /Reply in English by default/i);
   assert.doesNotMatch(mateoItB2, /Madrid/i);
 
-  // Strict scoping: without tutorIdOverride (Home Free Talk / Topics / Roleplays), user's default Sofía stays active with no Chats Persona override
+  // Strict scoping: without tutorIdOverride (Home Free Talk), user-language bilingual coach stays active with no Chats Persona override
   const defaultFreeTalk = tutorSystem({ kind: "freetalk" }, itB2);
   assert.match(defaultFreeTalk, /You are Sofía/i);
+  assert.match(defaultFreeTalk, /Reply in English by default/i);
   assert.doesNotMatch(defaultFreeTalk, /Persona \(/);
 
   // Valeria slow pace metadata & compact prompt length across all 6 personas

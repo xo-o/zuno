@@ -967,86 +967,71 @@ const coachPromptsSchema = z.object({
   questions: z.array(coachPromptItemSchema).length(2),
 });
 
-function fallbackCoachPrompts(targetLanguage: string, partnerName?: string | null) {
-  if (targetLanguage === "es") {
-    return {
-      answers: [
-        { phrase: "Normalmente tomo un café por la mañana.", translation: "I usually have a coffee in the morning." },
-        { phrase: "Hoy prefiero practicar conversación cotidiana.", translation: "Today I prefer to practice everyday conversation." },
-      ],
-      followUps: partnerName
-        ? [
-            { phrase: `¡Hola ${partnerName.split(" ")[0]}! ¿Qué tal tu día?`, translation: `Hi ${partnerName.split(" ")[0]}! How is your day going?` },
-            { phrase: "¿Sobre qué tema practicamos hoy?", translation: "What topic should we practice today?" },
-          ]
-        : [
-            { phrase: "¿Y tú qué sueles pedir aquí?", translation: "And what do you usually order here?" },
-            { phrase: "¿Tienen leche de avena hoy?", translation: "Do you have oat milk today?" },
-          ],
-      questions: [
-        { phrase: "¿Cómo se dice esto de forma más natural?", translation: "How do you say this more naturally?" },
-        { phrase: "¿Puedes repetir eso un poco más despacio?", translation: "Could you repeat that a little slower?" },
-      ],
-    };
-  }
-  return {
-    answers: [
-      { phrase: "I usually start my morning with coffee.", translation: "Useful everyday opener" },
-      { phrase: "I'd like to practice natural conversation today.", translation: "State your practice goal" },
-    ],
-    followUps: [
-      { phrase: "How has your day been going so far?", translation: "Keep the conversation warm" },
-      { phrase: "What topic should we practice next?", translation: "Steer the conversation" },
-    ],
-    questions: [
-      { phrase: "How would a native speaker say that?", translation: "Ask for a natural phrasing" },
-      { phrase: "Could you say that a bit more slowly?", translation: "Slow down the pace" },
-    ],
-  };
-}
+const EMPTY_COACH_PROMPTS = {
+  answers: [] as Array<{ phrase: string; translation: string }>,
+  followUps: [] as Array<{ phrase: string; translation: string }>,
+  questions: [] as Array<{ phrase: string; translation: string }>,
+};
 
 export async function generateCoachPrompts(params: {
-  mode?: "freetalk" | "peer";
+  mode?: "freetalk" | "peer" | "ai_friend";
   targetLanguage: string;
   nativeLanguage: string;
   level: string;
   tutorName?: string;
+  tutorSubtitle?: string;
   contextLabel?: string;
   partnerName?: string | null;
   lastLine?: string | null;
 }) {
   const target = languageName(params.targetLanguage as LanguageCode);
   const native = languageName(params.nativeLanguage as any) || "English";
-  const isFreeTalk = (params.mode ?? (params.partnerName ? "peer" : "freetalk")) === "freetalk" && !params.partnerName;
+  const resolvedMode = params.mode ?? (params.partnerName ? "peer" : "freetalk");
+  const isHomeFreeTalk = resolvedMode === "freetalk" && !params.partnerName;
+  const isAiFriend = resolvedMode === "ai_friend";
   try {
     return await generateJson({
-      system: isFreeTalk
+      system: isAiFriend
         ? [
-            `You generate live Free Talk coaching cards for a ${native} speaker learning ${target} (CEFR ${params.level}).`,
-            `In Free Talk, the learner chats freely in ${native} or ${target}, asks how to say or pronounce ${target} words, and tries out ${target} phrases.`,
-            `Return 2 concise, natural ${target} phrases (suited to ${params.level}) for each tab so tapping a card lets them hear and practice authentic ${target} pronunciation:`,
-            `"answers": 2 natural ${target} expressions they can try saying right now;`,
-            `"followUps": 2 fun everyday topic starters in ${target} (travel, food, hobbies, culture);`,
-            `"questions": 2 practical ${target} phrases for asking how to pronounce/say something or slowing down.`,
+            `You generate live target-language coaching prompts for a ${native} speaker chatting with their AI Friend ${params.tutorName || "Sofía"}${params.tutorSubtitle ? ` (${params.tutorSubtitle})` : ""} in ${target} at CEFR ${params.level}.`,
+            `Return 2 concise, natural ${target} phrases strictly calibrated to CEFR ${params.level} for each tab:`,
+            `"answers": 2 direct, natural ${target} replies responding to the AI Friend's last line (or warm opening replies if none yet);`,
+            `"followUps": 2 natural ${target} ways to keep the conversation flowing on this topic;`,
+            `"questions": 2 natural ${target} questions to ask ${params.tutorName || "the AI Friend"} back (or politely ask to repeat/slow down if A1/A2).`,
             `Every "translation" must be a crisp ${native} translation.`,
           ].join(" ")
-        : [
-            `You generate live conversation coaching prompts for a learner speaking ${target} (CEFR ${params.level}).`,
-            `Return 2 concise, natural ${target} phrases for each tab: "answers" (ways to respond), "followUps" (natural follow-up lines), and "questions" (questions to ask the other speaker).`,
-            `Every "translation" must be a crisp ${native} translation.`,
-          ].join(" "),
+        : isHomeFreeTalk
+          ? [
+              `You generate live Free Talk coaching cards for a ${native} speaker learning ${target} (CEFR ${params.level}).`,
+              `In Free Talk, the learner chats freely in ${native} or ${target}, asks how to say or pronounce ${target} words, and tries out ${target} phrases.`,
+              `Return 2 concise, natural ${target} phrases (suited to ${params.level}) for each tab so tapping a card lets them hear and practice authentic ${target} pronunciation:`,
+              `"answers": 2 natural ${target} expressions they can try saying right now;`,
+              `"followUps": 2 fun everyday topic starters in ${target} (travel, food, hobbies, culture);`,
+              `"questions": 2 practical ${target} phrases for asking how to pronounce/say something or slowing down.`,
+              `Every "translation" must be a crisp ${native} translation.`,
+            ].join(" ")
+          : [
+              `You generate live conversation coaching prompts for a learner speaking ${target} (CEFR ${params.level}).`,
+              `Return 2 concise, natural ${target} phrases for each tab: "answers" (ways to respond), "followUps" (natural follow-up lines), and "questions" (questions to ask the other speaker).`,
+              `Every "translation" must be a crisp ${native} translation.`,
+            ].join(" "),
       contents: [
         params.contextLabel ? `Context: ${params.contextLabel}` : "",
-        params.partnerName ? `Speaking with: ${params.partnerName}` : `Speaking with: ${params.tutorName || "Sofía"} (AI Personal Coach — Free Talk)`,
+        params.partnerName
+          ? `Speaking with: ${params.partnerName}`
+          : isAiFriend
+            ? `Speaking with: ${params.tutorName || "Sofía"} (AI Friend — ${target} conversation)`
+            : `Speaking with: ${params.tutorName || "Sofía"} (AI Personal Coach — Free Talk)`,
         params.lastLine ? `Last line heard: "${params.lastLine}"` : "",
       ]
         .filter(Boolean)
         .join("\n"),
       schema: coachPromptsSchema,
-      temperature: 0.7,
+      temperature: 0.6,
       timeoutMs: 8_000,
     });
   } catch {
-    return fallbackCoachPrompts(params.targetLanguage, params.partnerName);
+    // Never fall back to hardcoded Spanish/English phrases for arbitrary target languages.
+    return EMPTY_COACH_PROMPTS;
   }
 }

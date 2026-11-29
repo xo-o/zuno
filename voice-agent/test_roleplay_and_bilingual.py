@@ -40,6 +40,14 @@ class ElevenLabsAndRoleplayTest(unittest.TestCase):
             "こんにちは",
         )
         self.assertEqual(
+            strip_romanization("নমস্কার (nomoshkar)"),
+            "নমস্কার",
+        )
+        self.assertEqual(
+            strip_romanization("Καλημέρα (kalimera)"),
+            "Καλημέρα",
+        )
+        self.assertEqual(
             clean_text_for_tts("Hola, how are you? Estoy bien"),
             "Hola, how are you? Estoy bien",
         )
@@ -312,6 +320,67 @@ class ElevenLabsAndRoleplayTest(unittest.TestCase):
         rp_agent = RoleplayAgent(orchestrator=orch_a1, tts=tts, stt=None)
         self.assertIn("CEFR A1 (Beginner)", rp_agent.instructions)
         self.assertIn("LEVEL-APPROPRIATE REALISM", rp_agent.instructions)
+
+    def test_ai_friend_target_first_rescue_and_cefr_endpointing(self):
+        from agent import ConversationalAgent, cefr_endpointing_params
+
+        # Endpointing scales patiently for beginners and snappily for B2+
+        self.assertEqual(cefr_endpointing_params("A1", True), (1.20, 0.70))
+        self.assertEqual(cefr_endpointing_params("A2", True), (0.95, 0.60))
+        self.assertEqual(cefr_endpointing_params("B1", True), (0.75, 0.50))
+        self.assertEqual(cefr_endpointing_params("B2", True), (0.55, 0.45))
+        self.assertEqual(cefr_endpointing_params("C1", True), (0.55, 0.45))
+        self.assertEqual(cefr_endpointing_params("A1", False), (1.6, 0.70))
+
+        # AI Friend A1 with teach_in_target=False MUST still be target-language-first with 90/10 rescue
+        a1_friend = ConversationalAgent(
+            language="ja",
+            target_language_name="Japanese",
+            native_language="en",
+            native_language_name="English",
+            level="A1",
+            conversation_kind="freetalk",
+            is_ai_friend=True,
+            teach_in_target=False,
+            tutor_id="mateo",
+            tutor_name="Mateo",
+        )
+        self.assertFalse(a1_friend.is_free_talk)
+        self.assertEqual(a1_friend.default_spoken_lang, "ja")
+        self.assertIn("90/10 BEGINNER RESCUE", a1_friend.instructions)
+        self.assertNotIn("USER-LANGUAGE DEFAULT", a1_friend.instructions)
+        self.assertNotIn("under 140 characters", a1_friend.instructions)
+
+        # AI Friend B1 uses 95/5 target-first flow
+        b1_friend = ConversationalAgent(
+            language="pl",
+            target_language_name="Polish",
+            native_language="en",
+            native_language_name="English",
+            level="B1",
+            conversation_kind="freetalk",
+            is_ai_friend=True,
+            teach_in_target=False,
+            tutor_id="sofia",
+            tutor_name="Sofía",
+        )
+        self.assertFalse(b1_friend.is_free_talk)
+        self.assertIn("95/5 TARGET-FIRST FLOW", b1_friend.instructions)
+
+        # AI Friend C1 uses 100% immersion
+        c1_friend = ConversationalAgent(
+            language="fr",
+            target_language_name="French",
+            native_language="en",
+            native_language_name="English",
+            level="C1",
+            conversation_kind="freetalk",
+            is_ai_friend=True,
+            teach_in_target=False,
+            tutor_id="claire",
+            tutor_name="Claire",
+        )
+        self.assertIn("IMMERSION RULE: Stay 100% in French", c1_friend.instructions)
 
 
 if __name__ == "__main__":

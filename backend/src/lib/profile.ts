@@ -45,6 +45,7 @@ export type LearnerProfile = Preferences & {
   goalNote: string | null;
   onboardingCompleted: boolean;
   onboardingCompletedAt: string | null;
+  keyboardTipDismissed: boolean;
   recommendedTopics: RecommendedTopic[];
   plan: "free" | "pro";
   planExpiresAt: string | null;
@@ -79,6 +80,7 @@ function normalize(row: ProfileRow, levelChecked: boolean): LearnerProfile {
     goalNote: row.goalNote || null,
     onboardingCompleted: row.onboardingCompletedAt !== null,
     onboardingCompletedAt: row.onboardingCompletedAt?.toISOString() ?? null,
+    keyboardTipDismissed: row.keyboardTipDismissedAt !== null && row.keyboardTipDismissedAt !== undefined,
     recommendedTopics: Array.isArray(row.recommendedTopics) ? row.recommendedTopics : [],
     plan: row.plan === "pro" && (!row.planExpiresAt || row.planExpiresAt > new Date()) ? "pro" : "free",
     planExpiresAt: row.planExpiresAt?.toISOString() ?? null,
@@ -146,6 +148,30 @@ export async function getProfile(userId: string): Promise<LearnerProfile> {
   return normalize(row, progress.levelCheckedAt !== null);
 }
 
+/**
+ * Returns the learner's profile scoped to a specific conversation [language], resolving that
+ * language's own stored CEFR level, accent, and levelChecked state from `user_language_progress`.
+ */
+export async function getProfileForLanguage(userId: string, language: string): Promise<LearnerProfile> {
+  const profile = await getProfile(userId);
+  if (!isLanguageCode(language) || language === profile.targetLanguage) {
+    return profile;
+  }
+  const progress = await db.query.userLanguageProgress.findFirst({
+    where: and(eq(userLanguageProgress.userId, userId), eq(userLanguageProgress.language, language)),
+  });
+  return {
+    ...profile,
+    targetLanguage: language,
+    level: progress ? oneOf(LEVELS, progress.level, "B1") : "B1",
+    accent:
+      progress?.accent && isAccentOf(language, progress.accent)
+        ? progress.accent
+        : defaultAccent(language),
+    levelChecked: progress ? progress.levelCheckedAt !== null : false,
+  };
+}
+
 export type ProfilePatch = Partial<Preferences> & {
   targetLanguage?: LanguageCode;
   nativeLanguage?: AppLanguageCode;
@@ -154,6 +180,7 @@ export type ProfilePatch = Partial<Preferences> & {
   interests?: string[];
   goalNote?: string | null;
   onboardingCompletedAt?: Date | null;
+  keyboardTipDismissed?: boolean;
   recommendedTopics?: RecommendedTopic[];
   /** The level came from a level check (or an explicit pick), so the language counts as checked. */
   markLevelChecked?: boolean;
@@ -168,7 +195,7 @@ export class InvalidAccentError extends Error {}
 export async function updateProfile(userId: string, patch: ProfilePatch): Promise<LearnerProfile> {
   const row = await loadRow(userId);
   await currentProgress(row);
-  const { targetLanguage, level, accent, markLevelChecked, interests, goalNote, onboardingCompletedAt, recommendedTopics, ...rest } = patch;
+  const { targetLanguage, level, accent, markLevelChecked, interests, goalNote, onboardingCompletedAt, keyboardTipDismissed, recommendedTopics, ...rest } = patch;
 
   const language = targetLanguage ?? (isLanguageCode(row.targetLanguage) ? row.targetLanguage : "es");
   if (accent !== undefined && !isAccentOf(language, accent)) throw new InvalidAccentError("Unknown accent for this language");
@@ -182,6 +209,9 @@ export async function updateProfile(userId: string, patch: ProfilePatch): Promis
   if (interests !== undefined) values.interests = interests;
   if (goalNote !== undefined) values.goalNote = goalNote;
   if (onboardingCompletedAt !== undefined) values.onboardingCompletedAt = onboardingCompletedAt;
+  if (keyboardTipDismissed !== undefined) {
+    values.keyboardTipDismissedAt = keyboardTipDismissed ? new Date() : null;
+  }
   if (recommendedTopics !== undefined) values.recommendedTopics = recommendedTopics;
 
   if (targetLanguage && targetLanguage !== row.targetLanguage) {

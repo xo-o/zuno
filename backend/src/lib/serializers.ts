@@ -1,14 +1,23 @@
-import type { conversation, lessonEvaluation, message, roleplay, topic, topicLesson } from "../db/app-schema.js";
+import type {
+  conversation,
+  lessonEvaluation,
+  lessonSessionCheckpoint,
+  message,
+  roleplay,
+  topic,
+  topicLesson,
+} from "../db/app-schema.js";
 import { serializeAttachment, type AttachmentRow } from "./attachments.js";
 
 type TopicRow = typeof topic.$inferSelect;
 type LessonRow = typeof topicLesson.$inferSelect;
 type LessonEvaluationRow = typeof lessonEvaluation.$inferSelect;
+type LessonCheckpointRow = typeof lessonSessionCheckpoint.$inferSelect;
 
 export const MINUTES_PER_LESSON = 5;
 
 export type TopicStatus = "not_started" | "in_progress" | "completed";
-export type LessonStatus = "done" | "current" | "upcoming";
+export type LessonStatus = "done" | "paused" | "current" | "upcoming";
 
 function progressOf(lessons: LessonRow[]) {
   const total = lessons.length;
@@ -63,20 +72,72 @@ export function serializeTopicSummary(row: TopicRow, lessons: LessonRow[]) {
   };
 }
 
-export function serializeTopicDetail(row: TopicRow, lessons: LessonRow[]) {
+export function serializeLessonCheckpoint(cp: LessonCheckpointRow) {
+  return {
+    id: cp.id,
+    lessonId: cp.lessonId,
+    status: cp.status,
+    stage: cp.stage,
+    stageNumber: cp.stageNumber,
+    totalStages: cp.totalStages,
+    stageLabel: cp.stageLabel,
+    progressPct: cp.progressPct,
+    elapsedSec: cp.elapsedSec,
+    quietMode: cp.quietMode,
+    stateSnapshot: cp.stateSnapshot ?? {},
+    recentTurns: cp.recentTurns ?? [],
+    updatedAt: cp.updatedAt.toISOString(),
+  };
+}
+
+export function serializeTopicDetail(
+  row: TopicRow,
+  lessons: LessonRow[],
+  checkpoints: LessonCheckpointRow[] = [],
+) {
   const sorted = [...lessons].sort((a, b) => a.position - b.position);
-  const currentId = sorted.find((lesson) => !lesson.completedAt)?.id;
+  const checkpointByLessonId = new Map<string, LessonCheckpointRow>();
+  for (const cp of checkpoints) {
+    if (cp.status === "paused" || cp.status === "active") {
+      checkpointByLessonId.set(cp.lessonId, cp);
+    }
+  }
+  const pausedLesson = sorted.find((l) => !l.completedAt && checkpointByLessonId.has(l.id));
+  const currentId = pausedLesson?.id ?? sorted.find((lesson) => !lesson.completedAt)?.id;
   return {
     ...serializeTopicSummary(row, sorted),
-    lessons: sorted.map((lesson) => ({
-      id: lesson.id,
-      position: lesson.position,
-      title: lesson.title,
-      translation: lesson.translation,
-      objective: lesson.objective,
-      completedAt: lesson.completedAt?.toISOString() ?? null,
-      status: (lesson.completedAt ? "done" : lesson.id === currentId ? "current" : "upcoming") as LessonStatus,
-    })),
+    modeSummary: "Speaking & Writing",
+    lessons: sorted.map((lesson) => {
+      const cp = !lesson.completedAt ? checkpointByLessonId.get(lesson.id) : undefined;
+      const status: LessonStatus = lesson.completedAt
+        ? "done"
+        : cp
+          ? "paused"
+          : lesson.id === currentId
+            ? "current"
+            : "upcoming";
+      return {
+        id: lesson.id,
+        position: lesson.position,
+        title: lesson.title,
+        translation: lesson.translation,
+        objective: lesson.objective,
+        completedAt: lesson.completedAt?.toISOString() ?? null,
+        status,
+        checkpoint: cp
+          ? {
+              stage: cp.stage,
+              stageNumber: cp.stageNumber,
+              totalStages: cp.totalStages,
+              stageLabel: cp.stageLabel,
+              progressPct: cp.progressPct,
+              elapsedSec: cp.elapsedSec,
+              quietMode: cp.quietMode,
+              updatedAt: cp.updatedAt.toISOString(),
+            }
+          : null,
+      };
+    }),
   };
 }
 
@@ -96,6 +157,11 @@ export function serializeLessonEvaluation(
     lessonTranslation: lesson.translation,
     durationSec: row.durationSec,
     pronunciationScore: row.pronunciationScore,
+    speakingScore: row.speakingScore ?? row.pronunciationScore,
+    writingScore: row.writingScore ?? null,
+    spokenTurnsCount: row.spokenTurnsCount ?? 0,
+    writtenTurnsCount: row.writtenTurnsCount ?? 0,
+    partial: row.partial ?? false,
     goalsCompleted: row.goalsCompleted,
     goalsTotal: row.goalsTotal,
     fluencyLabel: row.fluencyLabel,

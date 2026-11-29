@@ -29,7 +29,7 @@ import {
 } from "./lib/share-page.js";
 import { completeFlow, consumeFlow, getFlow } from "./lib/magic-link-flows.js";
 import { renderVerifyLandingPage, renderVerifyResultPage } from "./lib/verify-page.js";
-import { getProfile, type LearnerProfile } from "./lib/profile.js";
+import { getProfile, getProfileForLanguage, type LearnerProfile } from "./lib/profile.js";
 import { variety, voiceInstructions } from "./lib/tutor.js";
 import { resolveTutor, TUTOR_CATALOG } from "./lib/voices.js";
 import { accountDeletionRoutes } from "./routes/account.js";
@@ -39,7 +39,7 @@ import { communityRoutes } from "./routes/community.js";
 import { contactRoutes } from "./routes/contact.js";
 import { conversationRoutes, messageRoutes, reminderRoutes, tutorRoutes } from "./routes/conversations.js";
 import { deviceRoutes } from "./routes/devices.js";
-import { lessonRoutes } from "./routes/lessons.js";
+import { internalAgentLessonRoutes, lessonRoutes } from "./routes/lessons.js";
 import { liveRoomRoutes } from "./routes/liveRooms.js";
 import { profileRoutes } from "./routes/profile.js";
 import { ensureRoleplayGoals, roleplayRoutes } from "./routes/roleplays.js";
@@ -112,6 +112,7 @@ app.all("/api/auth/*", (c) => {
 app.route("/api/me", profileRoutes);
 app.route("/api/topics", topicRoutes);
 app.route("/api/lessons", lessonRoutes);
+app.route("/api/internal/agent", internalAgentLessonRoutes);
 app.route("/api/tts", ttsRoutes);
 app.route("/api/roleplays", roleplayRoutes);
 app.route("/api/conversations", conversationRoutes);
@@ -344,11 +345,13 @@ app.post("/api/livekit/token", async (c) => {
   const targetLanguage = thread?.language || body.language || profile.targetLanguage;
   const effectiveProfile =
     targetLanguage !== profile.targetLanguage
-      ? { ...profile, targetLanguage: targetLanguage as LearnerProfile["targetLanguage"] }
+      ? await getProfileForLanguage(user.id, targetLanguage)
       : profile;
 
   const context = thread ? await contextFor(thread) : { kind: "freetalk" as const };
-  const history = thread ? (await listMessages(thread.id)).slice(-VOICE_HISTORY_TURNS) : [];
+  const isAiFriend = context.kind === "freetalk" && Boolean(thread?.tutorId);
+  const rawHistory = thread ? await listMessages(thread.id) : [];
+  const history = rawHistory.filter((m) => m.kind !== "call_summary").slice(-VOICE_HISTORY_TURNS);
   const transcript = history
     .map((m) => {
       const files = m.attachments.map(describeAttachment).join("\n");
@@ -430,6 +433,8 @@ app.post("/api/livekit/token", async (c) => {
     metadata: JSON.stringify({
       mode: "conversation",
       conversationKind: context.kind,
+      isAiFriend,
+      levelChecked: effectiveProfile.levelChecked,
       provider: "elevenlabs",
       voice: effectiveVoice,
       tutorId: effectiveTutor.id,

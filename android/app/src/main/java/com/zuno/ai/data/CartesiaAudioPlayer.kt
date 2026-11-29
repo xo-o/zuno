@@ -118,6 +118,60 @@ class CartesiaAudioPlayer(
         }
     }
 
+    fun playCachedAudio(
+        cacheKey: String,
+        fetchBytes: suspend () -> ByteArray,
+        onFinished: (() -> Unit)? = null,
+    ) {
+        if (cacheKey.isBlank()) {
+            onFinished?.invoke()
+            return
+        }
+        stop()
+        playJob = scope.launch {
+            try {
+                val file = withContext(Dispatchers.IO) {
+                    val hash = sha256("sample|$cacheKey")
+                    val cached = File(cacheRoot, "$hash.wav")
+                    if (!cached.exists() || cached.length() == 0L) {
+                        val bytes = fetchBytes()
+                        if (bytes.isEmpty()) {
+                            cached.delete()
+                            return@withContext null
+                        }
+                        cached.writeBytes(bytes)
+                    }
+                    cached
+                } ?: run {
+                    _isSpeaking.value = false
+                    onFinished?.invoke()
+                    return@launch
+                }
+
+                _isSpeaking.value = true
+                val mp = MediaPlayer().apply {
+                    setDataSource(file.absolutePath)
+                    setOnCompletionListener {
+                        releaseSafely(it)
+                        onFinished?.invoke()
+                    }
+                    setOnErrorListener { player, _, _ ->
+                        releaseSafely(player)
+                        onFinished?.invoke()
+                        true
+                    }
+                    prepare()
+                    start()
+                }
+                mediaPlayer = mp
+            } catch (e: Exception) {
+                Log.w("CartesiaAudioPlayer", "Sample audio playback failed", e)
+                _isSpeaking.value = false
+                onFinished?.invoke()
+            }
+        }
+    }
+
     fun stop() {
         playJob?.cancel()
         playJob = null

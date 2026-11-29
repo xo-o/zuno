@@ -117,4 +117,133 @@ class TopicsModelsTest {
         assertNull(userTurn.translation)
         assertEquals("You · 88% match", userTurn.senderLabel)
     }
+
+    @Test
+    fun parseHybridStages_dictationClozeWordOrderAndWritingEval() {
+        val dictStage = JSONObject(
+            """
+            {
+              "type": "lesson_stage",
+              "seq": 4,
+              "stage": "dictation",
+              "stageNumber": 1,
+              "totalStages": 4,
+              "stageLabel": "Stage 1 · Learn & Listen",
+              "progressPct": 25,
+              "inputMode": "write_required",
+              "pill": { "icon": "keyboard", "role": "Listen & Write", "goal": "Dictation", "contextNote": "Exact spelling" },
+              "card": { "kind": "dictation_card", "prompt": "Listen carefully.", "placeholder": "Type what Sofía said…", "audioDurationSec": 4.2 },
+              "composer": { "visible": true, "autoFocus": true, "placeholder": "Type what Sofía said…", "submitLabel": "Send" },
+              "rescueChips": ["listen_normal", "listen_slow", "reveal_text"]
+            }
+            """.trimIndent(),
+        ).toLessonStageUi()
+        assertEquals(LessonStageKind.Dictation, dictStage.stage)
+        assertEquals("write_required", dictStage.inputMode)
+        assertTrue(dictStage.card is LessonCardUi.DictationCard)
+        assertEquals(true, dictStage.composer?.visible)
+
+        val clozeStage = JSONObject(
+            """
+            {
+              "stage": "building_blocks",
+              "pill": { "icon": "sparkles", "role": "Build", "goal": "Fill the gap" },
+              "card": {
+                "kind": "cloze_card",
+                "prompt": "Complete the question.",
+                "template": "Disculpe, ¿este autobús ______ la estación?",
+                "translation": "Excuse me, does this bus pass by the station?",
+                "options": ["pasa por", "va en", "llega con"]
+              }
+            }
+            """.trimIndent(),
+        ).toLessonStageUi()
+        val clozeCard = clozeStage.card as LessonCardUi.ClozeCard
+        assertEquals(3, clozeCard.options.size)
+        assertEquals("pasa por", clozeCard.options[0])
+
+        val evalUi = JSONObject(
+            """
+            {
+              "score": 92,
+              "passed": true,
+              "diacriticOnly": true,
+              "polishedText": "Disculpe, ¿este autobús va al centro?",
+              "feedbackText": "Great ear!",
+              "showKeyboardTip": true,
+              "diffs": [{"text": "autobús", "status": "diacritic"}]
+            }
+            """.trimIndent(),
+        ).toWritingEvalUi()
+        assertTrue(evalUi.passed)
+        assertTrue(evalUi.diacriticOnly)
+        assertTrue(evalUi.showKeyboardTip)
+        assertEquals("diacritic", evalUi.diffs[0].status)
+    }
+
+    @Test
+    fun parseLessonEvaluation_andPausedTopicCheckpoint() {
+        val ev = JSONObject(
+            """
+            {
+              "id": "ev1",
+              "sessionId": "s1",
+              "lessonId": "l3",
+              "durationSec": 260,
+              "pronunciationScore": 91,
+              "speakingScore": 91,
+              "writingScore": 88,
+              "spokenTurnsCount": 5,
+              "writtenTurnsCount": 4,
+              "partial": true,
+              "goalsCompleted": 3,
+              "goalsTotal": 5,
+              "fluencyLabel": "Natural",
+              "coachNotes": [{"category": "Writing · Spelling", "correction": "autobus -> autobús", "ttsSampleText": "autobús", "kind": "writing"}],
+              "phraseResults": [{"phrase": "¿Este autobús va al centro?", "status": "mastered", "modality": "both"}]
+            }
+            """.trimIndent(),
+        ).toLessonEvaluation("l3")
+        assertEquals(91, ev.speakingScore)
+        assertEquals(88, ev.writingScore)
+        assertTrue(ev.partial)
+        assertEquals("both", ev.phraseResults[0].modality)
+
+        val detail = JSONObject(
+            """
+            {
+              "id": "t1",
+              "title": "Encuentra la parada",
+              "translation": "Find the bus stop",
+              "totalLessons": 2,
+              "completedLessons": 0,
+              "status": "in_progress",
+              "modeSummary": "Speaking & Writing",
+              "lessons": [
+                {
+                  "id": "l1",
+                  "position": 1,
+                  "title": "Elige el autobús",
+                  "translation": "Pick the bus",
+                  "objective": "Ask route",
+                  "status": "paused",
+                  "checkpoint": {
+                    "stage": "active_recall",
+                    "stageNumber": 3,
+                    "totalStages": 4,
+                    "stageLabel": "Stage 3 · Active Recall",
+                    "progressPct": 50,
+                    "elapsedSec": 140,
+                    "quietMode": false
+                  }
+                }
+              ]
+            }
+            """.trimIndent(),
+        ).toTopicDetail()
+        assertEquals("Speaking & Writing", detail.modeSummary)
+        assertEquals(LessonState.Paused, detail.lessons[0].state)
+        assertEquals(3, detail.lessons[0].checkpoint?.stageNumber)
+        assertEquals("l1", detail.nextLesson?.id)
+    }
 }

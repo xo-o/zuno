@@ -9,6 +9,8 @@ import androidx.lifecycle.viewModelScope
 import com.twilio.audioswitch.AudioDevice
 import com.zuno.ai.avatar.audio.AvatarSpeechSink
 import com.zuno.ai.avatar.audio.LiveKitAvatarAudioTap
+import com.zuno.ai.data.AudioAlertUi
+import com.zuno.ai.data.LessonCheckpointAckUi
 import com.zuno.ai.data.LessonEvaluation
 import com.zuno.ai.data.LessonPillUi
 import com.zuno.ai.data.LessonSessionTicket
@@ -20,12 +22,16 @@ import com.zuno.ai.data.OnboardingVoiceTurnEvent
 import com.zuno.ai.data.PronunciationEvalUi
 import com.zuno.ai.data.RescuePayloadUi
 import com.zuno.ai.data.RoleplaySessionTicket
+import com.zuno.ai.data.WritingEvalUi
+import com.zuno.ai.data.toAudioAlertUi
+import com.zuno.ai.data.toLessonCheckpointAckUi
 import com.zuno.ai.data.toLessonEvaluation
 import com.zuno.ai.data.toLessonStageUi
 import com.zuno.ai.data.toLessonTurnUi
 import com.zuno.ai.data.toOnboardingVoiceTurnEvent
 import com.zuno.ai.data.toPronunciationEvalUi
 import com.zuno.ai.data.toRescuePayloadUi
+import com.zuno.ai.data.toWritingEvalUi
 import com.zuno.ai.model.AgentState
 import com.zuno.ai.model.ChatMessage
 import com.zuno.ai.model.Speaker
@@ -76,12 +82,21 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
     private val _latencyMs = MutableStateFlow<Int?>(null)
     val latencyMs: StateFlow<Int?> = _latencyMs.asStateFlow()
 
-    // ── 03g Interactive Lesson Data-Channel State ───────────────────────────
+    // ── Hybrid Topic Session Data-Channel State ─────────────────────────────
     private val _lessonStage = MutableStateFlow<LessonStageUi?>(null)
     val lessonStage: StateFlow<LessonStageUi?> = _lessonStage.asStateFlow()
 
     private val _pronunciationEval = MutableStateFlow<PronunciationEvalUi?>(null)
     val pronunciationEval: StateFlow<PronunciationEvalUi?> = _pronunciationEval.asStateFlow()
+
+    private val _writingEval = MutableStateFlow<WritingEvalUi?>(null)
+    val writingEval: StateFlow<WritingEvalUi?> = _writingEval.asStateFlow()
+
+    private val _audioAlert = MutableStateFlow<AudioAlertUi?>(null)
+    val audioAlert: StateFlow<AudioAlertUi?> = _audioAlert.asStateFlow()
+
+    private val _lessonCheckpointAck = MutableStateFlow<LessonCheckpointAckUi?>(null)
+    val lessonCheckpointAck: StateFlow<LessonCheckpointAckUi?> = _lessonCheckpointAck.asStateFlow()
 
     private val _rescuePayload = MutableStateFlow<RescuePayloadUi?>(null)
     val rescuePayload: StateFlow<RescuePayloadUi?> = _rescuePayload.asStateFlow()
@@ -91,6 +106,22 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
 
     private val _lessonTurns = MutableStateFlow<List<LessonTurnUi>>(emptyList())
     val lessonTurns: StateFlow<List<LessonTurnUi>> = _lessonTurns.asStateFlow()
+
+    private val _isQuietMode = MutableStateFlow(false)
+    val isQuietMode: StateFlow<Boolean> = _isQuietMode.asStateFlow()
+
+    private val _isReconnecting = MutableStateFlow(false)
+    val isReconnecting: StateFlow<Boolean> = _isReconnecting.asStateFlow()
+
+    private val _hasConnectionLost = MutableStateFlow(false)
+    val hasConnectionLost: StateFlow<Boolean> = _hasConnectionLost.asStateFlow()
+
+    @Volatile
+    private var lastEventSeq: Int = 0
+    @Volatile
+    private var activeLessonMode: Boolean = false
+    @Volatile
+    private var manualDisconnect: Boolean = false
 
     private val _onboardingEvents = MutableSharedFlow<OnboardingVoiceTurnEvent>(extraBufferCapacity = 8)
     val onboardingEvents: SharedFlow<OnboardingVoiceTurnEvent> = _onboardingEvents.asSharedFlow()
@@ -247,11 +278,19 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
             }
         }
     }
-    fun connectLesson(ticket: LessonSessionTicket) {
+    fun connectLesson(ticket: LessonSessionTicket, startMuted: Boolean = ticket.quietMode) {
+        val preservingForReconnect = _hasConnectionLost.value
         if (_agentState.value != AgentState.DISCONNECTED) {
-            disconnectInternal()
+            disconnectInternal(preserveLessonUi = preservingForReconnect)
         }
-        resetLessonState()
+        if (!preservingForReconnect) {
+            resetLessonState()
+        }
+        activeLessonMode = true
+        manualDisconnect = false
+        _hasConnectionLost.value = false
+        _isReconnecting.value = false
+        _isQuietMode.value = startMuted
         _errorMessage.value = null
         desiredCameraEnabled = false
         _isCameraEnabled.value = false
@@ -259,13 +298,17 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
 
         connectJob = viewModelScope.launch {
             try {
-                joinRoom(ticket.url, ticket.token, ticket.room)
+                joinRoom(ticket.url, ticket.token, ticket.room, enableMic = !startMuted)
+                if (startMuted) {
+                    sendInputMode(quiet = true, micMuted = true)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Lesson connection failed", e)
                 _errorMessage.value = e.message ?: "Connection failed. Please check network."
-                disconnectInternal()
+                _hasConnectionLost.value = true
+                disconnectInternal(preserveLessonUi = true)
             }
         }
     }
@@ -342,6 +385,7 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
         token: String,
         roomName: String,
         isPeerRoom: Boolean = false,
+        enableMic: Boolean = true,
     ) {
         _roomName.value = roomName
         val room = LiveKit.create(getApplication())
@@ -354,7 +398,18 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
         }
 
         room.connect(url, token)
-        room.localParticipant.setMicrophoneEnabled(true)
+        if (enableMic) {
+            runCatching { room.localParticipant.setMicrophoneEnabled(true) }
+                .onSuccess { _isMuted.value = false }
+                .onFailure { err ->
+                    Log.w(TAG, "Mic unavailable on join — continuing in quiet/muted mode", err)
+                    _isMuted.value = true
+                    _isQuietMode.value = true
+                }
+        } else {
+            runCatching { room.localParticipant.setMicrophoneEnabled(false) }
+            _isMuted.value = true
+        }
         if (desiredCameraEnabled) {
             runCatching { room.localParticipant.setCameraEnabled(true) }
                 .onSuccess {
@@ -372,7 +427,6 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
         _isSpeakerOn.value = true
         applySpeakerRouting(room, speakerOn = true, preferHeadset = true)
         levelJob = viewModelScope.launch { pollAudioLevels(room) }
-        _isMuted.value = false
         if (_agentState.value == AgentState.CONNECTING) {
             _agentState.value = AgentState.IDLE
         }
@@ -385,18 +439,38 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
         _completedLessonEvaluation.value = null
     }
 
+    fun dismissAudioAlert() {
+        _audioAlert.value = null
+    }
+
+    fun dismissKeyboardTipInSession() {
+        _writingEval.update { it?.copy(showKeyboardTip = false) }
+        sendLessonAction("dismiss_keyboard_tip")
+    }
+
     private fun resetLessonState() {
         _lessonStage.value = null
         _pronunciationEval.value = null
+        _writingEval.value = null
+        _audioAlert.value = null
+        _lessonCheckpointAck.value = null
         _rescuePayload.value = null
         _completedLessonEvaluation.value = null
         _lessonTurns.value = emptyList()
+        _isQuietMode.value = false
+        _isReconnecting.value = false
+        _hasConnectionLost.value = false
+        lastEventSeq = 0
     }
 
     /** Hangs up synchronously, so a new call can be started right away. */
-    fun disconnect() = disconnectInternal()
+    fun disconnect() {
+        manualDisconnect = true
+        activeLessonMode = false
+        disconnectInternal(preserveLessonUi = false)
+    }
 
-    private fun disconnectInternal() {
+    private fun disconnectInternal(preserveLessonUi: Boolean = false) {
         connectJob?.cancel()
         connectJob = null
         eventJob?.cancel()
@@ -411,6 +485,7 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
         _localVideoTrack.value = null
         _remoteVideoTrack.value = null
         _partnerJoined.value = false
+        _isReconnecting.value = false
         avatarAudioTap.detachAll()
         currentRoom?.let { room ->
             try {
@@ -424,10 +499,18 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
         _agentState.value = AgentState.DISCONNECTED
         _activeSpeaker.value = null
         _latencyMs.value = null
-        _lessonStage.value = null
-        _pronunciationEval.value = null
-        _rescuePayload.value = null
-        _lessonTurns.value = emptyList()
+        if (!preserveLessonUi) {
+            _lessonStage.value = null
+            _pronunciationEval.value = null
+            _writingEval.value = null
+            _audioAlert.value = null
+            _lessonCheckpointAck.value = null
+            _rescuePayload.value = null
+            _lessonTurns.value = emptyList()
+            _isQuietMode.value = false
+            _hasConnectionLost.value = false
+            lastEventSeq = 0
+        }
     }
 
     fun toggleMute() {
@@ -437,8 +520,88 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
                 val nextMuted = !_isMuted.value
                 room.localParticipant.setMicrophoneEnabled(!nextMuted)
                 _isMuted.value = nextMuted
+                if (activeLessonMode) {
+                    val nextQuiet = nextMuted
+                    _isQuietMode.value = nextQuiet
+                    sendInputMode(quiet = nextQuiet, micMuted = nextMuted)
+                }
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to toggle microphone", e)
+            }
+        }
+    }
+
+    fun setQuietMode(enabled: Boolean) {
+        _isQuietMode.value = enabled
+        val room = currentRoom ?: return
+        viewModelScope.launch {
+            runCatching {
+                room.localParticipant.setMicrophoneEnabled(!enabled)
+                _isMuted.value = enabled
+            }
+            sendInputMode(quiet = enabled, micMuted = enabled)
+        }
+    }
+
+    private fun sendInputMode(quiet: Boolean, micMuted: Boolean) {
+        val room = currentRoom ?: return
+        viewModelScope.launch {
+            runCatching {
+                val packet = JSONObject().apply {
+                    put("type", "set_input_mode")
+                    put("mode", if (quiet) "quiet" else "hybrid")
+                    put("micMuted", micMuted)
+                    put("speakerMuted", !_isSpeakerOn.value)
+                }.toString().toByteArray(Charsets.UTF_8)
+                room.localParticipant.publishData(packet, DataPublishReliability.RELIABLE)
+            }
+        }
+    }
+
+    fun sendTextTurn(text: String, source: String = "typed") {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        val room = currentRoom ?: return
+        val clientTurnId = java.util.UUID.randomUUID().toString()
+        _audioAlert.value = null
+        viewModelScope.launch {
+            try {
+                val packet = JSONObject().apply {
+                    put("type", "lesson_text_turn")
+                    put("clientTurnId", clientTurnId)
+                    put("text", clean)
+                    put("source", source)
+                }.toString().toByteArray(Charsets.UTF_8)
+                room.localParticipant.publishData(packet, DataPublishReliability.RELIABLE)
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to send lesson_text_turn", e)
+            }
+        }
+    }
+
+    private fun sendSyncState() {
+        val room = currentRoom ?: return
+        viewModelScope.launch {
+            runCatching {
+                val packet = JSONObject().apply {
+                    put("type", "sync_state")
+                    put("lastSeq", lastEventSeq)
+                }.toString().toByteArray(Charsets.UTF_8)
+                room.localParticipant.publishData(packet, DataPublishReliability.RELIABLE)
+            }
+        }
+    }
+
+    /**
+     * Temporarily pauses local mic transmission while a local coach-phrase TTS preview plays,
+     * preventing the AI Friend from hearing and replying to the preview audio.
+     */
+    fun setMicPausedForAudioPreview(paused: Boolean) {
+        val room = currentRoom ?: return
+        if (_isMuted.value) return
+        viewModelScope.launch {
+            runCatching {
+                room.localParticipant.setMicrophoneEnabled(!paused)
             }
         }
     }
@@ -562,6 +725,15 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
+    /** Requests an inline translation bound to a specific [turnId] bubble during a live call. */
+    fun sendTranslateAction(turnId: String, text: String) {
+        val payload = JSONObject()
+            .put("turnId", turnId)
+            .put("text", text)
+            .toString()
+        sendLessonAction("translate", payload)
+    }
+
     private fun handleRoomEvent(event: RoomEvent, isPeerRoom: Boolean = false) {
         val room = currentRoom
         when (event) {
@@ -607,10 +779,20 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
                     }
                 }
             }
+            is RoomEvent.Reconnecting -> {
+                _isReconnecting.value = true
+            }
+            is RoomEvent.Reconnected -> {
+                _isReconnecting.value = false
+                _hasConnectionLost.value = false
+                if (activeLessonMode) sendSyncState()
+            }
             is RoomEvent.DataReceived -> {
                 try {
                     val text = String(event.data, Charsets.UTF_8)
                     val json = JSONObject(text)
+                    val seq = json.optInt("seq", 0)
+                    if (seq > lastEventSeq) lastEventSeq = seq
                     when (json.optString("type")) {
                         "agent_state" -> {
                             val stateStr = json.optString("state").lowercase()
@@ -652,19 +834,22 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
                             }
                         }
                         "lesson_stage" -> {
-                            _lessonStage.value = json.toLessonStageUi()
+                            val nextStage = json.toLessonStageUi()
+                            _lessonStage.value = nextStage
                             _pronunciationEval.value = null
                             _rescuePayload.value = null
+                            _audioAlert.value = null
+                            if (nextStage.quietMode) _isQuietMode.value = true
                         }
                         "lesson_turn" -> {
                             val turn = json.toLessonTurnUi()
-                            if (turn.text.isNotBlank()) {
+                            if (turn.text.isNotBlank() || turn.textHidden) {
                                 _lessonTurns.update { current ->
                                     val idx = current.indexOfFirst { it.id == turn.id }
                                     if (idx >= 0) {
                                         current.toMutableList().apply { set(idx, turn) }
                                     } else {
-                                        (current + turn).takeLast(12)
+                                        (current + turn).takeLast(60)
                                     }
                                 }
                             }
@@ -676,6 +861,8 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
                             val newText = json.optString("text").takeIf { it.isNotBlank() }
                             val hasFinal = json.has("isFinal")
                             val newIsFinal = json.optBoolean("isFinal", true)
+                            val hasTextHidden = json.has("textHidden")
+                            val newTextHidden = json.optBoolean("textHidden", false)
                             if (targetId.isNotBlank()) {
                                 _lessonTurns.update { current ->
                                     current.map { t ->
@@ -685,6 +872,8 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
                                                 translation = newTranslation ?: t.translation,
                                                 text = newText ?: t.text,
                                                 isFinal = if (hasFinal) newIsFinal else t.isFinal,
+                                                textHidden = if (hasTextHidden) newTextHidden else t.textHidden,
+                                                wordLookupEnabled = if (hasTextHidden && !newTextHidden && !t.isUser) true else t.wordLookupEnabled,
                                             )
                                         } else {
                                             t
@@ -696,8 +885,31 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
                         "pronunciation_eval" -> {
                             _pronunciationEval.value = json.toPronunciationEvalUi()
                         }
+                        "writing_eval" -> {
+                            _writingEval.value = json.toWritingEvalUi()
+                        }
+                        "audio_alert" -> {
+                            _audioAlert.value = json.toAudioAlertUi()
+                        }
+                        "lesson_checkpoint" -> {
+                            _lessonCheckpointAck.value = json.toLessonCheckpointAckUi()
+                        }
                         "rescue_payload" -> {
-                            _rescuePayload.value = json.toRescuePayloadUi()
+                            val rescue = json.toRescuePayloadUi()
+                            if (rescue.action == "translate" && !rescue.turnId.isNullOrBlank() && rescue.text.isNotBlank()) {
+                                _messages.update { list ->
+                                    list.map { msg ->
+                                        if (msg.id == rescue.turnId) msg.copy(translation = rescue.text) else msg
+                                    }
+                                }
+                                _lessonTurns.update { list ->
+                                    list.map { t ->
+                                        if (t.id == rescue.turnId) t.copy(translation = rescue.text) else t
+                                    }
+                                }
+                            } else {
+                                _rescuePayload.value = rescue
+                            }
                         }
                         "lesson_complete" -> {
                             val lessonId = json.optString("lessonId")
@@ -716,6 +928,10 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
                 }
             }
             is RoomEvent.Disconnected -> {
+                _isReconnecting.value = false
+                if (activeLessonMode && !manualDisconnect && _completedLessonEvaluation.value == null) {
+                    _hasConnectionLost.value = true
+                }
                 _agentState.value = AgentState.DISCONNECTED
                 _activeSpeaker.value = null
                 _latencyMs.value = null

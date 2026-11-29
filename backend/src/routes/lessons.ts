@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
@@ -7,8 +7,11 @@ import { z } from "zod";
 import {
   conversation,
   lessonEvaluation,
+  lessonSessionCheckpoint,
   topic,
   topicLesson,
+  type LessonCheckpointState,
+  type LessonCheckpointTurn,
   type LessonCurriculum,
 } from "../db/app-schema.js";
 import { db } from "../db/index.js";
@@ -17,17 +20,64 @@ import { createConversation } from "../lib/conversations.js";
 import { parseBody, rateLimit, requireAuth, type AuthEnv } from "../lib/http.js";
 import { languageName } from "../lib/languages.js";
 import { getProfile } from "../lib/profile.js";
-import { serializeLessonEvaluation, serializeTopicDetail } from "../lib/serializers.js";
-import { generateLessonCurriculum } from "../lib/tutor.js";
+import {
+  serializeLessonCheckpoint,
+  serializeLessonEvaluation,
+  serializeTopicDetail,
+} from "../lib/serializers.js";
+import { generateLessonCurriculum, variety } from "../lib/tutor.js";
 import { resolveTutor } from "../lib/voices.js";
 import { checkTopicCompleted } from "./conversations.js";
 
 const TOKEN_TTL = "6h";
 
+const startSessionSchema = z
+  .object({
+    quietMode: z.boolean().optional().default(false),
+    resume: z.boolean().optional().default(true),
+    startFresh: z.boolean().optional().default(false),
+  })
+  .optional()
+  .default({ quietMode: false, resume: true, startFresh: false });
+
+const checkpointTurnSchema = z.object({
+  id: z.string().min(1).max(80),
+  speaker: z.enum(["agent", "user"]),
+  senderLabel: z.string().max(80).default(""),
+  text: z.string().max(1000).default(""),
+  translation: z.string().max(1000).nullable().optional(),
+  modality: z.enum(["spoken", "written", "quiet", "audio_prompt"]).optional(),
+  score: z.number().int().min(0).max(100).nullable().optional(),
+  textHidden: z.boolean().optional(),
+  audioDurationSec: z.number().min(0).max(120).nullable().optional(),
+  actions: z.array(z.string().max(40)).max(6).optional(),
+  isFinal: z.boolean().optional(),
+});
+
+const checkpointSchema = z.object({
+  conversationId: z.string().min(1).max(64).nullable().optional(),
+  status: z.enum(["active", "paused", "completed"]).default("paused"),
+  stage: z.string().min(1).max(40).default("teach_model"),
+  stageNumber: z.number().int().min(1).max(6).default(1),
+  totalStages: z.number().int().min(1).max(6).default(4),
+  stageLabel: z.string().min(1).max(80).default("Stage 1"),
+  progressPct: z.number().int().min(0).max(100).default(0),
+  elapsedSec: z.number().int().min(0).max(7200).default(0),
+  quietMode: z.boolean().default(false),
+  stateSnapshot: z.record(z.string(), z.unknown()).default({}),
+  recentTurns: z.array(checkpointTurnSchema).max(24).default([]),
+});
+
 const completeEvaluationSchema = z.object({
+  sessionId: z.string().min(1).max(80).optional(),
   conversationId: z.string().min(1).max(64).optional(),
   durationSec: z.number().int().min(1).max(7200).default(300),
-  pronunciationScore: z.number().int().min(0).max(100).default(90),
+  pronunciationScore: z.number().int().min(0).max(100).optional(),
+  speakingScore: z.number().int().min(0).max(100).nullable().optional(),
+  writingScore: z.number().int().min(0).max(100).nullable().optional(),
+  spokenTurnsCount: z.number().int().min(0).max(500).default(0),
+  writtenTurnsCount: z.number().int().min(0).max(500).default(0),
+  partial: z.boolean().default(false),
   goalsCompleted: z.number().int().min(0).max(20).default(5),
   goalsTotal: z.number().int().min(1).max(20).default(5),
   fluencyLabel: z.enum(["Developing", "Steady", "Natural", "Fluent"]).default("Natural"),
@@ -35,9 +85,9 @@ const completeEvaluationSchema = z.object({
     .array(
       z.object({
         category: z.string().min(1).max(80),
-        correction: z.string().min(1).max(200),
-        ttsSampleText: z.string().min(1).max(200),
-        kind: z.enum(["grammar", "pronunciation"]),
+        correction: z.string().min(1).max(240),
+        ttsSampleText: z.string().min(1).max(240),
+        kind: z.enum(["speaking", "writing", "grammar", "pronunciation"]),
       }),
     )
     .max(6)
@@ -47,10 +97,21 @@ const completeEvaluationSchema = z.object({
       z.object({
         phrase: z.string().min(1).max(200),
         status: z.enum(["mastered", "practice"]),
+        modality: z.enum(["spoken", "written", "both"]).optional(),
       }),
     )
-    .max(10)
+    .max(12)
     .default([]),
+});
+
+const internalCheckpointSchema = checkpointSchema.extend({
+  userId: z.string().min(1).max(80),
+  lessonId: z.string().min(1).max(80),
+});
+
+const internalCompleteSchema = completeEvaluationSchema.extend({
+  userId: z.string().min(1).max(80),
+  lessonId: z.string().min(1).max(80),
 });
 
 async function loadLessonWithTopic(userId: string, lessonId: string) {
@@ -79,16 +140,199 @@ function computeNextLessonId(sortedLessons: (typeof topicLesson.$inferSelect)[],
   return immediateNext ? immediateNext.id : null;
 }
 
+async function upsertLessonCheckpoint(
+  userId: string,
+  lessonId: string,
+  topicId: string,
+  input: z.infer<typeof checkpointSchema>,
+) {
+  let validConversationId: string | null = null;
+  if (input.conversationId) {
+    const existingConv = await db.query.conversation.findFirst({
+      where: and(eq(conversation.id, input.conversationId), eq(conversation.userId, userId)),
+    });
+    if (existingConv) validConversationId = existingConv.id;
+  }
+
+  const now = new Date();
+  const [row] = await db
+    .insert(lessonSessionCheckpoint)
+    .values({
+      id: randomUUID(),
+      userId,
+      lessonId,
+      topicId,
+      conversationId: validConversationId,
+      status: input.status,
+      stage: input.stage,
+      stageNumber: input.stageNumber,
+      totalStages: input.totalStages,
+      stageLabel: input.stageLabel,
+      progressPct: input.progressPct,
+      elapsedSec: input.elapsedSec,
+      quietMode: input.quietMode,
+      stateSnapshot: input.stateSnapshot as LessonCheckpointState,
+      recentTurns: input.recentTurns as LessonCheckpointTurn[],
+      updatedAt: now,
+    })
+    .onConflictDoUpdate({
+      target: [lessonSessionCheckpoint.userId, lessonSessionCheckpoint.lessonId],
+      set: {
+        conversationId: validConversationId,
+        status: input.status,
+        stage: input.stage,
+        stageNumber: input.stageNumber,
+        totalStages: input.totalStages,
+        stageLabel: input.stageLabel,
+        progressPct: input.progressPct,
+        elapsedSec: input.elapsedSec,
+        quietMode: input.quietMode,
+        stateSnapshot: input.stateSnapshot as LessonCheckpointState,
+        recentTurns: input.recentTurns as LessonCheckpointTurn[],
+        updatedAt: now,
+      },
+    })
+    .returning();
+
+  return row;
+}
+
+async function persistLessonCompletion(
+  userId: string,
+  lessonId: string,
+  body: z.infer<typeof completeEvaluationSchema>,
+) {
+  const { lesson, parent, sortedLessons } = await loadLessonWithTopic(userId, lessonId);
+
+  // Idempotent lookup if both voice-agent and client submit completion for the same sessionId.
+  if (body.sessionId) {
+    const existing = await db.query.lessonEvaluation.findFirst({
+      where: and(eq(lessonEvaluation.sessionId, body.sessionId), eq(lessonEvaluation.userId, userId)),
+    });
+    if (existing) {
+      const checkpoints = await db
+        .select()
+        .from(lessonSessionCheckpoint)
+        .where(and(eq(lessonSessionCheckpoint.userId, userId), eq(lessonSessionCheckpoint.topicId, parent.id)));
+      const nextLessonId = computeNextLessonId(sortedLessons, lesson.id);
+      return {
+        evaluation: serializeLessonEvaluation(existing, lesson, sortedLessons.length, nextLessonId),
+        topic: serializeTopicDetail(parent, sortedLessons, checkpoints),
+        nextLessonId,
+      };
+    }
+  }
+
+  let validConversationId: string | null = null;
+  if (body.conversationId) {
+    const existingConv = await db.query.conversation.findFirst({
+      where: and(eq(conversation.id, body.conversationId), eq(conversation.userId, userId)),
+    });
+    if (existingConv) validConversationId = existingConv.id;
+  }
+
+  const speakingScore =
+    body.speakingScore !== undefined ? body.speakingScore : (body.pronunciationScore ?? null);
+  const writingScore = body.writingScore ?? null;
+  const legacyPronScore = speakingScore ?? writingScore ?? body.pronunciationScore ?? 90;
+
+  const [evalRow] = await db
+    .insert(lessonEvaluation)
+    .values({
+      id: randomUUID(),
+      sessionId: body.sessionId ?? null,
+      lessonId: lesson.id,
+      conversationId: validConversationId,
+      userId,
+      durationSec: body.durationSec,
+      pronunciationScore: legacyPronScore,
+      speakingScore,
+      writingScore,
+      spokenTurnsCount: body.spokenTurnsCount,
+      writtenTurnsCount: body.writtenTurnsCount,
+      partial: body.partial,
+      goalsCompleted: body.goalsCompleted,
+      goalsTotal: Math.max(body.goalsTotal, body.goalsCompleted, 1),
+      fluencyLabel: body.fluencyLabel,
+      coachNotes: body.coachNotes,
+      phraseResults: body.phraseResults,
+    })
+    .returning();
+
+  // Split duration between spoken and written practice based on turn ratio.
+  const totalTurns = body.spokenTurnsCount + body.writtenTurnsCount;
+  const spokenRatio = totalTurns > 0 ? body.spokenTurnsCount / totalTurns : speakingScore !== null ? 1 : 0;
+  const spokenSec = Math.round(body.durationSec * spokenRatio);
+  const writtenSec = Math.max(0, body.durationSec - spokenSec);
+
+  if (!body.partial) {
+    await db
+      .update(topicLesson)
+      .set({ completedAt: new Date() })
+      .where(and(eq(topicLesson.id, lesson.id), isNull(topicLesson.completedAt)));
+    await db
+      .update(lessonSessionCheckpoint)
+      .set({ status: "completed", progressPct: 100, updatedAt: new Date() })
+      .where(and(eq(lessonSessionCheckpoint.userId, userId), eq(lessonSessionCheckpoint.lessonId, lesson.id)));
+  }
+
+  await db.update(topic).set({ updatedAt: new Date() }).where(eq(topic.id, parent.id));
+  await recordPracticeActivity(userId, parent.language, {
+    spokenSec,
+    writtenSec,
+    lessonsCompleted: body.partial ? 0 : 1,
+  }).catch((err) => console.warn("recordPracticeActivity(lesson) failed:", err));
+
+  if (!body.partial) {
+    await checkTopicCompleted(parent.id);
+  }
+
+  const [freshParent, checkpoints] = await Promise.all([
+    db.query.topic.findFirst({
+      where: eq(topic.id, parent.id),
+      with: { lessons: true },
+    }),
+    db
+      .select()
+      .from(lessonSessionCheckpoint)
+      .where(and(eq(lessonSessionCheckpoint.userId, userId), eq(lessonSessionCheckpoint.topicId, parent.id))),
+  ]);
+  const freshSorted = [...(freshParent?.lessons ?? sortedLessons)].sort((a, b) => a.position - b.position);
+  const nextLessonId = computeNextLessonId(freshSorted, lesson.id);
+
+  return {
+    evaluation: serializeLessonEvaluation(evalRow, lesson, freshSorted.length, nextLessonId),
+    topic: freshParent ? serializeTopicDetail(freshParent, freshSorted, checkpoints) : null,
+    nextLessonId,
+  };
+}
+
+function verifyInternalAgentSecret(provided: string | undefined): void {
+  const expected = (process.env.INTERNAL_AGENT_SECRET ?? "").trim();
+  if (!expected) {
+    throw new HTTPException(503, { message: "Internal agent secret is not configured" });
+  }
+  const actual = (provided ?? "").trim();
+  const a = Buffer.from(actual);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+    throw new HTTPException(401, { message: "Unauthorized agent callback" });
+  }
+}
+
 const sessionLimit = rateLimit({ windowMs: 60_000, max: 15 });
 
 export const lessonRoutes = new Hono<AuthEnv>()
   .use(requireAuth)
-  /** Starts an interactive 03g voice lesson session and returns a LiveKit token with full curriculum metadata. */
+  /** Starts or resumes a Speaking & Writing Topic session and returns a LiveKit token + curriculum + checkpoint. */
   .post("/:lessonId/session", sessionLimit, async (c) => {
     const { LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET } = process.env;
     if (!LIVEKIT_URL || !LIVEKIT_API_KEY || !LIVEKIT_API_SECRET) {
       throw new HTTPException(500, { message: "LiveKit is not configured" });
     }
+
+    const rawBody = await c.req.json().catch(() => ({}));
+    const opts = startSessionSchema.parse(rawBody);
 
     const user = c.get("user");
     const { lesson, parent, sortedLessons } = await loadLessonWithTopic(user.id, c.req.param("lessonId"));
@@ -111,9 +355,9 @@ export const lessonRoutes = new Hono<AuthEnv>()
       await db.update(topicLesson).set({ curriculum: baseCurriculum }).where(eq(topicLesson.id, lesson.id));
     }
 
-    // Spaced-repetition injection: pull up to 1 "practice" phrase from earlier lessons in this topic into active_recall.
+    // Spaced-repetition injection: pull up to 1 "practice" phrase from earlier lessons into active_recall.
     const earlierLessonIds = sortedLessons.filter((l) => l.position < lesson.position).map((l) => l.id);
-    let sessionCurriculum: LessonCurriculum = structuredClone(baseCurriculum);
+    const sessionCurriculum: LessonCurriculum = structuredClone(baseCurriculum);
     if (earlierLessonIds.length > 0) {
       const priorEvals = await db.query.lessonEvaluation.findMany({
         where: and(eq(lessonEvaluation.userId, user.id), inArray(lessonEvaluation.lessonId, earlierLessonIds)),
@@ -127,7 +371,6 @@ export const lessonRoutes = new Hono<AuthEnv>()
       if (reviewPhrase && !sessionCurriculum.recallPrompts.some((r) => r.expectedTargets.includes(reviewPhrase))) {
         const firstWords = reviewPhrase.split(/\s+/).slice(0, 2).join(" ") + "…";
         const cueLangName = languageName(parent.language || profile.targetLanguage);
-        // Find English translation from earlier lesson curriculum to prompt in native language without speaking Spanish in English voice
         const priorLessonWithPhrase = sortedLessons.find((l) =>
           l.curriculum?.targetPhrases.some((tp) => tp.phrase.toLowerCase() === reviewPhrase.toLowerCase()),
         );
@@ -165,10 +408,28 @@ export const lessonRoutes = new Hono<AuthEnv>()
       );
     }
 
+    // Load or clear checkpoint depending on resume/startFresh.
+    let activeCheckpoint = await db.query.lessonSessionCheckpoint.findFirst({
+      where: and(eq(lessonSessionCheckpoint.userId, user.id), eq(lessonSessionCheckpoint.lessonId, lesson.id)),
+    });
+    if (opts.startFresh && activeCheckpoint) {
+      await db
+        .delete(lessonSessionCheckpoint)
+        .where(and(eq(lessonSessionCheckpoint.userId, user.id), eq(lessonSessionCheckpoint.lessonId, lesson.id)));
+      activeCheckpoint = undefined;
+    }
+
+    const resumableCheckpoint =
+      opts.resume && !opts.startFresh && activeCheckpoint && activeCheckpoint.status !== "completed"
+        ? serializeLessonCheckpoint(activeCheckpoint)
+        : null;
+
+    const sessionId = randomUUID();
     const room = `zuno-les-${randomUUID().slice(0, 8)}`;
     const tutor = resolveTutor(profile.tutorId, profile.tutorVoice);
     const voice = tutor.voiceId;
     const targetLanguage = parent.language || profile.targetLanguage;
+    const effectiveQuietMode = opts.quietMode || (resumableCheckpoint?.quietMode ?? false);
 
     const token = new AccessToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, {
       identity: user.id,
@@ -176,11 +437,15 @@ export const lessonRoutes = new Hono<AuthEnv>()
       ttl: TOKEN_TTL,
       metadata: JSON.stringify({
         mode: "lesson",
+        protocolVersion: 2,
+        sessionId,
+        userId: user.id,
         provider: "elevenlabs",
         voice,
         tutorId: tutor.id,
         tutorName: tutor.name,
         tutorVoice: tutor.voicePreset,
+        speakingPace: tutor.pace,
         lessonId: lesson.id,
         topicId: parent.id,
         conversationId: thread.id,
@@ -191,13 +456,19 @@ export const lessonRoutes = new Hono<AuthEnv>()
         lessonTranslation: lesson.translation,
         objective: lesson.objective,
         curriculum: sessionCurriculum,
+        checkpoint: resumableCheckpoint,
+        quietMode: effectiveQuietMode,
+        keyboardTipDismissed: profile.keyboardTipDismissed,
         nativeLanguage: profile.nativeLanguage,
         language: targetLanguage,
         targetLanguage,
         targetLanguageName: languageName(targetLanguage),
         nativeLanguageName: languageName(profile.nativeLanguage),
         accent: profile.accent,
+        varietyName: variety({ ...profile, targetLanguage: targetLanguage as typeof profile.targetLanguage }),
         level: profile.level,
+        teachingStyle: profile.teachingStyle,
+        strictMode: profile.strictMode,
         teachInTarget: profile.teachInTarget,
         handsFree: profile.handsFree,
       }),
@@ -212,6 +483,7 @@ export const lessonRoutes = new Hono<AuthEnv>()
     });
 
     return c.json({
+      sessionId,
       token: await token.toJwt(),
       url: LIVEKIT_URL,
       room,
@@ -223,65 +495,35 @@ export const lessonRoutes = new Hono<AuthEnv>()
       totalLessons: sortedLessons.length,
       lessonTitle: lesson.title,
       lessonTranslation: lesson.translation,
+      quietMode: effectiveQuietMode,
+      keyboardTipDismissed: profile.keyboardTipDismissed,
       curriculum: sessionCurriculum,
+      checkpoint: resumableCheckpoint,
     });
   })
-  /** Persists 04 · Evaluation results, marks the lesson complete, and returns updated topic state + nextLessonId. */
-  .post("/:lessonId/complete", async (c) => {
+  /** Saves a mid-lesson pause/resume checkpoint (UC-13) from the client. */
+  .put("/:lessonId/checkpoint", async (c) => {
     const user = c.get("user");
     const { lesson, parent, sortedLessons } = await loadLessonWithTopic(user.id, c.req.param("lessonId"));
-    const body = await parseBody(c, completeEvaluationSchema);
-
-    let validConversationId: string | null = null;
-    if (body.conversationId) {
-      const existingConv = await db.query.conversation.findFirst({
-        where: and(eq(conversation.id, body.conversationId), eq(conversation.userId, user.id)),
-      });
-      if (existingConv) validConversationId = existingConv.id;
-    }
-
-    const [evalRow] = await db
-      .insert(lessonEvaluation)
-      .values({
-        id: randomUUID(),
-        lessonId: lesson.id,
-        conversationId: validConversationId,
-        userId: user.id,
-        durationSec: body.durationSec,
-        pronunciationScore: body.pronunciationScore,
-        goalsCompleted: body.goalsCompleted,
-        goalsTotal: Math.max(body.goalsTotal, body.goalsCompleted, 1),
-        fluencyLabel: body.fluencyLabel,
-        coachNotes: body.coachNotes,
-        phraseResults: body.phraseResults,
-      })
-      .returning();
-
-    await db
-      .update(topicLesson)
-      .set({ completedAt: new Date() })
-      .where(and(eq(topicLesson.id, lesson.id), isNull(topicLesson.completedAt)));
-    await db.update(topic).set({ updatedAt: new Date() }).where(eq(topic.id, parent.id));
-    await recordPracticeActivity(user.id, parent.language, {
-      spokenSec: body.durationSec,
-      lessonsCompleted: 1,
-    }).catch((err) => console.warn("recordPracticeActivity(lesson) failed:", err));
-    await checkTopicCompleted(parent.id);
-
-    const freshParent = await db.query.topic.findFirst({
-      where: eq(topic.id, parent.id),
-      with: { lessons: true },
-    });
-    const freshSorted = [...(freshParent?.lessons ?? sortedLessons)].sort((a, b) => a.position - b.position);
-    const nextLessonId = computeNextLessonId(freshSorted, lesson.id);
-
+    const body = await parseBody(c, checkpointSchema);
+    const saved = await upsertLessonCheckpoint(user.id, lesson.id, parent.id, body);
+    const checkpoints = await db
+      .select()
+      .from(lessonSessionCheckpoint)
+      .where(and(eq(lessonSessionCheckpoint.userId, user.id), eq(lessonSessionCheckpoint.topicId, parent.id)));
     return c.json({
-      evaluation: serializeLessonEvaluation(evalRow, lesson, freshSorted.length, nextLessonId),
-      topic: freshParent ? serializeTopicDetail(freshParent, freshSorted) : null,
-      nextLessonId,
+      checkpoint: serializeLessonCheckpoint(saved),
+      topic: serializeTopicDetail(parent, sortedLessons, checkpoints),
     });
   })
-  /** Loads the latest saved 04 · Evaluation for a completed lesson (or synthesizes a summary for legacy done lessons). */
+  /** Persists 04 · Evaluation results (full or partial), updates topic/checkpoint, and returns nextLessonId. */
+  .post("/:lessonId/complete", async (c) => {
+    const user = c.get("user");
+    const body = await parseBody(c, completeEvaluationSchema);
+    const result = await persistLessonCompletion(user.id, c.req.param("lessonId"), body);
+    return c.json(result);
+  })
+  /** Loads the latest saved 04 · Evaluation for a lesson. */
   .get("/:lessonId/evaluation", async (c) => {
     const user = c.get("user");
     const { lesson, sortedLessons } = await loadLessonWithTopic(user.id, c.req.param("lessonId"));
@@ -299,46 +541,24 @@ export const lessonRoutes = new Hono<AuthEnv>()
       });
     }
 
-    if (!lesson.completedAt) {
-      throw new HTTPException(404, { message: "No evaluation found for this lesson yet" });
-    }
+    throw new HTTPException(404, { message: "No evaluation found for this lesson yet" });
+  });
 
-    // Legacy lesson marked complete before 03g evaluations existed: build a clean summary from its curriculum/title.
-    const fallbackPhrases =
-      lesson.curriculum?.targetPhrases.map((tp) => ({
-        phrase: tp.phrase,
-        status: "mastered" as const,
-      })) ?? [{ phrase: lesson.title, status: "mastered" as const }];
-    const fallbackNotes = lesson.curriculum?.targetPhrases[0]
-      ? [
-          {
-            category: "Pronunciation · Stress",
-            correction: `${lesson.curriculum.targetPhrases[0].syllables} — ${lesson.curriculum.targetPhrases[0].pronunciationCue}`,
-            ttsSampleText: lesson.curriculum.targetPhrases[0].focusWord,
-            kind: "pronunciation" as const,
-          },
-        ]
-      : [];
-
-    return c.json({
-      evaluation: {
-        id: `legacy-${lesson.id}`,
-        lessonId: lesson.id,
-        topicId: lesson.topicId,
-        lessonPosition: lesson.position,
-        totalLessons: sortedLessons.length,
-        lessonTitle: lesson.title,
-        lessonTranslation: lesson.translation,
-        durationSec: 300,
-        pronunciationScore: 90,
-        goalsCompleted: 5,
-        goalsTotal: 5,
-        fluencyLabel: "Natural",
-        coachNotes: fallbackNotes,
-        phraseResults: fallbackPhrases,
-        nextLessonId,
-        createdAt: lesson.completedAt.toISOString(),
-      },
-      nextLessonId,
-    });
+/**
+ * Signed internal callbacks called by `voice-agent` on stage transitions, disconnect pause, and completion.
+ * Protected by `X-Agent-Secret` matching `INTERNAL_AGENT_SECRET`.
+ */
+export const internalAgentLessonRoutes = new Hono()
+  .post("/lesson-checkpoint", async (c) => {
+    verifyInternalAgentSecret(c.req.header("x-agent-secret"));
+    const body = await parseBody(c, internalCheckpointSchema);
+    const { lesson, parent } = await loadLessonWithTopic(body.userId, body.lessonId);
+    const saved = await upsertLessonCheckpoint(body.userId, lesson.id, parent.id, body);
+    return c.json({ checkpoint: serializeLessonCheckpoint(saved) });
+  })
+  .post("/lesson-complete", async (c) => {
+    verifyInternalAgentSecret(c.req.header("x-agent-secret"));
+    const body = await parseBody(c, internalCompleteSchema);
+    const result = await persistLessonCompletion(body.userId, body.lessonId, body);
+    return c.json(result);
   });

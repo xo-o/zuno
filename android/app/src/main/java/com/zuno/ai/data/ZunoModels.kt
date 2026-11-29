@@ -121,7 +121,17 @@ data class NotificationPrefs(
 
 enum class TopicStatus { NotStarted, InProgress, Completed }
 
-enum class LessonState { Done, Current, Upcoming }
+enum class LessonState { Done, Paused, Current, Upcoming }
+
+data class LessonCheckpointUi(
+    val stage: String,
+    val stageNumber: Int,
+    val totalStages: Int = 4,
+    val stageLabel: String = "Stage $stageNumber",
+    val progressPct: Int = 0,
+    val elapsedSec: Int = 0,
+    val quietMode: Boolean = false,
+)
 
 data class TopicSummary(
     val id: String,
@@ -155,10 +165,17 @@ data class TopicLesson(
     val translation: String,
     val objective: String,
     val state: LessonState,
+    val checkpoint: LessonCheckpointUi? = null,
 )
 
-data class TopicDetail(val summary: TopicSummary, val lessons: List<TopicLesson>) {
-    val nextLesson: TopicLesson? get() = lessons.firstOrNull { it.state == LessonState.Current }
+data class TopicDetail(
+    val summary: TopicSummary,
+    val lessons: List<TopicLesson>,
+    val modeSummary: String = "Speaking & Writing",
+) {
+    val nextLesson: TopicLesson?
+        get() = lessons.firstOrNull { it.state == LessonState.Paused }
+            ?: lessons.firstOrNull { it.state == LessonState.Current }
 }
 
 data class OnboardingTurnResult(
@@ -192,12 +209,17 @@ data class OnboardingVoiceTurnEvent(
     val nextPrompt: String = "",
 )
 
-// ── 03g Interactive Voice Lesson & Evaluation Models ────────────────────────
+// ── Hybrid Topic Session (Speaking & Writing) & Evaluation Models ────────────
 
 enum class LessonStageKind(val wireName: String) {
     TeachModel("teach_model"),
     ShadowDrill("shadow_drill"),
+    Dictation("dictation"),
+    ListeningCheck("listening_check"),
+    LockIn("lock_in"),
     BuildingBlocks("building_blocks"),
+    RegisterRewrite("register_rewrite"),
+    QuickRepair("quick_repair"),
     ActiveRecall("active_recall"),
     Roleplay("roleplay");
 
@@ -212,6 +234,14 @@ data class LessonPillUi(
     val role: String,
     val goal: String,
     val contextNote: String = "",
+)
+
+data class LessonComposerSpec(
+    val visible: Boolean = false,
+    val autoFocus: Boolean = false,
+    val placeholder: String = "",
+    val submitLabel: String = "Send",
+    val starterChips: List<String> = emptyList(),
 )
 
 sealed interface LessonCardUi {
@@ -232,6 +262,49 @@ sealed interface LessonCardUi {
         val meaning: String,
         val stemHint: String,
     ) : LessonCardUi
+
+    data class DictationCard(
+        val prompt: String,
+        val placeholder: String,
+        val audioDurationSec: Float = 4f,
+    ) : LessonCardUi
+
+    data class ListeningCheckCard(
+        val speakerRole: String,
+        val question: String,
+        val placeholder: String,
+        val audioDurationSec: Float = 5f,
+    ) : LessonCardUi
+
+    data class LockInCard(
+        val meaningNative: String,
+        val prompt: String,
+        val placeholder: String,
+    ) : LessonCardUi
+
+    data class ClozeCard(
+        val prompt: String,
+        val template: String,
+        val translation: String,
+        val options: List<String>,
+    ) : LessonCardUi
+
+    data class WordOrderCard(
+        val prompt: String,
+        val template: String,
+        val tiles: List<String>,
+    ) : LessonCardUi
+
+    data class RegisterRewriteCard(
+        val prompt: String,
+        val openers: List<String>,
+    ) : LessonCardUi
+
+    data class QuickRepairCard(
+        val ruleBadge: String,
+        val explanation: String,
+        val fixPhrase: String,
+    ) : LessonCardUi
 }
 
 data class RecallPromptUi(
@@ -246,8 +319,14 @@ data class RoleplayGoalUi(
     val label: String,
     val description: String,
     val samplePhrase: String = "",
+    val preferredModality: String = "any",
     val completed: Boolean = false,
     val current: Boolean = false,
+)
+
+data class FeedbackBannerUi(
+    val text: String,
+    val tone: String = "positive", // "positive" | "tip" | "warning"
 )
 
 data class LessonTurnUi(
@@ -258,6 +337,12 @@ data class LessonTurnUi(
     val translation: String? = null,
     val actions: List<String> = emptyList(),
     val isFinal: Boolean = true,
+    val modality: String = "spoken", // "spoken" | "written" | "quiet" | "audio_prompt"
+    val score: Int? = null,
+    val textHidden: Boolean = false,
+    val audioDurationSec: Float? = null,
+    val wordLookupEnabled: Boolean = false,
+    val feedbackBanner: FeedbackBannerUi? = null,
 )
 
 data class LessonStageUi(
@@ -267,6 +352,14 @@ data class LessonStageUi(
     val recallPrompt: RecallPromptUi?,
     val rescueChips: List<String>,
     val roleplayGoals: List<RoleplayGoalUi> = emptyList(),
+    val seq: Int = 0,
+    val stageNumber: Int = 1,
+    val totalStages: Int = 4,
+    val stageLabel: String = "",
+    val progressPct: Int = 0,
+    val inputMode: String = "speak_or_type", // "speak_or_type" | "write_required" | "quiet"
+    val quietMode: Boolean = false,
+    val composer: LessonComposerSpec? = null,
 )
 
 data class PronunciationEvalUi(
@@ -277,12 +370,56 @@ data class PronunciationEvalUi(
     val showChunks: Boolean,
 )
 
+data class WritingDiffSpan(
+    val text: String,
+    val status: String, // "ok" | "diacritic" | "missing"
+)
+
+data class WritingEvalUi(
+    val score: Int,
+    val passed: Boolean,
+    val diacriticOnly: Boolean,
+    val polishedText: String,
+    val feedbackText: String,
+    val diffs: List<WritingDiffSpan> = emptyList(),
+    val showKeyboardTip: Boolean = false,
+)
+
+data class AudioAlertUi(
+    val kind: String,
+    val message: String,
+    val actions: List<String> = emptyList(),
+)
+
+data class LessonCheckpointAckUi(
+    val stage: String,
+    val stageNumber: Int,
+    val totalStages: Int,
+    val stageLabel: String,
+    val progressPct: Int,
+    val summaryText: String,
+)
+
+data class WordLookupResult(
+    val word: String,
+    val lemma: String,
+    val partOfSpeech: String,
+    val translation: String,
+    val exampleSentence: String,
+    val exampleTranslation: String,
+    val syllableStress: String,
+    val alreadySaved: Boolean,
+    val savedVocabId: String? = null,
+)
+
 data class RescuePayloadUi(
     val action: String,
     val text: String,
+    val turnId: String? = null,
 )
 
 data class LessonSessionTicket(
+    val sessionId: String = "",
     val token: String,
     val url: String,
     val room: String,
@@ -293,6 +430,9 @@ data class LessonSessionTicket(
     val totalLessons: Int,
     val lessonTitle: String,
     val lessonTranslation: String,
+    val quietMode: Boolean = false,
+    val keyboardTipDismissed: Boolean = false,
+    val checkpoint: LessonCheckpointUi? = null,
 )
 
 data class RoleplaySessionTicket(
@@ -309,18 +449,20 @@ data class CoachNote(
     val category: String,
     val correction: String,
     val ttsSampleText: String,
-    val kind: String, // "grammar" | "pronunciation"
+    val kind: String, // "speaking" | "writing" | "grammar" | "pronunciation"
 )
 
 data class PhraseResult(
     val phrase: String,
     val status: String, // "mastered" | "practice"
+    val modality: String? = null, // "spoken" | "written" | "both"
 ) {
     val isMastered: Boolean get() = status != "practice"
 }
 
 data class LessonEvaluation(
     val id: String = "",
+    val sessionId: String? = null,
     val lessonId: String,
     val topicId: String = "",
     val lessonPosition: Int = 1,
@@ -329,6 +471,11 @@ data class LessonEvaluation(
     val lessonTranslation: String = "",
     val durationSec: Int,
     val pronunciationScore: Int,
+    val speakingScore: Int? = null,
+    val writingScore: Int? = null,
+    val spokenTurnsCount: Int = 0,
+    val writtenTurnsCount: Int = 0,
+    val partial: Boolean = false,
     val goalsCompleted: Int,
     val goalsTotal: Int,
     val fluencyLabel: String,
@@ -536,6 +683,16 @@ data class Attachment(
 /** A sub-topic Zuno found in learning material ("Found in your material"). */
 data class MaterialPart(val label: String, val suggested: Boolean)
 
+data class CallNotePhrase(
+    val phrase: String,
+    val translation: String,
+)
+
+data class SuggestedReply(
+    val phrase: String,
+    val translation: String,
+)
+
 data class Message(
     val id: String,
     val isUser: Boolean,
@@ -550,6 +707,9 @@ data class Message(
     val callDurationSec: Int? = null,
     val callIsVideo: Boolean = false,
     val callTipsCount: Int = 0,
+    val callCoachingTips: List<String> = emptyList(),
+    val callPhrases: List<CallNotePhrase> = emptyList(),
+    val suggestedReplies: List<SuggestedReply> = emptyList(),
 )
 
 /** A presigned R2 upload for a newly created attachment. */
@@ -832,9 +992,21 @@ internal fun JSONObject.toTopicSummary(): TopicSummary {
     )
 }
 
+internal fun JSONObject.toLessonCheckpointUi() = LessonCheckpointUi(
+    stage = optString("stage", "teach_model"),
+    stageNumber = optInt("stageNumber", 1),
+    totalStages = optInt("totalStages", 4).coerceAtLeast(1),
+    stageLabel = optString("stageLabel").ifBlank { "Stage ${optInt("stageNumber", 1)}" },
+    progressPct = optInt("progressPct", 0).coerceIn(0, 100),
+    elapsedSec = optInt("elapsedSec", 0).coerceAtLeast(0),
+    quietMode = optBoolean("quietMode", false),
+)
+
 internal fun JSONObject.toTopicDetail() = TopicDetail(
     summary = toTopicSummary(),
+    modeSummary = optString("modeSummary").ifBlank { "Speaking & Writing" },
     lessons = getJSONArray("lessons").objects().map {
+        val cpObj = it.optJSONObject("checkpoint")
         TopicLesson(
             id = it.getString("id"),
             position = it.optInt("position"),
@@ -843,9 +1015,11 @@ internal fun JSONObject.toTopicDetail() = TopicDetail(
             objective = it.optString("objective"),
             state = when (it.optString("status")) {
                 "done" -> LessonState.Done
+                "paused" -> LessonState.Paused
                 "current" -> LessonState.Current
                 else -> LessonState.Upcoming
             },
+            checkpoint = cpObj?.toLessonCheckpointUi(),
         )
     },
 )
@@ -1025,6 +1199,19 @@ internal fun JSONObject.toUploadTicket() = UploadTicket(
 internal fun JSONObject.toMessage(): Message {
     val glossary = optJSONArray("glossary")
     val meta = optJSONObject("metadata")
+    val coachingTips = meta?.optJSONArray("coachingTips")?.let { arr ->
+        List(arr.length()) { arr.optString(it).trim() }.filter { it.isNotBlank() }
+    }.orEmpty()
+    val callPhrases = meta?.optJSONArray("phrases")?.objects()?.mapNotNull { obj ->
+        val p = obj.optString("phrase").trim()
+        val tr = obj.optString("translation").trim()
+        if (p.isNotBlank()) CallNotePhrase(p, tr) else null
+    }.orEmpty()
+    val suggestedReplies = meta?.optJSONArray("suggestedReplies")?.objects()?.mapNotNull { obj ->
+        val p = obj.optString("phrase").trim()
+        val tr = obj.optString("translation").trim()
+        if (p.isNotBlank()) SuggestedReply(p, tr) else null
+    }.orEmpty()
     return Message(
         id = getString("id"),
         isUser = optString("role") == "user",
@@ -1037,7 +1224,10 @@ internal fun JSONObject.toMessage(): Message {
         kind = optString("kind", "text"),
         callDurationSec = meta?.let { if (it.has("durationSec")) it.optInt("durationSec") else null },
         callIsVideo = meta?.optBoolean("isVideo", false) ?: false,
-        callTipsCount = meta?.optInt("tipsCount", 0) ?: 0,
+        callTipsCount = meta?.optInt("tipsCount", coachingTips.size) ?: coachingTips.size,
+        callCoachingTips = coachingTips,
+        callPhrases = callPhrases,
+        suggestedReplies = suggestedReplies,
     )
 }
 
@@ -1071,6 +1261,7 @@ internal fun JSONObject.toRecentSession() = RecentSession(
 internal fun JSONObject.listOf(key: String): List<JSONObject> = getJSONArray(key).objects()
 
 internal fun JSONObject.toLessonSessionTicket() = LessonSessionTicket(
+    sessionId = optString("sessionId"),
     token = getString("token"),
     url = getString("url"),
     room = getString("room"),
@@ -1081,6 +1272,9 @@ internal fun JSONObject.toLessonSessionTicket() = LessonSessionTicket(
     totalLessons = optInt("totalLessons", 5),
     lessonTitle = optString("lessonTitle"),
     lessonTranslation = optString("lessonTranslation"),
+    quietMode = optBoolean("quietMode", false),
+    keyboardTipDismissed = optBoolean("keyboardTipDismissed", false),
+    checkpoint = optJSONObject("checkpoint")?.toLessonCheckpointUi(),
 )
 
 internal fun JSONObject.toRoleplaySessionTicket(): RoleplaySessionTicket {
@@ -1127,6 +1321,42 @@ internal fun JSONObject.toLessonStageUi(): LessonStageUi {
             meaning = cardObj.optString("meaning"),
             stemHint = cardObj.optString("stemHint"),
         )
+        "dictation_card" -> LessonCardUi.DictationCard(
+            prompt = cardObj.optString("prompt"),
+            placeholder = cardObj.optString("placeholder", "Type what you heard…"),
+            audioDurationSec = cardObj.optDouble("audioDurationSec", 4.0).toFloat(),
+        )
+        "listening_check_card" -> LessonCardUi.ListeningCheckCard(
+            speakerRole = cardObj.optString("speakerRole", "Speaker"),
+            question = cardObj.optString("question"),
+            placeholder = cardObj.optString("placeholder", "Type your answer…"),
+            audioDurationSec = cardObj.optDouble("audioDurationSec", 5.0).toFloat(),
+        )
+        "lock_in_card" -> LessonCardUi.LockInCard(
+            meaningNative = cardObj.optString("meaningNative"),
+            prompt = cardObj.optString("prompt"),
+            placeholder = cardObj.optString("placeholder", "Type from memory…"),
+        )
+        "cloze_card" -> LessonCardUi.ClozeCard(
+            prompt = cardObj.optString("prompt"),
+            template = cardObj.optString("template"),
+            translation = cardObj.optString("translation"),
+            options = cardObj.optJSONArray("options")?.let { arr -> List(arr.length()) { arr.optString(it) } }.orEmpty(),
+        )
+        "word_order_card" -> LessonCardUi.WordOrderCard(
+            prompt = cardObj.optString("prompt"),
+            template = cardObj.optString("template"),
+            tiles = cardObj.optJSONArray("tiles")?.let { arr -> List(arr.length()) { arr.optString(it) } }.orEmpty(),
+        )
+        "register_rewrite_card" -> LessonCardUi.RegisterRewriteCard(
+            prompt = cardObj.optString("prompt"),
+            openers = cardObj.optJSONArray("openers")?.let { arr -> List(arr.length()) { arr.optString(it) } }.orEmpty(),
+        )
+        "quick_repair_card" -> LessonCardUi.QuickRepairCard(
+            ruleBadge = cardObj.optString("ruleBadge"),
+            explanation = cardObj.optString("explanation"),
+            fixPhrase = cardObj.optString("fixPhrase"),
+        )
         else -> null
     }
     val recallObj = optJSONObject("recallPrompt")
@@ -1135,9 +1365,19 @@ internal fun JSONObject.toLessonStageUi(): LessonStageUi {
             List(arr.length()) { idx -> arr.optInt(idx, 5) }
         }.orEmpty()
         RecallPromptUi(
-            eyebrow = it.optString("eyebrow", "Say from memory"),
+            eyebrow = it.optString("eyebrow", "Speak or type from memory"),
             cue = it.optString("cue"),
             blankLengths = blanks,
+        )
+    }
+    val composerObj = optJSONObject("composer")
+    val composer = composerObj?.let {
+        LessonComposerSpec(
+            visible = it.optBoolean("visible", false),
+            autoFocus = it.optBoolean("autoFocus", false),
+            placeholder = it.optString("placeholder"),
+            submitLabel = it.optString("submitLabel", "Send"),
+            starterChips = it.optJSONArray("starterChips")?.let { arr -> List(arr.length()) { i -> arr.optString(i) } }.orEmpty(),
         )
     }
     val chips = optJSONArray("rescueChips")?.let { arr -> List(arr.length()) { arr.getString(it) } }.orEmpty()
@@ -1148,6 +1388,7 @@ internal fun JSONObject.toLessonStageUi(): LessonStageUi {
             label = g.optString("label"),
             description = g.optString("description"),
             samplePhrase = g.optString("samplePhrase"),
+            preferredModality = g.optString("preferredModality", "any"),
             completed = g.optBoolean("completed", false),
             current = g.optBoolean("current", idx == 0),
         )
@@ -1164,12 +1405,24 @@ internal fun JSONObject.toLessonStageUi(): LessonStageUi {
         recallPrompt = recallPrompt,
         rescueChips = chips,
         roleplayGoals = goals,
+        seq = optInt("seq", 0),
+        stageNumber = optInt("stageNumber", 1),
+        totalStages = optInt("totalStages", 4).coerceAtLeast(1),
+        stageLabel = optString("stageLabel"),
+        progressPct = optInt("progressPct", 0),
+        inputMode = optString("inputMode", "speak_or_type"),
+        quietMode = optBoolean("quietMode", false),
+        composer = composer,
     )
 }
 
 internal fun JSONObject.toLessonTurnUi(): LessonTurnUi {
     val actions = optJSONArray("actions")?.let { arr -> List(arr.length()) { arr.optString(it) } }.orEmpty()
     val speakerStr = optString("speaker", "agent")
+    val fbObj = optJSONObject("feedbackBanner")
+    val fb = fbObj?.optString("text")?.takeIf { it.isNotBlank() }?.let {
+        FeedbackBannerUi(text = it, tone = fbObj.optString("tone", "positive"))
+    }
     return LessonTurnUi(
         id = optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
         isUser = speakerStr == "user",
@@ -1178,6 +1431,12 @@ internal fun JSONObject.toLessonTurnUi(): LessonTurnUi {
         translation = optStringOrNull("translation"),
         actions = actions,
         isFinal = optBoolean("isFinal", true),
+        modality = optString("modality", "spoken"),
+        score = if (has("score") && !isNull("score")) optInt("score") else null,
+        textHidden = optBoolean("textHidden", false),
+        audioDurationSec = if (has("audioDurationSec") && !isNull("audioDurationSec")) optDouble("audioDurationSec").toFloat() else null,
+        wordLookupEnabled = optBoolean("wordLookupEnabled", speakerStr != "user"),
+        feedbackBanner = fb,
     )
 }
 
@@ -1189,9 +1448,52 @@ internal fun JSONObject.toPronunciationEvalUi() = PronunciationEvalUi(
     showChunks = optBoolean("showChunks", false),
 )
 
+internal fun JSONObject.toWritingEvalUi(): WritingEvalUi {
+    val diffs = optJSONArray("diffs")?.objects()?.map {
+        WritingDiffSpan(text = it.optString("text"), status = it.optString("status", "ok"))
+    }.orEmpty()
+    return WritingEvalUi(
+        score = optInt("score", 0),
+        passed = optBoolean("passed", false),
+        diacriticOnly = optBoolean("diacriticOnly", false),
+        polishedText = optString("polishedText"),
+        feedbackText = optString("feedbackText"),
+        diffs = diffs,
+        showKeyboardTip = optBoolean("showKeyboardTip", false),
+    )
+}
+
+internal fun JSONObject.toAudioAlertUi() = AudioAlertUi(
+    kind = optString("kind", "noise_detected"),
+    message = optString("message"),
+    actions = optJSONArray("actions")?.let { arr -> List(arr.length()) { arr.optString(it) } }.orEmpty(),
+)
+
+internal fun JSONObject.toLessonCheckpointAckUi() = LessonCheckpointAckUi(
+    stage = optString("stage"),
+    stageNumber = optInt("stageNumber", 1),
+    totalStages = optInt("totalStages", 4),
+    stageLabel = optString("stageLabel"),
+    progressPct = optInt("progressPct", 0),
+    summaryText = optString("summaryText"),
+)
+
+internal fun JSONObject.toWordLookupResult() = WordLookupResult(
+    word = optString("word"),
+    lemma = optString("lemma"),
+    partOfSpeech = optString("partOfSpeech"),
+    translation = optString("translation"),
+    exampleSentence = optString("exampleSentence"),
+    exampleTranslation = optString("exampleTranslation"),
+    syllableStress = optString("syllableStress"),
+    alreadySaved = optBoolean("alreadySaved", false),
+    savedVocabId = optStringOrNull("savedVocabId"),
+)
+
 internal fun JSONObject.toRescuePayloadUi() = RescuePayloadUi(
     action = optString("action"),
     text = optString("text"),
+    turnId = optStringOrNull("turnId"),
 )
 
 internal fun JSONObject.toLessonEvaluation(fallbackLessonId: String = ""): LessonEvaluation {
@@ -1200,17 +1502,22 @@ internal fun JSONObject.toLessonEvaluation(fallbackLessonId: String = ""): Lesso
             category = it.optString("category"),
             correction = it.optString("correction"),
             ttsSampleText = it.optString("ttsSampleText"),
-            kind = it.optString("kind", "grammar"),
+            kind = it.optString("kind", "speaking"),
         )
     }.orEmpty()
     val phrases = optJSONArray("phraseResults")?.objects()?.map {
         PhraseResult(
             phrase = it.optString("phrase"),
             status = it.optString("status", "mastered"),
+            modality = it.optStringOrNull("modality"),
         )
     }.orEmpty()
+    val pronScore = optInt("pronunciationScore", 90)
+    val speaking = if (has("speakingScore") && !isNull("speakingScore")) optInt("speakingScore") else null
+    val writing = if (has("writingScore") && !isNull("writingScore")) optInt("writingScore") else null
     return LessonEvaluation(
         id = optString("id"),
+        sessionId = optStringOrNull("sessionId"),
         lessonId = optString("lessonId").ifBlank { fallbackLessonId },
         topicId = optString("topicId"),
         lessonPosition = optInt("lessonPosition", 1),
@@ -1218,7 +1525,12 @@ internal fun JSONObject.toLessonEvaluation(fallbackLessonId: String = ""): Lesso
         lessonTitle = optString("lessonTitle"),
         lessonTranslation = optString("lessonTranslation"),
         durationSec = optInt("durationSec", 300),
-        pronunciationScore = optInt("pronunciationScore", 90),
+        pronunciationScore = pronScore,
+        speakingScore = speaking,
+        writingScore = writing,
+        spokenTurnsCount = optInt("spokenTurnsCount", 0),
+        writtenTurnsCount = optInt("writtenTurnsCount", 0),
+        partial = optBoolean("partial", false),
         goalsCompleted = optInt("goalsCompleted", 5),
         goalsTotal = optInt("goalsTotal", 5).coerceAtLeast(1),
         fluencyLabel = optString("fluencyLabel", "Natural"),
@@ -1243,16 +1555,24 @@ internal fun LessonEvaluation.toRequestBody(conversationId: String?): JSONObject
     val phrasesArr = JSONArray().apply {
         phraseResults.forEach { p ->
             put(
-                JSONObject()
-                    .put("phrase", p.phrase)
-                    .put("status", p.status),
+                JSONObject().apply {
+                    put("phrase", p.phrase)
+                    put("status", p.status)
+                    p.modality?.let { put("modality", it) }
+                },
             )
         }
     }
     return JSONObject().apply {
+        sessionId?.takeIf { it.isNotBlank() }?.let { put("sessionId", it) }
         conversationId?.let { put("conversationId", it) }
         put("durationSec", durationSec.coerceAtLeast(1))
         put("pronunciationScore", pronunciationScore.coerceIn(0, 100))
+        speakingScore?.let { put("speakingScore", it.coerceIn(0, 100)) }
+        writingScore?.let { put("writingScore", it.coerceIn(0, 100)) }
+        put("spokenTurnsCount", spokenTurnsCount.coerceAtLeast(0))
+        put("writtenTurnsCount", writtenTurnsCount.coerceAtLeast(0))
+        put("partial", partial)
         put("goalsCompleted", goalsCompleted.coerceAtLeast(0))
         put("goalsTotal", goalsTotal.coerceAtLeast(1))
         put("fluencyLabel", fluencyLabel)

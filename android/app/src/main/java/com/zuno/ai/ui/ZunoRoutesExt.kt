@@ -35,6 +35,7 @@ import com.zuno.ai.ui.components.ToastController
 import com.zuno.ai.ui.components.ZunoSpinner
 import com.zuno.ai.ui.screens.ActiveLiveRoomScreen
 import com.zuno.ai.ui.screens.CreateLiveRoomScreen
+import com.zuno.ai.ui.screens.LessonEvaluationScreen
 import com.zuno.ai.ui.screens.LiveRoomLobbyScreen
 import com.zuno.ai.ui.screens.LiveRoomsScreen
 import com.zuno.ai.ui.screens.NotificationsScreen
@@ -55,7 +56,9 @@ import com.zuno.ai.ui.screens.SprintReviewResult
 import com.zuno.ai.ui.screens.SystemRoomDetailScreen
 import com.zuno.ai.ui.screens.VocabularyScreen
 import com.zuno.ai.ui.screens.VocabularySprintScreen
+import com.zuno.ai.ui.screens.VoiceCallMode
 import com.zuno.ai.ui.screens.VoiceCallStatus
+import com.zuno.ai.ui.screens.VoiceModeScreen
 import com.zuno.ai.ui.screens.WelcomeToProScreen
 import com.zuno.ai.ui.screens.displayName
 import com.zuno.ai.ui.theme.zunoCanvasBackground
@@ -813,4 +816,291 @@ internal fun SettingsAndNotificationsRouteHost(
 
         else -> Unit
     }
+}
+
+@Composable
+internal fun VoiceLessonRouteHost(
+    screen: ZunoRoute.VoiceLesson,
+    viewModel: VoiceSessionViewModel,
+    zunoViewModel: ZunoViewModel,
+    tts: CartesiaAudioPlayer,
+    toasts: ToastController,
+    profile: Profile?,
+    language: LearningLanguage,
+    appLanguage: AppLanguage,
+    activeTutor: TutorAvatarProfile,
+    voiceConversationId: String?,
+    voiceMessageStart: Int,
+    callStartedAt: Long?,
+    isCurrentTop: Boolean,
+    onClearVoiceSession: () -> Unit,
+    onEndVoice: (commit: Boolean) -> Unit,
+    onReconnectLesson: (quietMode: Boolean) -> Unit,
+    onReplaceWithEvaluation: () -> Unit,
+    onPop: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val agentState by viewModel.agentState.collectAsStateWithLifecycle()
+    val voiceMessages by viewModel.messages.collectAsStateWithLifecycle()
+    val isMuted by viewModel.isMuted.collectAsStateWithLifecycle()
+    val isSpeakerOn by viewModel.isSpeakerOn.collectAsStateWithLifecycle()
+    val activeSpeaker by viewModel.activeSpeaker.collectAsStateWithLifecycle()
+    val voiceError by viewModel.errorMessage.collectAsStateWithLifecycle()
+    val lessonStage by viewModel.lessonStage.collectAsStateWithLifecycle()
+    val lessonTurns by viewModel.lessonTurns.collectAsStateWithLifecycle()
+    val pronunciationEval by viewModel.pronunciationEval.collectAsStateWithLifecycle()
+    val writingEval by viewModel.writingEval.collectAsStateWithLifecycle()
+    val audioAlert by viewModel.audioAlert.collectAsStateWithLifecycle()
+    val isQuietMode by viewModel.isQuietMode.collectAsStateWithLifecycle()
+    val isReconnecting by viewModel.isReconnecting.collectAsStateWithLifecycle()
+    val hasConnectionLost by viewModel.hasConnectionLost.collectAsStateWithLifecycle()
+    val rescuePayload by viewModel.rescuePayload.collectAsStateWithLifecycle()
+    val completedLessonEval by viewModel.completedLessonEvaluation.collectAsStateWithLifecycle()
+    val topicDetails by zunoViewModel.topicDetails.collectAsStateWithLifecycle()
+    val savedVocabPhrases by zunoViewModel.savedVocabPhrases.collectAsStateWithLifecycle()
+
+    val inVoice = voiceConversationId == screen.conversationId
+    val topicDetail = topicDetails[screen.topicId]
+    val currentLesson = topicDetail?.lessons?.firstOrNull { it.id == screen.lessonId }
+
+    LaunchedEffect(Unit) {
+        if (inVoice && viewModel.agentState.value == AgentState.DISCONNECTED && !viewModel.hasConnectionLost.value) {
+            onClearVoiceSession()
+        }
+    }
+    LaunchedEffect(inVoice, hasConnectionLost) {
+        if (!inVoice && !hasConnectionLost && isCurrentTop && completedLessonEval == null) {
+            onPop()
+        }
+    }
+
+    LaunchedEffect(completedLessonEval) {
+        val rawEval = completedLessonEval ?: return@LaunchedEffect
+        val spoken = viewModel.messages.value.drop(voiceMessageStart)
+            .filter { it.isFinal && it.text.isNotBlank() }
+            .map { (it.speaker == Speaker.USER) to it.text }
+        if (spoken.isNotEmpty()) {
+            zunoViewModel.saveVoiceTurns(screen.conversationId, spoken)
+        }
+        val enriched = rawEval.copy(
+            lessonId = screen.lessonId,
+            topicId = screen.topicId,
+            lessonPosition = screen.position,
+            totalLessons = screen.totalLessons,
+            lessonTitle = rawEval.lessonTitle.ifBlank { currentLesson?.title.orEmpty() },
+            lessonTranslation = rawEval.lessonTranslation.ifBlank { currentLesson?.translation.orEmpty() },
+        )
+        zunoViewModel.saveLessonEvaluation(screen.lessonId, screen.conversationId, enriched)
+        viewModel.clearCompletedLessonEvaluation()
+        viewModel.disconnect()
+        onClearVoiceSession()
+        if (isCurrentTop) {
+            onReplaceWithEvaluation()
+        }
+    }
+
+    val status = when {
+        agentState == AgentState.CONNECTING -> VoiceCallStatus.Connecting
+        agentState == AgentState.SPEAKING -> VoiceCallStatus.Speaking
+        agentState == AgentState.THINKING -> VoiceCallStatus.Thinking
+        isMuted -> VoiceCallStatus.Muted
+        else -> VoiceCallStatus.Listening
+    }
+    val recentTurns = if (inVoice) voiceMessages.drop(voiceMessageStart) else emptyList()
+    val userName = profile?.firstName?.ifBlank { null } ?: profile?.displayName.orEmpty().ifBlank { "You" }
+    val userInitial = userName.take(1).uppercase()
+
+    VoiceModeScreen(
+        status = status,
+        level = {
+            when (status) {
+                VoiceCallStatus.Speaking -> viewModel.agentAudioLevel.value
+                VoiceCallStatus.Listening -> maxOf(viewModel.userAudioLevel.value, 0.14f)
+                else -> 0f
+            }
+        },
+        startedAtMillis = callStartedAt.takeIf { inVoice },
+        tutorLine = recentTurns.lastOrNull { it.speaker == Speaker.AGENT }?.text,
+        userLine = recentTurns.lastOrNull()?.takeIf { it.speaker == Speaker.USER }?.text,
+        turns = recentTurns,
+        isMuted = isMuted,
+        menu = emptyList(),
+        isLessonMode = true,
+        callMode = VoiceCallMode.Lesson,
+        lessonPosition = screen.position,
+        learnerLevel = profile?.level ?: "B1",
+        lessonStage = lessonStage,
+        lessonTurns = lessonTurns,
+        pronunciationEval = pronunciationEval,
+        writingEval = writingEval,
+        audioAlert = audioAlert,
+        rescuePayload = rescuePayload,
+        isQuietMode = isQuietMode,
+        isReconnecting = isReconnecting,
+        hasConnectionLost = hasConnectionLost,
+        savedVocabPhrases = savedVocabPhrases,
+        targetLanguageName = language.englishName,
+        userName = userName,
+        userInitial = userInitial,
+        userImageUrl = profile?.imageUrl,
+        isCameraOn = false,
+        isSpeakerOn = isSpeakerOn,
+        room = viewModel.activeRoom,
+        localVideoTrack = null,
+        tutor = activeTutor,
+        avatarSpeechSink = viewModel.avatarSpeechSink,
+        onToggleCamera = {},
+        onToggleSpeaker = { viewModel.toggleSpeaker() },
+        onLessonAction = { action, payload -> viewModel.sendLessonAction(action, payload) },
+        onSendTextTurn = { text, source -> viewModel.sendTextTurn(text, source) },
+        onPauseAndSave = {
+            viewModel.sendLessonAction("pause_session", null)
+            val elapsedSec = callStartedAt?.let { ((System.currentTimeMillis() - it) / 1000L).toInt().coerceAtLeast(1) } ?: 0
+            zunoViewModel.saveLessonCheckpoint(
+                lessonId = screen.lessonId,
+                conversationId = screen.conversationId,
+                stage = lessonStage,
+                elapsedSec = elapsedSec,
+                quietMode = isQuietMode,
+            )
+            onEndVoice(false)
+            zunoViewModel.loadTopic(screen.topicId)
+            if (isCurrentTop) onPop()
+        },
+        onFinishEarly = {
+            viewModel.sendLessonAction("finish_early", null)
+        },
+        onReconnect = {
+            onReconnectLesson(isQuietMode)
+        },
+        onLookupWord = { word, sentence ->
+            zunoViewModel.lookupWordInSession(word, sentence, language.code)
+        },
+        onSaveLookupWord = { word, translation ->
+            val added = zunoViewModel.toggleSavedVocabularyPhrase(
+                phrase = word,
+                source = "Topic session · Lesson ${screen.position}",
+                translation = translation,
+            )
+            if (added) {
+                toasts.show(ToastEvent("Saved “$word” to your vocabulary", ToastIcon.Check))
+            }
+        },
+        onPlayLocalSample = { sample, slow ->
+            viewModel.setMicPausedForAudioPreview(true)
+            tts.speak(
+                text = sample,
+                language = language.code,
+                nativeLanguage = appLanguage.code,
+                voiceKey = activeTutor.id,
+                slow = slow,
+            )
+            viewModel.setMicPausedForAudioPreview(false)
+        },
+        onDismissKeyboardTip = {
+            viewModel.dismissKeyboardTipInSession()
+            zunoViewModel.dismissKeyboardTip()
+        },
+        onEnd = {
+            onEndVoice(false)
+            if (isCurrentTop) onPop()
+        },
+        onInterrupt = { viewModel.interrupt() },
+        onToggleMute = { viewModel.toggleMute() },
+        userAudioLevel = { viewModel.userAudioLevel.value },
+        activeSpeaker = activeSpeaker,
+        hasError = !voiceError.isNullOrBlank(),
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun LessonEvaluationRouteHost(
+    screen: ZunoRoute.LessonEvaluation,
+    zunoViewModel: ZunoViewModel,
+    tts: CartesiaAudioPlayer,
+    toasts: ToastController,
+    context: Context,
+    language: LearningLanguage,
+    appLanguage: AppLanguage,
+    activeTutor: TutorAvatarProfile,
+    busy: Boolean,
+    onStartNextLesson: (lessonId: String) -> Unit,
+    onPracticeLesson: (resume: Boolean, startFresh: Boolean) -> Unit,
+    onBackToTopic: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val topicDetails by zunoViewModel.topicDetails.collectAsStateWithLifecycle()
+    val lessonEvaluations by zunoViewModel.lessonEvaluations.collectAsStateWithLifecycle()
+    val savedVocabPhrases by zunoViewModel.savedVocabPhrases.collectAsStateWithLifecycle()
+
+    val topicDetail = topicDetails[screen.topicId]
+    val lesson = topicDetail?.lessons?.firstOrNull { it.id == screen.lessonId }
+    val evaluation = lessonEvaluations[screen.lessonId]
+
+    LaunchedEffect(screen.topicId, screen.lessonId) {
+        if (topicDetail == null) zunoViewModel.loadTopic(screen.topicId)
+        if (evaluation == null) zunoViewModel.loadLessonEvaluation(screen.lessonId)
+    }
+
+    LessonEvaluationScreen(
+        evaluation = evaluation,
+        lessonTitleFallback = lesson?.title.orEmpty(),
+        lessonPositionFallback = lesson?.position ?: 1,
+        totalLessonsFallback = topicDetail?.summary?.totalLessons ?: 5,
+        busy = busy,
+        savedPhrases = savedVocabPhrases,
+        onToggleSavePhrase = { phrase ->
+            val added = zunoViewModel.toggleSavedVocabularyPhrase(
+                phrase = phrase,
+                source = "Topic session · Lesson ${lesson?.position ?: 1}",
+            )
+            if (added) {
+                toasts.show(
+                    ToastEvent(
+                        context.getString(R.string.topics_eval_saved_toast, phrase),
+                        ToastIcon.Check,
+                        actionLabel = context.getString(R.string.common_undo),
+                        onAction = { zunoViewModel.removeSavedVocabularyPhrases(listOf(phrase)) },
+                    ),
+                )
+            }
+        },
+        onSaveAllPhrases = { phrases ->
+            val addedCount = zunoViewModel.saveAllVocabularyPhrases(
+                phrases = phrases,
+                source = "Topic session · Lesson ${lesson?.position ?: 1}",
+            )
+            if (addedCount > 0) {
+                toasts.show(
+                    ToastEvent(
+                        context.getString(R.string.topics_eval_saved_count_toast, addedCount),
+                        ToastIcon.Check,
+                        actionLabel = context.getString(R.string.common_undo),
+                        onAction = { zunoViewModel.removeSavedVocabularyPhrases(phrases) },
+                    ),
+                )
+            }
+        },
+        onPlaySample = { sample ->
+            tts.speak(
+                text = sample,
+                language = language.code,
+                nativeLanguage = appLanguage.code,
+                voiceKey = activeTutor.id,
+            )
+        },
+        onNextLesson = onStartNextLesson,
+        onPracticeAgain = {
+            val isPartial = evaluation?.partial == true
+            onPracticeLesson(isPartial, !isPartial)
+        },
+        onBackToTopic = {
+            tts.stop()
+            zunoViewModel.loadTopic(screen.topicId)
+            onBackToTopic()
+        },
+        onRetryLoad = { zunoViewModel.loadLessonEvaluation(screen.lessonId) },
+        modifier = modifier,
+    )
 }

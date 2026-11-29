@@ -3,7 +3,14 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
-import { communityReport, conversation, lessonEvaluation, topic, topicLesson } from "../db/app-schema.js";
+import {
+  communityReport,
+  conversation,
+  lessonEvaluation,
+  lessonSessionCheckpoint,
+  topic,
+  topicLesson,
+} from "../db/app-schema.js";
 import { db } from "../db/index.js";
 import {
   bindMaterial,
@@ -541,12 +548,18 @@ export const topicRoutes = new Hono<AuthEnv>()
     return c.json({ topic: serializeTopicDetail(cloned, cloned.lessons) }, 201);
   })
   .get("/:id", async (c) => {
-    const row = await loadTopic(c.get("user").id, c.req.param("id"));
-    return c.json({ topic: serializeTopicDetail(row, row.lessons) });
+    const userId = c.get("user").id;
+    const row = await loadTopic(userId, c.req.param("id"));
+    const checkpoints = await db
+      .select()
+      .from(lessonSessionCheckpoint)
+      .where(and(eq(lessonSessionCheckpoint.userId, userId), eq(lessonSessionCheckpoint.topicId, row.id)));
+    return c.json({ topic: serializeTopicDetail(row, row.lessons, checkpoints) });
   })
   /** Pin / unpin, rename, or update category. */
   .patch("/:id", async (c) => {
-    const row = await loadTopic(c.get("user").id, c.req.param("id"));
+    const userId = c.get("user").id;
+    const row = await loadTopic(userId, c.req.param("id"));
     const body = await parseBody(c, updateTopicSchema);
     const [updated] = await db
       .update(topic)
@@ -557,7 +570,11 @@ export const topicRoutes = new Hono<AuthEnv>()
       })
       .where(eq(topic.id, row.id))
       .returning();
-    return c.json({ topic: serializeTopicDetail(updated, row.lessons) });
+    const checkpoints = await db
+      .select()
+      .from(lessonSessionCheckpoint)
+      .where(and(eq(lessonSessionCheckpoint.userId, userId), eq(lessonSessionCheckpoint.topicId, row.id)));
+    return c.json({ topic: serializeTopicDetail(updated, row.lessons, checkpoints) });
   })
   /** Topic settings (`10c` / `11`): Only me vs Public to community. */
   .put("/:id/share", async (c) => {
@@ -577,11 +594,15 @@ export const topicRoutes = new Hono<AuthEnv>()
       })
       .where(eq(topic.id, row.id))
       .returning();
+    const checkpoints = await db
+      .select()
+      .from(lessonSessionCheckpoint)
+      .where(and(eq(lessonSessionCheckpoint.userId, currentUser.id), eq(lessonSessionCheckpoint.topicId, row.id)));
     return c.json({
       visibility: updated.visibility,
       shareUrl: topicShareUrlOf(updated),
       learnersCount: updated.learnersCount,
-      topic: serializeTopicDetail(updated, row.lessons),
+      topic: serializeTopicDetail(updated, row.lessons, checkpoints),
     });
   })
   /** Report a saved or discovered community topic (`14`). */
@@ -631,6 +652,7 @@ export const topicRoutes = new Hono<AuthEnv>()
       if (lessonIds.length > 0) {
         for (const lid of lessonIds) {
           await tx.delete(lessonEvaluation).where(eq(lessonEvaluation.lessonId, lid));
+          await tx.delete(lessonSessionCheckpoint).where(eq(lessonSessionCheckpoint.lessonId, lid));
         }
       }
       await tx.delete(conversation).where(eq(conversation.topicId, row.id));

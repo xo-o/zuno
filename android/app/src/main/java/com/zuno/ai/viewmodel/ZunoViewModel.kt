@@ -25,6 +25,7 @@ import com.zuno.ai.data.DraftStore
 import com.zuno.ai.data.JoinLiveRoomResult
 import com.zuno.ai.data.JoinPeerCallResult
 import com.zuno.ai.data.LeagueOverview
+import com.zuno.ai.data.LessonStageUi
 import com.zuno.ai.data.LiveRoom
 import com.zuno.ai.data.LiveRoomsBrowse
 import com.zuno.ai.data.MaterialPart
@@ -42,6 +43,7 @@ import com.zuno.ai.data.SystemNotificationItem
 import com.zuno.ai.data.VocabLibrary
 import com.zuno.ai.data.VocabPhrase
 import com.zuno.ai.data.VocabPreview
+import com.zuno.ai.data.WordLookupResult
 import com.zuno.ai.data.Conversation
 import com.zuno.ai.data.ConversationThread
 import com.zuno.ai.data.Message
@@ -957,9 +959,59 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         refreshRecent()
     }
 
-    fun startLessonVoiceSession(lessonId: String, onReady: (LessonSessionTicket) -> Unit) = runBusy {
-        val ticket = api.startLessonSession(lessonId)
+    fun startLessonVoiceSession(
+        lessonId: String,
+        quietMode: Boolean = false,
+        resume: Boolean = true,
+        startFresh: Boolean = false,
+        onReady: (LessonSessionTicket) -> Unit,
+    ) = runBusy {
+        val ticket = api.startLessonSession(
+            lessonId = lessonId,
+            quietMode = quietMode,
+            resume = resume,
+            startFresh = startFresh,
+        )
         onReady(ticket)
+    }
+
+    fun saveLessonCheckpoint(
+        lessonId: String,
+        conversationId: String?,
+        stage: LessonStageUi?,
+        elapsedSec: Int,
+        quietMode: Boolean,
+        onSaved: () -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                val updated = api.saveLessonCheckpoint(
+                    lessonId = lessonId,
+                    conversationId = conversationId,
+                    stage = stage?.stage?.wireName ?: "teach_model",
+                    stageNumber = stage?.stageNumber ?: 1,
+                    totalStages = stage?.totalStages ?: 4,
+                    stageLabel = stage?.stageLabel?.ifBlank { "Stage ${stage.stageNumber}" } ?: "Stage 1",
+                    progressPct = stage?.progressPct ?: 0,
+                    elapsedSec = elapsedSec,
+                    quietMode = quietMode,
+                )
+                updated?.let(::cacheTopic)
+            }
+            onSaved()
+        }
+    }
+
+    suspend fun lookupWordInSession(
+        word: String,
+        sentenceContext: String?,
+        language: String?,
+    ): WordLookupResult? = runCatching {
+        api.lookupVocabWord(word = word, sentenceContext = sentenceContext, language = language)
+    }.getOrNull()
+
+    fun dismissKeyboardTip() {
+        viewModelScope.launch { runCatching { api.dismissKeyboardTip() } }
     }
 
     fun saveLessonEvaluation(
@@ -990,7 +1042,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         _lessonEvaluations.update { it + (lessonId to eval) }
     }
 
-    fun toggleSavedVocabularyPhrase(phrase: String): Boolean {
+    fun toggleSavedVocabularyPhrase(phrase: String, source: String = "Topic session", translation: String? = null): Boolean {
         val normalized = phrase.trim()
         if (normalized.isEmpty()) return false
         var added = false
@@ -1003,26 +1055,61 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
                 current + normalized
             }
         }
+        viewModelScope.launch {
+            if (added) {
+                runCatching {
+                    api.captureVocabPhrases(listOf(Triple(normalized, translation, source)))
+                    loadVocabulary()
+                }
+            } else {
+                val existingId = _vocabLibrary.value.items?.phrases?.firstOrNull {
+                    it.phrase.trim().equals(normalized, ignoreCase = true)
+                }?.id
+                if (existingId != null) {
+                    runCatching {
+                        api.deleteVocabPhrase(existingId)
+                        loadVocabulary()
+                    }
+                }
+            }
+        }
         return added
     }
 
-    fun saveAllVocabularyPhrases(phrases: List<String>): Int {
+    fun saveAllVocabularyPhrases(phrases: List<String>, source: String = "Topic session"): Int {
         val clean = phrases.map { it.trim() }.filter { it.isNotEmpty() }
         if (clean.isEmpty()) return 0
-        var newlyAdded = 0
+        val toCapture = mutableListOf<String>()
         _savedVocabPhrases.update { current ->
             val next = current.toMutableSet()
             clean.forEach { p ->
-                if (next.add(p)) newlyAdded++
+                if (next.add(p)) toCapture.add(p)
             }
             next
         }
-        return newlyAdded
+        if (toCapture.isNotEmpty()) {
+            viewModelScope.launch {
+                runCatching {
+                    api.captureVocabPhrases(toCapture.map { Triple(it, null, source) })
+                    loadVocabulary()
+                }
+            }
+        }
+        return toCapture.size
     }
 
     fun removeSavedVocabularyPhrases(phrases: List<String>) {
         val clean = phrases.map { it.trim() }.toSet()
         _savedVocabPhrases.update { it - clean }
+        viewModelScope.launch {
+            val library = _vocabLibrary.value.items?.phrases.orEmpty()
+            clean.forEach { p ->
+                library.firstOrNull { it.phrase.trim().equals(p, ignoreCase = true) }?.id?.let { id ->
+                    runCatching { api.deleteVocabPhrase(id) }
+                }
+            }
+            runCatching { loadVocabulary() }
+        }
     }
 
     suspend fun fetchTtsPreview(
@@ -1322,10 +1409,16 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         firstMessage: String? = null,
         viaVoice: Boolean = false,
         tutorId: String? = null,
+        withOpening: Boolean = false,
+        topicStarter: String? = null,
         onReplied: ((Boolean) -> Unit)? = null,
         onOpened: (Conversation) -> Unit,
     ) = runBusy {
-        val thread = api.createFreeTalk(tutorId = tutorId)
+        val thread = api.createFreeTalk(
+            tutorId = tutorId,
+            withOpening = withOpening,
+            topicStarter = topicStarter,
+        )
         val id = thread.conversation.id
         cacheThread(thread)
         // Attachments added on Home travel with the first message.
@@ -1334,6 +1427,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         onOpened(thread.conversation)
         if (!firstMessage.isNullOrBlank() || homeDrafts.isNotEmpty()) send(id, firstMessage.orEmpty(), viaVoice, onReplied)
         refreshRecent()
+        if (withOpening) loadChatsOverview(silent = true)
     }
 
     /** Sends an inline Home reply to an existing [conversationId], carrying any Home draft attachments. */
@@ -1744,16 +1838,29 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Saves a call summary card ("Video call · 03:42 · Ended") into an AI Tutor conversation. */
-    fun saveCallSummary(conversationId: String, durationSec: Int, isVideo: Boolean, tipsCount: Int = 2) {
+    /** Saves a call summary card with real coaching notes and reloads backfilled voice translations. */
+    fun saveCallSummary(
+        conversationId: String,
+        durationSec: Int,
+        isVideo: Boolean,
+        turns: List<Pair<Boolean, String>> = emptyList(),
+    ) {
         if (durationSec <= 0) return
         launchSafely(silent = true) {
-            val saved = api.saveCallSummary(conversationId, durationSec, isVideo, tipsCount)
-            updateChat(conversationId) { it.copy(messages = it.messages + saved) }
+            val (saved, updatedTitle) = api.saveCallSummary(conversationId, durationSec, isVideo, turns)
+            updateChat(conversationId) { state ->
+                val nextConv = if (!updatedTitle.isNullOrBlank()) state.conversation.copy(title = updatedTitle) else state.conversation
+                state.copy(conversation = nextConv, messages = state.messages + saved)
+            }
+            // Refresh thread to pick up any server-backfilled translations on spoken assistant turns.
+            runCatching { api.conversation(conversationId) }.onSuccess { cacheThread(it) }
+            refreshRecent()
             loadChatsOverview(silent = true)
             refreshProfileStats()
         }
     }
+
+    suspend fun fetchAiFriendSample(tutorId: String): ByteArray = api.ttsFriendSample(tutorId)
 
     // ── Progress, Presence & Community League ───────────────────────────────
 
@@ -2020,10 +2127,18 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         contextLabel: String? = null,
         partnerName: String? = null,
         lastLine: String? = null,
+        tutorId: String? = null,
     ) {
         viewModelScope.launch {
             try {
-                _coachPrompts.value = api.coachPrompts(mode, targetLanguage, contextLabel, partnerName, lastLine)
+                _coachPrompts.value = api.coachPrompts(
+                    mode = mode,
+                    targetLanguage = targetLanguage,
+                    contextLabel = contextLabel,
+                    partnerName = partnerName,
+                    lastLine = lastLine,
+                    tutorId = tutorId,
+                )
             } catch (_: ApiException) {
                 // Keep existing/default prompts silently
             }
@@ -2038,7 +2153,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Debounced live tip for the composer; clears when the draft is too short. */
-    fun onDraftChanged(draft: String) {
+    fun onDraftChanged(draft: String, lastMessage: String? = null) {
         hintJob?.cancel()
         val text = draft.trim()
         if (text.length < 4) {
@@ -2048,7 +2163,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         hintJob = viewModelScope.launch {
             delay(HINT_DEBOUNCE_MS)
             try {
-                _typingHint.value = api.typingHint(text)
+                _typingHint.value = api.typingHint(text, lastMessage)
             } catch (e: ApiException) {
                 handleAuth(e)
             }

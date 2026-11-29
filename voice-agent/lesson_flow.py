@@ -11,6 +11,7 @@ from google import genai
 from google.genai import types
 from livekit.agents import Agent, AgentSession, StopResponse, function_tool, llm
 
+from backend_client import BackendLessonClient
 from bilingual import (
     ensure_terminal_punct,
     strip_lang_tags,
@@ -23,6 +24,14 @@ from voices import (
     resolve_tutor_name,
     stream_llm_tts,
     synthesize_speech,
+)
+from writing_grader import (
+    WritingGrade,
+    grade_cloze_response,
+    grade_written_target,
+    levenshtein as _levenshtein,
+    mask_word_in_text,
+    tokenize_language_aware,
 )
 
 logger = logging.getLogger("voice-agent.lesson")
@@ -50,27 +59,8 @@ def _compute_blank_lengths(phrase: str) -> list[int]:
     return lengths[:5] if lengths else [5, 4, 6]
 
 
-def _normalize_tokens(text: str) -> list[str]:
-    folded = unicodedata.normalize("NFD", text.lower())
-    without_marks = "".join(ch for ch in folded if unicodedata.category(ch) != "Mn")
-    cleaned = re.sub(r"[^\w\s]", " ", without_marks, flags=re.UNICODE)
-    return [tok for tok in cleaned.split() if tok]
-
-
-def _levenshtein(seq_a: list[str] | str, seq_b: list[str] | str) -> int:
-    m, n = len(seq_a), len(seq_b)
-    if m == 0:
-        return n
-    if n == 0:
-        return m
-    prev = list(range(n + 1))
-    for i in range(1, m + 1):
-        curr = [i] + [0] * n
-        for j in range(1, n + 1):
-            cost = 0 if seq_a[i - 1] == seq_b[j - 1] else 1
-            curr[j] = min(curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost)
-        prev = curr
-    return prev[n]
+def _normalize_tokens(text: str, lang: str = "es") -> list[str]:
+    return tokenize_language_aware(text, lang=lang, strip_marks=True)
 
 
 def score_pronunciation(
@@ -78,14 +68,15 @@ def score_pronunciation(
     expected_phrase: str,
     focus_word: str,
     stt_confidence: float | None = None,
+    lang: str = "es",
 ) -> tuple[int, bool]:
     """
-    Computes 0–100 pronunciation score:
+    Computes 0–100 pronunciation score (language-aware for both Latin and non-space scripts):
       - 60% normalized token/character Levenshtein match against expected_phrase
-      - 40% focusWord accuracy + Deepgram STT confidence
+      - 40% focusWord accuracy + STT confidence
     Returns (score, is_noise_or_empty).
     """
-    spoken_tokens = _normalize_tokens(spoken)
+    spoken_tokens = _normalize_tokens(spoken, lang)
     if not spoken_tokens:
         return 0, True
     if _has_latin_letters(expected_phrase) and not _has_latin_letters(spoken):
@@ -93,8 +84,8 @@ def score_pronunciation(
     if stt_confidence is not None and stt_confidence < 0.35 and len(spoken_tokens) <= 1:
         return 0, True
 
-    expected_tokens = _normalize_tokens(expected_phrase)
-    focus_tokens = _normalize_tokens(focus_word)
+    expected_tokens = _normalize_tokens(expected_phrase, lang)
+    focus_tokens = _normalize_tokens(focus_word, lang)
 
     if not expected_tokens:
         return 90, False
@@ -109,7 +100,6 @@ def score_pronunciation(
 
     phrase_match = 0.55 * char_sim + 0.45 * tok_sim
 
-    # Focus word presence / character similarity
     focus_str = " ".join(focus_tokens)
     if focus_str and focus_str in spoken_str:
         focus_sim = 1.0
@@ -153,7 +143,7 @@ PRAISE_BY_LANG: dict[str, str] = {
 
 
 class LessonOrchestrator:
-    """Drives the 5-stage 03g pedagogical state machine over LiveKit Data Channels + ElevenLabs TTS."""
+    """Drives the Hybrid Speaking & Writing Topic Session state machine (03a–03f + UC-01–UC-13)."""
 
     def __init__(
         self,
@@ -162,57 +152,98 @@ class LessonOrchestrator:
         tts: ElevenLabsTTS,
         synthesizer: ElevenLabsSynthesizer | None = None,
         broadcast: Callable[[dict[str, Any]], Coroutine[Any, Any, None]],
+        backend_client: BackendLessonClient | None = None,
     ) -> None:
         self.meta = meta
         self.tts = tts
         self.broadcast = broadcast
+        self.backend_client = backend_client or BackendLessonClient()
         self.session: AgentSession | None = None
         self.agent: "LessonAgent | None" = None
 
-        self.lesson_id: str = meta.get("lessonId", "")
-        self.lesson_title: str = meta.get("lessonTitle", "")
-        self.tutor_name: str = str(meta.get("tutorName") or resolve_tutor_name(meta.get("tutorId"), meta.get("tutorVoice")))
-        self.native_lang: str = meta.get("nativeLanguage") or "en"
-        self.target_lang: str = meta.get("targetLanguage") or meta.get("language") or "es"
-        self.target_lang_name: str = meta.get("targetLanguageName") or self.target_lang.upper()
-        self.native_lang_name: str = meta.get("nativeLanguageName") or "English"
-        self.level: str = meta.get("level") or "B1"
+        self.session_id: str = str(meta.get("sessionId") or "")
+        self.user_id: str = str(meta.get("userId") or "")
+        self.lesson_id: str = str(meta.get("lessonId") or "")
+        self.topic_id: str = str(meta.get("topicId") or "")
+        self.conversation_id: str = str(meta.get("conversationId") or "")
+        self.lesson_title: str = str(meta.get("lessonTitle") or "")
+        self.tutor_name: str = str(
+            meta.get("tutorName") or resolve_tutor_name(meta.get("tutorId"), meta.get("tutorVoice"))
+        )
+        self.native_lang: str = str(meta.get("nativeLanguage") or "en")
+        self.target_lang: str = str(meta.get("targetLanguage") or meta.get("language") or "es")
+        self.target_lang_name: str = str(meta.get("targetLanguageName") or self.target_lang.upper())
+        self.native_lang_name: str = str(meta.get("nativeLanguageName") or "English")
+        self.level: str = str(meta.get("level") or "B1")
         self.teach_in_target: bool = bool(meta.get("teachInTarget", False)) or self.level in ("C1", "C2")
+        self.quiet_mode: bool = bool(meta.get("quietMode", False))
+        self.speaker_muted: bool = False
+        self.keyboard_tip_dismissed: bool = bool(meta.get("keyboardTipDismissed", False))
         self.curriculum: dict[str, Any] = meta.get("curriculum") or {}
 
         self.target_phrases: list[dict[str, Any]] = list(self.curriculum.get("targetPhrases") or [])
+        self.dictation_items: list[dict[str, Any]] = list(self.curriculum.get("dictationItems") or [])
+        self.listening_checks: list[dict[str, Any]] = list(self.curriculum.get("listeningChecks") or [])
         self.building_blocks: list[dict[str, Any]] = list(self.curriculum.get("buildingBlocks") or [])
         self.recall_prompts: list[dict[str, Any]] = list(self.curriculum.get("recallPrompts") or [])
         self.roleplay_cfg: dict[str, Any] = dict(self.curriculum.get("roleplay") or {})
         self.roleplay_goals: list[dict[str, Any]] = list(self.roleplay_cfg.get("goals") or [])
 
+        # Stage & cursors
         self.stage: str = "teach_model"
         self.phrase_idx: int = 0
         self.phrase_retries: int = 0
+        self.dictation_idx: int = 0
+        self.dictation_retries: int = 0
+        self.listening_idx: int = 0
+        self.listening_retries: int = 0
         self.block_idx: int = 0
         self.block_retries: int = 0
         self.recall_idx: int = 0
         self.recall_retries: int = 0
+        self.lock_in_completed_ids: set[str] = set()
+        self._active_lock_in: dict[str, Any] | None = None
+        self._active_repair: dict[str, Any] | None = None
+        self._pending_audio_prompt_turn_id: str | None = None
+        self._pending_audio_prompt_text: str = ""
+        self._last_user_spoken_turn_id: str = ""
+        self._last_user_spoken_text: str = ""
+        self._consecutive_noise_count: int = 0
 
         self.completed_goal_ids: set[str] = set()
         self.roleplay_turns: int = 0
         self.wrapping_up: bool = False
         self.completed: bool = False
+        self.paused: bool = False
 
+        # Metrics & evaluation accumulators
         self.started_at: float = time.time()
+        self._elapsed_offset_sec: int = 0
         self.pronunciation_scores: list[int] = []
+        self.writing_scores: list[int] = []
+        self.spoken_turns_count: int = 0
+        self.written_turns_count: int = 0
         self.lowest_focus: tuple[int, dict[str, Any]] | None = None
         self.revealed_phrases: set[str] = set()
         self.rescue_count: int = 0
-        self.phrase_results: dict[str, str] = {}
+        self.phrase_results: dict[str, dict[str, str]] = {}
         self.recast_notes: list[dict[str, str]] = []
+        self.writing_notes: list[dict[str, str]] = []
+
+        # Live turn & event sequencing (for sync_state reconnect & checkpoints)
         self.last_tutor_line: str = ""
         self.last_tutor_turn_id: str = ""
         self._turn_seq: int = 0
+        self._event_seq: int = 0
         self.last_prompt_text: str = ""
         self.caption_streaming_active: bool = False
+        self.suppress_caption: bool = False
         self._streamed_turn_ids: set[str] = set()
         self._active_caption_meta: dict[str, Any] = {}
+        self._seen_client_turn_ids: set[str] = set()
+        self._turn_history: list[dict[str, Any]] = []
+        self._last_stage_event: dict[str, Any] | None = None
+        self._translation_cache: dict[str, str] = {}
 
         self.synthesizer = (
             synthesizer
@@ -226,9 +257,178 @@ class LessonOrchestrator:
         self._speech_lock = asyncio.Lock()
         self._genai_client: genai.Client | None = None
 
+        # Restore checkpoint if resuming (UC-13)
+        self._resume_checkpoint: dict[str, Any] | None = meta.get("checkpoint") or None
+        if isinstance(self._resume_checkpoint, dict):
+            self._hydrate_from_checkpoint(self._resume_checkpoint)
+
+    # ── Sequencing, Progress & Checkpoints ───────────────────────────────────
+
+    def _next_seq(self) -> int:
+        self._event_seq += 1
+        return self._event_seq
+
     def _next_turn_id(self, prefix: str = "les") -> str:
         self._turn_seq += 1
         return f"{prefix}-{self._turn_seq}-{int(time.time() * 1000)}"
+
+    def _stage_progress(self) -> tuple[int, int, str, int]:
+        """Returns (stageNumber 1..4, totalStages=4, stageLabel, progressPct 0..100)."""
+        stage = self.stage
+        if stage in ("teach_model", "shadow_drill", "dictation", "listening_check"):
+            total_s1 = max(1, len(self.target_phrases) + len(self.dictation_items) + len(self.listening_checks))
+            done_s1 = self.phrase_idx + self.dictation_idx + self.listening_idx
+            pct = min(25, int(round((done_s1 / total_s1) * 25)))
+            return 1, 4, "Stage 1 · Learn & Listen", pct
+        if stage in ("building_blocks", "lock_in", "register_rewrite"):
+            total_s2 = max(1, len(self.building_blocks))
+            pct = 25 + min(25, int(round((self.block_idx / total_s2) * 25)))
+            return 2, 4, "Stage 2 · Build & Write", pct
+        if stage == "active_recall":
+            total_s3 = max(1, len(self.recall_prompts))
+            pct = 50 + min(25, int(round((self.recall_idx / total_s3) * 25)))
+            return 3, 4, "Stage 3 · Active Recall", pct
+        total_g = max(1, len(self.roleplay_goals))
+        pct = 75 + min(25, int(round((len(self.completed_goal_ids) / total_g) * 25)))
+        return 4, 4, "Stage 4 · Roleplay", min(99 if not self.completed else 100, pct)
+
+    def _elapsed_sec(self) -> int:
+        return self._elapsed_offset_sec + max(0, int(round(time.time() - self.started_at)))
+
+    def _record_phrase_result(self, phrase: str, status: str, modality: str) -> None:
+        if not phrase:
+            return
+        existing = self.phrase_results.get(phrase)
+        if not existing:
+            self.phrase_results[phrase] = {"status": status, "modality": modality}
+            return
+        prev_mod = existing.get("modality", modality)
+        merged_mod = prev_mod if prev_mod == modality else "both"
+        merged_status = "practice" if (existing.get("status") == "practice" or status == "practice") else "mastered"
+        self.phrase_results[phrase] = {"status": merged_status, "modality": merged_mod}
+
+    def _record_turn_history(self, turn_payload: dict[str, Any]) -> None:
+        tid = turn_payload.get("id")
+        if not tid:
+            return
+        compact = {
+            "id": tid,
+            "speaker": turn_payload.get("speaker", "agent"),
+            "senderLabel": turn_payload.get("senderLabel", ""),
+            "text": turn_payload.get("text", ""),
+            "translation": turn_payload.get("translation"),
+            "modality": turn_payload.get("modality"),
+            "score": turn_payload.get("score"),
+            "textHidden": bool(turn_payload.get("textHidden", False)),
+            "audioDurationSec": turn_payload.get("audioDurationSec"),
+            "actions": list(turn_payload.get("actions") or []),
+            "isFinal": bool(turn_payload.get("isFinal", True)),
+        }
+        for idx, existing in enumerate(self._turn_history):
+            if existing.get("id") == tid:
+                self._turn_history[idx] = compact
+                return
+        self._turn_history.append(compact)
+        if len(self._turn_history) > 20:
+            self._turn_history = self._turn_history[-20:]
+
+    def _patch_turn_history(self, turn_id: str, patch: dict[str, Any]) -> None:
+        for existing in self._turn_history:
+            if existing.get("id") == turn_id:
+                for k in ("senderLabel", "text", "translation", "textHidden", "isFinal", "score", "modality"):
+                    if k in patch and patch[k] is not None:
+                        existing[k] = patch[k]
+                return
+
+    def _hydrate_from_checkpoint(self, cp: dict[str, Any]) -> None:
+        snap = cp.get("stateSnapshot") or {}
+        self.stage = str(cp.get("stage") or "teach_model")
+        self._elapsed_offset_sec = int(cp.get("elapsedSec") or 0)
+        if "quietMode" in cp:
+            self.quiet_mode = bool(cp.get("quietMode"))
+        self.phrase_idx = int(snap.get("phraseIdx") or 0)
+        self.dictation_idx = int(snap.get("dictationIdx") or 0)
+        self.listening_idx = int(snap.get("listeningIdx") or 0)
+        self.block_idx = int(snap.get("blockIdx") or 0)
+        self.recall_idx = int(snap.get("recallIdx") or 0)
+        self.completed_goal_ids = set(snap.get("completedGoalIds") or [])
+        self.roleplay_turns = int(snap.get("roleplayTurns") or 0)
+        self.pronunciation_scores = [int(x) for x in (snap.get("speakingScores") or [])]
+        self.writing_scores = [int(x) for x in (snap.get("writingScores") or [])]
+        self.spoken_turns_count = int(snap.get("spokenTurnsCount") or 0)
+        self.written_turns_count = int(snap.get("writtenTurnsCount") or 0)
+        self.rescue_count = int(snap.get("rescueCount") or 0)
+        self.lock_in_completed_ids = set(snap.get("lockInCompletedIds") or [])
+        self.recast_notes = list(snap.get("recastNotes") or [])
+        pr_raw = snap.get("phraseResults") or {}
+        for k, v in pr_raw.items():
+            if isinstance(v, dict):
+                self.phrase_results[k] = {
+                    "status": str(v.get("status") or "mastered"),
+                    "modality": str(v.get("modality") or "spoken"),
+                }
+            elif isinstance(v, str):
+                self.phrase_results[k] = {"status": v, "modality": "spoken"}
+        self._turn_history = list(cp.get("recentTurns") or [])[-16:]
+
+    def build_checkpoint_payload(self, status: str = "paused") -> dict[str, Any]:
+        stage_num, total_stages, stage_label, progress_pct = self._stage_progress()
+        return {
+            "userId": self.user_id,
+            "lessonId": self.lesson_id,
+            "conversationId": self.conversation_id or None,
+            "status": status,
+            "stage": self.stage,
+            "stageNumber": stage_num,
+            "totalStages": total_stages,
+            "stageLabel": stage_label,
+            "progressPct": progress_pct,
+            "elapsedSec": self._elapsed_sec(),
+            "quietMode": self.quiet_mode,
+            "stateSnapshot": {
+                "phraseIdx": self.phrase_idx,
+                "dictationIdx": self.dictation_idx,
+                "listeningIdx": self.listening_idx,
+                "blockIdx": self.block_idx,
+                "recallIdx": self.recall_idx,
+                "completedGoalIds": sorted(self.completed_goal_ids),
+                "roleplayTurns": self.roleplay_turns,
+                "quietMode": self.quiet_mode,
+                "speakingScores": self.pronunciation_scores,
+                "writingScores": self.writing_scores,
+                "spokenTurnsCount": self.spoken_turns_count,
+                "writtenTurnsCount": self.written_turns_count,
+                "phraseResults": self.phrase_results,
+                "recastNotes": self.recast_notes,
+                "rescueCount": self.rescue_count,
+                "lockInCompletedIds": sorted(self.lock_in_completed_ids),
+                "lastSeq": self._event_seq,
+            },
+            "recentTurns": self._turn_history[-16:],
+        }
+
+    async def persist_checkpoint(self, status: str = "active") -> None:
+        if not self.user_id or not self.lesson_id or self.completed:
+            return
+        payload = self.build_checkpoint_payload(status=status)
+        if self.backend_client.enabled:
+            asyncio.create_task(self.backend_client.save_checkpoint(payload))
+
+    async def _broadcast_stage(self, stage_payload: dict[str, Any]) -> None:
+        stage_num, total_stages, stage_label, progress_pct = self._stage_progress()
+        enriched = {
+            **stage_payload,
+            "type": "lesson_stage",
+            "seq": self._next_seq(),
+            "stageNumber": stage_num,
+            "totalStages": total_stages,
+            "stageLabel": stage_label,
+            "progressPct": progress_pct,
+            "quietMode": self.quiet_mode,
+        }
+        self._last_stage_event = enriched
+        await self.broadcast(enriched)
+        await self.persist_checkpoint(status="active")
 
     async def _emit_lesson_turn(
         self,
@@ -240,12 +440,19 @@ class LessonOrchestrator:
         actions: list[str] | None = None,
         turn_id: str | None = None,
         is_final: bool = True,
+        modality: str | None = None,
+        score: int | None = None,
+        text_hidden: bool = False,
+        audio_duration_sec: float | None = None,
+        word_lookup_enabled: bool = True,
+        feedback_banner: dict[str, str] | None = None,
     ) -> str:
         tid = turn_id or self._next_turn_id("agent" if speaker == "agent" else "user")
         if speaker == "agent":
             self.last_tutor_turn_id = tid
-        await self.broadcast({
+        payload: dict[str, Any] = {
             "type": "lesson_turn",
+            "seq": self._next_seq(),
             "id": tid,
             "speaker": speaker,
             "senderLabel": sender_label,
@@ -253,17 +460,36 @@ class LessonOrchestrator:
             "translation": translation,
             "actions": actions or [],
             "isFinal": is_final,
-        })
+            "modality": modality or ("spoken" if speaker == "user" else "spoken"),
+            "textHidden": text_hidden,
+            "wordLookupEnabled": word_lookup_enabled and (speaker == "agent") and (not text_hidden),
+        }
+        if score is not None:
+            payload["score"] = score
+        if audio_duration_sec is not None:
+            payload["audioDurationSec"] = audio_duration_sec
+        if feedback_banner is not None:
+            payload["feedbackBanner"] = feedback_banner
+        self._record_turn_history(payload)
+        await self.broadcast(payload)
         return tid
 
+    async def _emit_turn_update(self, turn_id: str, **fields: Any) -> None:
+        payload: dict[str, Any] = {"type": "lesson_turn_update", "seq": self._next_seq(), "id": turn_id}
+        payload.update({k: v for k, v in fields.items() if v is not None})
+        self._patch_turn_history(turn_id, payload)
+        await self.broadcast(payload)
+
     async def on_agent_caption(self, segment_id: str, text: str, is_final: bool) -> None:
+        if self.suppress_caption:
+            return
         clean = strip_lang_tags(text).strip()
         if not clean:
             return
         if self.stage == "roleplay":
             ai_role = self.roleplay_cfg.get("aiRole") or self.tutor_name
             base_label = f"{ai_role} · {self.tutor_name}" if self.tutor_name.lower() not in ai_role.lower() else ai_role
-            actions = ["translate", "listen_slow"]
+            actions = ["listen_normal", "translate", "listen_slow"]
             translation = None
         else:
             base_label = self.tutor_name
@@ -277,8 +503,9 @@ class LessonOrchestrator:
             self.last_tutor_turn_id = segment_id
             if self.stage == "roleplay":
                 self.last_tutor_line = clean
-            await self.broadcast({
+            payload = {
                 "type": "lesson_turn",
+                "seq": self._next_seq(),
                 "id": segment_id,
                 "speaker": "agent",
                 "senderLabel": sender_label,
@@ -286,23 +513,55 @@ class LessonOrchestrator:
                 "translation": translation,
                 "actions": actions,
                 "isFinal": is_final,
-            })
+                "modality": "spoken",
+                "textHidden": False,
+                "wordLookupEnabled": True,
+            }
+            self._record_turn_history(payload)
+            await self.broadcast(payload)
         else:
             if self.stage == "roleplay" or is_final:
                 self.last_tutor_line = clean
-            payload: dict[str, Any] = {
-                "type": "lesson_turn_update",
-                "id": segment_id,
-                "senderLabel": sender_label,
-                "text": clean,
-                "isFinal": is_final,
-            }
-            if translation:
-                payload["translation"] = translation
-            await self.broadcast(payload)
+            await self._emit_turn_update(
+                segment_id,
+                senderLabel=sender_label,
+                text=clean,
+                translation=translation,
+                isFinal=is_final,
+            )
 
         if is_final:
             self._active_caption_meta = {}
+
+    async def broadcast_state_snapshot(self, last_seq: int = 0) -> None:
+        """Handles `sync_state` after transient WebRTC reconnection so client never misses a beat."""
+        if self._last_stage_event is not None:
+            await self.broadcast(self._last_stage_event)
+        for turn in self._turn_history[-12:]:
+            await self.broadcast({
+                "type": "lesson_turn",
+                "seq": self._next_seq(),
+                **turn,
+            })
+
+    async def set_input_mode(self, mode: str, mic_muted: bool, speaker_muted: bool | None = None) -> None:
+        """Handles UC-08 Quiet / Commute Mode switches cleanly mid-lesson."""
+        was_quiet = self.quiet_mode
+        self.quiet_mode = (mode == "quiet") or bool(mic_muted and mode == "quiet")
+        if speaker_muted is not None:
+            self.speaker_muted = bool(speaker_muted)
+        if self.quiet_mode != was_quiet and self._last_stage_event is not None:
+            updated = dict(self._last_stage_event)
+            updated["quietMode"] = self.quiet_mode
+            if self.quiet_mode:
+                updated["inputMode"] = "quiet"
+                updated["composer"] = updated.get("composer") or {
+                    "visible": True,
+                    "autoFocus": False,
+                    "placeholder": "Reply by text while muted…",
+                    "submitLabel": "Send",
+                }
+            await self._broadcast_stage(updated)
 
     def _roleplay_goals_payload(self) -> list[dict[str, Any]]:
         goals = self.roleplay_goals or [{"id": "goal_1", "label": "Complete task", "description": "Complete the conversation"}]
@@ -326,10 +585,17 @@ class LessonOrchestrator:
                 "label": str(g.get("label") or f"Goal {idx + 1}"),
                 "description": str(g.get("description") or g.get("label") or ""),
                 "samplePhrase": sample,
+                "preferredModality": str(g.get("preferredModality") or "any"),
                 "completed": done,
                 "current": is_current,
             })
         return result
+
+    def _current_roleplay_goal(self) -> dict[str, Any] | None:
+        for g in self.roleplay_goals:
+            if g.get("id") not in self.completed_goal_ids:
+                return g
+        return None
 
     def _current_goal_progress(self) -> tuple[int, int]:
         total = max(1, len(self.roleplay_goals))
@@ -379,8 +645,9 @@ class LessonOrchestrator:
         speed: float = 1.0,
         allow_interruptions: bool = True,
         record_as_tutor_line: bool = False,
+        mask_caption: bool = False,
     ) -> None:
-        """Synthesizes a complete utterance (monolingual or bilingual) in a single continuous ElevenLabs pass."""
+        """Synthesizes an utterance via ElevenLabs; suppresses LiveCaptionTextOutput when mask_caption=True."""
         spoken_text = strip_lang_tags(text).strip()
         if not self.session or not spoken_text:
             return
@@ -388,7 +655,7 @@ class LessonOrchestrator:
             clean_display = strip_lang_tags(display_text or spoken_text).strip()
             self.last_prompt_text = spoken_text
 
-            if record_as_tutor_line:
+            if record_as_tutor_line and not mask_caption:
                 self.last_tutor_line = clean_display
                 await self.broadcast({
                     "type": "transcript",
@@ -397,24 +664,32 @@ class LessonOrchestrator:
                     "is_final": True,
                 })
 
-            audio_stream = synthesize_speech(self.synthesizer, spoken_text, speed=speed)
-            handle = self.session.say(
-                clean_display,
-                audio=audio_stream,
-                allow_interruptions=allow_interruptions,
-                add_to_chat_ctx=False,
-            )
+            prev_suppress = self.suppress_caption
+            if mask_caption:
+                self.suppress_caption = True
             try:
-                await handle.wait_for_playout()
-            except Exception as e:
-                logger.debug(f"Speech interrupted or cancelled: {e}")
+                audio_stream = synthesize_speech(self.synthesizer, spoken_text, speed=speed)
+                handle = self.session.say(
+                    "" if mask_caption else clean_display,
+                    audio=audio_stream,
+                    allow_interruptions=allow_interruptions,
+                    add_to_chat_ctx=False,
+                )
+                try:
+                    await handle.wait_for_playout()
+                except Exception as e:
+                    logger.debug(f"Speech interrupted or cancelled: {e}")
+            finally:
+                self.suppress_caption = prev_suppress
 
     def _set_endpointing_delay(self, delay_sec: float) -> None:
         if not self.session:
             return
         try:
             if hasattr(self.session, "_opts") and hasattr(self.session._opts, "min_endpointing_delay"):
-                self.session._opts.min_endpointing_delay = delay_sec
+                # Slightly wider pause for A1/A2 learners
+                boost = 0.25 if self.level == "A1" else (0.15 if self.level == "A2" else 0.0)
+                self.session._opts.min_endpointing_delay = delay_sec + boost
         except Exception:
             pass
 
@@ -431,11 +706,38 @@ class LessonOrchestrator:
             "goalLabel": goal_label,
         }
 
-    # ── Stage Transitions ─────────────────────────────────────────────────────
+    # ── Stage Entry & Progression ────────────────────────────────────────────
 
     async def start(self) -> None:
+        if self._resume_checkpoint:
+            # Replay restored turns cleanly so Android conversation view hydrates immediately
+            for turn in self._turn_history[-8:]:
+                await self.broadcast({"type": "lesson_turn", "seq": self._next_seq(), **turn})
+            target_stage = self.stage
+            self._resume_checkpoint = None
+            if target_stage == "roleplay":
+                await self._enter_roleplay(is_resume=True)
+                return
+            if target_stage == "active_recall" and self.recall_idx < len(self.recall_prompts):
+                await self._enter_active_recall(self.recall_idx)
+                return
+            if target_stage in ("building_blocks", "register_rewrite") and self.block_idx < len(self.building_blocks):
+                await self._enter_building_blocks(self.block_idx)
+                return
+            if target_stage == "listening_check" and self.listening_idx < len(self.listening_checks):
+                await self._enter_listening_check(self.listening_idx)
+                return
+            if target_stage == "dictation" and self.dictation_idx < len(self.dictation_items):
+                await self._enter_dictation(self.dictation_idx)
+                return
+            if self.phrase_idx < len(self.target_phrases):
+                await self._enter_teach_model(self.phrase_idx)
+                return
+
         if self.target_phrases:
             await self._enter_teach_model(0)
+        elif self.dictation_items:
+            await self._enter_dictation(0)
         elif self.building_blocks:
             await self._enter_building_blocks(0)
         elif self.recall_prompts:
@@ -451,24 +753,24 @@ class LessonOrchestrator:
 
         item = self.target_phrases[idx]
         total = len(self.target_phrases)
-        setup = item.get("setupNative") or f"Listen to phrase {idx + 1}:"
+        setup = item.get("setupNative") or f"First, listen to phrase {idx + 1}:"
         phrase = item.get("phrase", "")
         translation = item.get("translation", "")
-        goal_label = ""
-        if self.roleplay_goals:
-            goal_label = str(self.roleplay_goals[min(idx, len(self.roleplay_goals) - 1)].get("label") or "")
+        focus_word = item.get("focusWord", "")
+        stress_note = f"Stress: {focus_word}" if focus_word else (item.get("pronunciationCue") or "")
 
-        await self.broadcast({
-            "type": "lesson_stage",
+        await self._broadcast_stage({
             "stage": "teach_model",
+            "inputMode": "quiet" if self.quiet_mode else "speak_or_type",
             "pill": {
                 "icon": "book-open",
                 "role": "Learn",
                 "goal": f"Phrase {idx + 1} of {total}",
-                "contextNote": goal_label,
+                "contextNote": stress_note,
             },
-            "card": self._teach_card_payload(item, include_setup=True, goal_label=goal_label),
+            "card": self._teach_card_payload(item, include_setup=True, goal_label=stress_note),
             "recallPrompt": None,
+            "composer": None,
             "rescueChips": [],
         })
         if self.caption_streaming_active:
@@ -488,8 +790,7 @@ class LessonOrchestrator:
         spoken = f"{setup} {phrase}".strip() if (not self.teach_in_target and setup) else phrase
         await self._speak(spoken, display_text=spoken, speed=self.model_speed)
 
-        # Transition immediately into 03b Shadow & Pronunciation if still in teach_model for this phrase
-        if self.stage == "teach_model" and self.phrase_idx == idx and not self.completed:
+        if self.stage == "teach_model" and self.phrase_idx == idx and not self.completed and not self.paused:
             await self._enter_shadow_drill(idx)
 
     async def _enter_shadow_drill(self, idx: int) -> None:
@@ -498,32 +799,40 @@ class LessonOrchestrator:
         self._set_endpointing_delay(0.8)
         item = self.target_phrases[idx]
         focus_word = item.get("focusWord", "")
-        stress_note = f"Stress “{focus_word}”" if focus_word else (item.get("pronunciationCue") or "Pronunciation drill")
+        stress_note = "Type to practice" if self.quiet_mode else (f"Stress “{focus_word}”" if focus_word else "Tap to hear")
 
-        await self.broadcast({
-            "type": "lesson_stage",
+        await self._broadcast_stage({
             "stage": "shadow_drill",
+            "inputMode": "quiet" if self.quiet_mode else "speak_or_type",
             "pill": {
                 "icon": "waveform",
                 "role": "Shadow",
-                "goal": "Pronunciation drill",
+                "goal": "Pronunciation drill" if not self.quiet_mode else "Quiet practice",
                 "contextNote": stress_note,
             },
             "card": self._teach_card_payload(item, include_setup=False, goal_label=stress_note),
             "recallPrompt": None,
-            "rescueChips": [],
+            "composer": {
+                "visible": self.quiet_mode,
+                "autoFocus": False,
+                "placeholder": "Type the phrase to practice…",
+                "submitLabel": "Send",
+            },
+            "rescueChips": ["next_step"],
         })
         if self.last_tutor_turn_id:
-            await self.broadcast({
-                "type": "lesson_turn_update",
-                "id": self.last_tutor_turn_id,
-                "senderLabel": self.tutor_name,
-            })
+            await self._emit_turn_update(self.last_tutor_turn_id, senderLabel=self.tutor_name)
 
     async def _advance_after_phrase(self) -> None:
         next_idx = self.phrase_idx + 1
+        # After Phrase 1, interleave 1 Listen & Type Dictation drill (UC-01) if present
+        if self.phrase_idx == 0 and self.dictation_idx < len(self.dictation_items):
+            await self._enter_dictation(self.dictation_idx)
+            return
         if next_idx < len(self.target_phrases):
             await self._enter_teach_model(next_idx)
+        elif self.listening_idx < len(self.listening_checks):
+            await self._enter_listening_check(self.listening_idx)
         elif self.building_blocks:
             await self._enter_building_blocks(0)
         elif self.recall_prompts:
@@ -531,37 +840,304 @@ class LessonOrchestrator:
         else:
             await self._enter_roleplay()
 
+    async def _enter_dictation(self, idx: int) -> None:
+        """UC-01 · Listen & Type (Dictation Drill): audio prompt with text hidden until submit or Reveal text."""
+        self.stage = "dictation"
+        self.dictation_idx = idx
+        self.dictation_retries = 0
+        self._set_endpointing_delay(1.2)
+
+        item = self.dictation_items[idx]
+        audio_text = str(item.get("audioText") or "")
+        prompt_native = str(item.get("promptNative") or "Listen carefully, then type the exact sentence you heard.")
+        est_duration = max(2.0, round(len(audio_text.split()) * 0.45, 1))
+        self._pending_audio_prompt_text = audio_text
+
+        await self._broadcast_stage({
+            "stage": "dictation",
+            "inputMode": "write_required",
+            "pill": {
+                "icon": "keyboard",
+                "role": "Listen & Write",
+                "goal": "Dictation",
+                "contextNote": "Exact spelling",
+            },
+            "card": {
+                "kind": "dictation_card",
+                "prompt": prompt_native,
+                "placeholder": f"Type what {self.tutor_name} said…",
+                "audioDurationSec": est_duration,
+            },
+            "recallPrompt": None,
+            "composer": {
+                "visible": True,
+                "autoFocus": True,
+                "placeholder": f"Type what {self.tutor_name} said…",
+                "submitLabel": "Send",
+            },
+            "rescueChips": ["listen_normal", "listen_slow", "reveal_text"],
+        })
+
+        # Emit audio-only masked bubble (ZERO spoiler over the wire!)
+        self._pending_audio_prompt_turn_id = await self._emit_lesson_turn(
+            speaker="agent",
+            sender_label=f"{self.tutor_name} · Audio prompt (text hidden)",
+            text="",
+            modality="audio_prompt",
+            text_hidden=True,
+            audio_duration_sec=est_duration,
+            actions=["listen_normal", "listen_slow", "reveal_text"],
+            word_lookup_enabled=False,
+        )
+        await self._emit_lesson_turn(
+            speaker="agent",
+            sender_label=self.tutor_name,
+            text=prompt_native,
+            actions=[],
+            word_lookup_enabled=False,
+        )
+
+        # Play audio WITHOUT emitting caption text
+        await self._speak(audio_text, speed=self.model_speed, mask_caption=True)
+
+    async def _advance_after_dictation(self) -> None:
+        self.dictation_idx += 1
+        next_phrase = self.phrase_idx + 1
+        if next_phrase < len(self.target_phrases):
+            await self._enter_teach_model(next_phrase)
+        elif self.listening_idx < len(self.listening_checks):
+            await self._enter_listening_check(self.listening_idx)
+        elif self.building_blocks:
+            await self._enter_building_blocks(0)
+        elif self.recall_prompts:
+            await self._enter_active_recall(0)
+        else:
+            await self._enter_roleplay()
+
+    async def _enter_listening_check(self, idx: int) -> None:
+        """UC-02 · Listening Comprehension -> Short Written Answer."""
+        self.stage = "listening_check"
+        self.listening_idx = idx
+        self.listening_retries = 0
+        self._set_endpointing_delay(1.4)
+
+        item = self.listening_checks[idx]
+        clip_text = str(item.get("clipText") or "")
+        speaker_role = str(item.get("speakerRole") or self.tutor_name)
+        question_native = str(item.get("questionNative") or "Write a short answer based on what you heard.")
+        est_duration = max(2.5, round(len(clip_text.split()) * 0.45, 1))
+        self._pending_audio_prompt_text = clip_text
+
+        await self._broadcast_stage({
+            "stage": "listening_check",
+            "inputMode": "write_required",
+            "pill": {
+                "icon": "volume",
+                "role": "Listening check",
+                "goal": "Comprehension",
+                "contextNote": "From audio",
+            },
+            "card": {
+                "kind": "listening_check_card",
+                "speakerRole": speaker_role,
+                "question": question_native,
+                "placeholder": f"Type your answer in {self.target_lang_name}…",
+                "audioDurationSec": est_duration,
+            },
+            "recallPrompt": None,
+            "composer": {
+                "visible": True,
+                "autoFocus": True,
+                "placeholder": f"Type your answer in {self.target_lang_name}…",
+                "submitLabel": "Send",
+            },
+            "rescueChips": ["listen_normal", "listen_slow", "hint", "reveal_text"],
+        })
+
+        self._pending_audio_prompt_turn_id = await self._emit_lesson_turn(
+            speaker="agent",
+            sender_label=f"{speaker_role} · Audio clip (text hidden)",
+            text="",
+            modality="audio_prompt",
+            text_hidden=True,
+            audio_duration_sec=est_duration,
+            actions=["listen_normal", "listen_slow", "reveal_text"],
+            word_lookup_enabled=False,
+        )
+        await self._emit_lesson_turn(
+            speaker="agent",
+            sender_label=self.tutor_name,
+            text=question_native,
+            actions=["hint"],
+            word_lookup_enabled=False,
+        )
+
+        await self._speak(clip_text, speed=self.model_speed, mask_caption=True)
+
+    async def _advance_after_listening_check(self) -> None:
+        self.listening_idx += 1
+        if self.listening_idx < len(self.listening_checks):
+            await self._enter_listening_check(self.listening_idx)
+        elif self.building_blocks:
+            await self._enter_building_blocks(0)
+        elif self.recall_prompts:
+            await self._enter_active_recall(0)
+        else:
+            await self._enter_roleplay()
+
+    async def _enter_lock_in(self, phrase_item: dict[str, Any]) -> None:
+        """UC-05 · Speak -> Write Lock-In (masks word in prior spoken bubble, asks user to write from memory)."""
+        lock_in = phrase_item.get("lockInWord") or {}
+        target_word = str(lock_in.get("target") or "").strip()
+        meaning_native = str(lock_in.get("meaningNative") or "").strip()
+        if not target_word:
+            await self._advance_after_phrase()
+            return
+
+        self.stage = "lock_in"
+        self._active_lock_in = {
+            "phrase_id": phrase_item.get("id") or phrase_item.get("phrase"),
+            "target": target_word,
+            "meaning": meaning_native,
+            "retries": 0,
+        }
+
+        # Dynamically mask the target word in the learner's previous spoken bubble to eliminate spoilers!
+        if self._last_user_spoken_turn_id and self._last_user_spoken_text:
+            masked_text, masked_ranges = mask_word_in_text(self._last_user_spoken_text, target_word)
+            if masked_ranges:
+                await self._emit_turn_update(
+                    self._last_user_spoken_turn_id,
+                    text=masked_text,
+                    maskedRanges=masked_ranges,
+                )
+
+        prompt_text = (
+            f'Spot-on pronunciation! Quick lock-in: write the {self.target_lang_name} word for “{meaning_native}”.'
+            if meaning_native
+            else f"Spot-on pronunciation! Quick lock-in: write the key word from memory."
+        )
+        placeholder = f'Type “{meaning_native}” in {self.target_lang_name}…' if meaning_native else "Type the word from memory…"
+
+        await self._broadcast_stage({
+            "stage": "lock_in",
+            "inputMode": "write_required",
+            "pill": {
+                "icon": "keyboard",
+                "role": "Lock-in",
+                "goal": "Recall spelling",
+                "contextNote": "From memory",
+            },
+            "card": {
+                "kind": "lock_in_card",
+                "meaningNative": meaning_native,
+                "prompt": prompt_text,
+                "placeholder": placeholder,
+            },
+            "recallPrompt": None,
+            "composer": {
+                "visible": True,
+                "autoFocus": True,
+                "placeholder": placeholder,
+                "submitLabel": "Send",
+            },
+            "rescueChips": ["listen_normal", "hint"],
+        })
+        await self._emit_lesson_turn(
+            speaker="agent",
+            sender_label=self.tutor_name,
+            text=prompt_text,
+            actions=[],
+            word_lookup_enabled=False,
+        )
+        await self._speak(prompt_text, speed=1.0, mask_caption=True)
+
     async def _enter_building_blocks(self, idx: int) -> None:
-        self.stage = "building_blocks"
+        """03c Pattern Swap + UC-03 Cloze + UC-04 Word-Order + UC-06 Register Rewrite."""
+        item = self.building_blocks[idx]
+        ex_type = str(item.get("exerciseType") or "pattern_swap")
+        self.stage = "register_rewrite" if ex_type == "register_rewrite" else "building_blocks"
         self.block_idx = idx
         self.block_retries = 0
         self._set_endpointing_delay(1.4)
 
-        item = self.building_blocks[idx]
         prompt_native = item.get("promptNative", "")
         new_word = item.get("newWord", "")
         meaning = item.get("meaning", "")
         clean_meaning = strip_parenthetical_notes(meaning) or meaning
         stem_hint = item.get("stemHint", "")
 
-        # Never include expectedTarget in Scaffold Card so learner assembles it actively
-        await self.broadcast({
-            "type": "lesson_stage",
-            "stage": "building_blocks",
-            "pill": {
-                "icon": "sparkles",
-                "role": "Build",
-                "goal": "Combine pattern",
-                "contextNote": "Pattern drill",
-            },
-            "card": {
+        if ex_type == "cloze" and item.get("options"):
+            card = {
+                "kind": "cloze_card",
+                "prompt": prompt_native,
+                "template": item.get("clozeTemplate") or stem_hint,
+                "translation": item.get("clozeTranslation") or "",
+                "options": list(item.get("options") or []),
+            }
+            pill = {"icon": "sparkles", "role": "Build", "goal": "Fill the gap", "contextNote": "Speak or tap/type"}
+            composer = {
+                "visible": True,
+                "autoFocus": False,
+                "placeholder": "Or type the missing words…",
+                "submitLabel": "Send",
+            }
+            input_mode = "quiet" if self.quiet_mode else "speak_or_type"
+        elif ex_type == "word_order" and item.get("tiles"):
+            card = {
+                "kind": "word_order_card",
+                "prompt": prompt_native,
+                "template": item.get("clozeTemplate") or stem_hint,
+                "tiles": list(item.get("tiles") or []),
+            }
+            pill = {"icon": "sparkles", "role": "Syntax", "goal": "Word order", "contextNote": "Tap tiles or type"}
+            composer = {
+                "visible": True,
+                "autoFocus": False,
+                "placeholder": "Or type the full sentence…",
+                "submitLabel": "Send",
+            }
+            input_mode = "write_required" if self.quiet_mode else "speak_or_type"
+        elif ex_type == "register_rewrite":
+            openers = list(item.get("registerOpeners") or [])
+            card = {
+                "kind": "register_rewrite_card",
+                "prompt": prompt_native,
+                "openers": openers,
+            }
+            pill = {"icon": "sparkles", "role": "Register", "goal": "Casual → Polite", "contextNote": "Add opener"}
+            composer = {
+                "visible": True,
+                "autoFocus": True,
+                "placeholder": f"Rewrite politely in {self.target_lang_name}…",
+                "submitLabel": "Send",
+                "starterChips": openers,
+            }
+            input_mode = "write_required"
+        else:
+            card = {
                 "kind": "scaffold_card",
                 "prompt": prompt_native,
                 "newWord": new_word,
                 "meaning": clean_meaning,
                 "stemHint": stem_hint,
-            },
+            }
+            pill = {"icon": "sparkles", "role": "Build", "goal": "Pattern swap", "contextNote": "Speak or type"}
+            composer = {
+                "visible": self.quiet_mode,
+                "autoFocus": False,
+                "placeholder": f"Type your {self.target_lang_name} sentence…",
+                "submitLabel": "Send",
+            }
+            input_mode = "quiet" if self.quiet_mode else "speak_or_type"
+
+        await self._broadcast_stage({
+            "stage": self.stage,
+            "inputMode": input_mode,
+            "pill": pill,
+            "card": card,
             "recallPrompt": None,
+            "composer": composer,
             "rescueChips": ["hint", "reveal", "slow"],
         })
         if self.caption_streaming_active:
@@ -574,7 +1150,7 @@ class LessonOrchestrator:
                 actions=["hint", "reveal"],
             )
 
-        if not self.teach_in_target and clean_meaning and new_word:
+        if ex_type == "pattern_swap" and not self.teach_in_target and clean_meaning and new_word:
             clean_prompt = ensure_terminal_punct(prompt_native)
             await self._speak(
                 f"{clean_prompt} Here is the word for {clean_meaning}: {new_word}.",
@@ -604,20 +1180,26 @@ class LessonOrchestrator:
         targets = item.get("expectedTargets") or []
         blank_lengths = _compute_blank_lengths(targets[0] if targets else "")
 
-        await self.broadcast({
-            "type": "lesson_stage",
+        await self._broadcast_stage({
             "stage": "active_recall",
+            "inputMode": "quiet" if self.quiet_mode else "speak_or_type",
             "pill": {
                 "icon": "rotate-ccw",
                 "role": "Recall",
-                "goal": "Speak from memory",
+                "goal": "From memory",
                 "contextNote": "Target hidden",
             },
             "card": None,
             "recallPrompt": {
-                "eyebrow": f"Say in {self.target_lang_name}",
+                "eyebrow": f"Speak or type in {self.target_lang_name}",
                 "cue": cue,
                 "blankLengths": blank_lengths,
+            },
+            "composer": {
+                "visible": self.quiet_mode,
+                "autoFocus": False,
+                "placeholder": f"Type from memory in {self.target_lang_name}…",
+                "submitLabel": "Send",
             },
             "rescueChips": ["first_word", "reveal", "slow"],
         })
@@ -640,38 +1222,170 @@ class LessonOrchestrator:
         else:
             await self._enter_roleplay()
 
-    async def _enter_roleplay(self) -> None:
+    async def _enter_roleplay(self, *, is_resume: bool = False) -> None:
         self.stage = "roleplay"
         self._set_endpointing_delay(1.0)
 
         ai_role = self.roleplay_cfg.get("aiRole") or "Conversation partner"
-        first_goal = self.roleplay_goals[0] if self.roleplay_goals else {"id": "goal_1", "label": "Complete task"}
-        total_goals = max(1, len(self.roleplay_goals))
+        active_goal = self._current_roleplay_goal() or {"id": "goal_1", "label": "Complete task", "preferredModality": "any"}
+        goal_num, total_goals = self._current_goal_progress()
+        pref_mod = str(active_goal.get("preferredModality") or "any")
+        write_goal = pref_mod == "write" or self.quiet_mode
 
-        await self.broadcast({
-            "type": "lesson_stage",
+        await self._broadcast_stage({
             "stage": "roleplay",
+            "inputMode": "write_required" if pref_mod == "write" else ("quiet" if self.quiet_mode else "speak_or_type"),
             "pill": {
                 "icon": "users",
                 "role": ai_role,
-                "goal": f"Goal 1 of {total_goals} · {first_goal.get('label', '')}".strip(" ·"),
+                "goal": f"Goal {goal_num} of {total_goals} · {active_goal.get('label', '')}".strip(" ·"),
+                "contextNote": "Type detail" if pref_mod == "write" else ("Quiet mode" if self.quiet_mode else "Speak or type"),
             },
             "card": None,
             "recallPrompt": None,
             "roleplayGoals": self._roleplay_goals_payload(),
+            "composer": {
+                "visible": write_goal,
+                "autoFocus": pref_mod == "write",
+                "placeholder": "Type exact detail…" if pref_mod == "write" else f"Reply in {self.target_lang_name}…",
+                "submitLabel": "Send",
+            },
             "rescueChips": ["hint", "translate", "slow"],
         })
 
         if self.session and self.agent:
             await self.agent.activate_roleplay_instructions()
-            self.session.generate_reply(
-                instructions=(
-                    f"Start the roleplay scene in {self.target_lang_name} as '{ai_role}'. "
-                    "Speak 1–2 short natural sentences in character to invite the learner toward Goal 1."
+            if is_resume:
+                self.session.generate_reply(
+                    instructions=(
+                        f"Welcome the learner back briefly and continue the roleplay in {self.target_lang_name} as '{ai_role}'. "
+                        f"Invite them toward their active goal: '{active_goal.get('description', active_goal.get('label', ''))}'."
+                    )
                 )
-            )
+            else:
+                self.session.generate_reply(
+                    instructions=(
+                        f"Start the roleplay scene in {self.target_lang_name} as '{ai_role}'. "
+                        f"Speak 1–2 short natural sentences in character to open the conversation and invite Goal {goal_num} "
+                        f"('{active_goal.get('description', active_goal.get('label', ''))}'). Do NOT mark Goal 1 complete yet."
+                    )
+                )
 
-    # ── Turn Handling for Stages 03b / 03c / 03d ─────────────────────────────
+    # ── Unified Input Handlers (Spoken & Written) ────────────────────────────
+
+    async def handle_text_turn(self, client_turn_id: str, text: str, source: str = "typed") -> None:
+        """Handles typed answers, cloze/syntax tiles, quiet mode replies, native questions, and roleplay text."""
+        if self.completed or self.wrapping_up:
+            return
+        clean = (text or "").strip()
+        if not clean:
+            return
+        if client_turn_id and client_turn_id in self._seen_client_turn_ids:
+            return
+        if client_turn_id:
+            self._seen_client_turn_ids.add(client_turn_id)
+
+        if self.session:
+            try:
+                self.session.interrupt()
+            except Exception:
+                pass
+
+        self._consecutive_noise_count = 0
+
+        if self.stage == "teach_model":
+            self.stage = "shadow_drill"
+
+        # Check native rescue question in EVERY stage including roleplay (UC-09)
+        intent = await self._classify_learner_intent(clean)
+        if intent == "question":
+            await self._answer_bilingual_question(clean, modality="written")
+            return
+
+        if self.stage == "roleplay":
+            await self._handle_roleplay_text_turn(clean, source)
+            return
+
+        await self._route_structured_turn(clean, modality="written", confidence=1.0, source=source)
+
+    async def handle_structured_user_turn(self, transcript: str, confidence: float | None) -> None:
+        if self.completed or self.wrapping_up:
+            return
+        if self.stage == "teach_model":
+            self.stage = "shadow_drill"
+
+        intent = await self._classify_learner_intent(transcript)
+        if intent == "repeat":
+            await self.handle_client_action("listen_normal")
+            return
+        if intent == "slow":
+            await self.handle_client_action("listen_slow")
+            return
+        if intent == "hint":
+            action = "first_word" if self.stage == "active_recall" else "hint"
+            await self.handle_client_action(action)
+            return
+        if intent == "question":
+            await self._answer_bilingual_question(transcript, modality="spoken")
+            return
+
+        await self._route_structured_turn(transcript, modality="spoken", confidence=confidence, source="spoken")
+
+    async def _route_structured_turn(
+        self,
+        text: str,
+        *,
+        modality: str,
+        confidence: float | None,
+        source: str,
+    ) -> None:
+        if self.stage == "shadow_drill":
+            await self._handle_shadow_turn(text, confidence, modality=modality)
+        elif self.stage == "dictation":
+            await self._handle_dictation_turn(text, modality=modality)
+        elif self.stage == "listening_check":
+            await self._handle_listening_check_turn(text, modality=modality)
+        elif self.stage == "lock_in":
+            await self._handle_lock_in_turn(text)
+        elif self.stage in ("building_blocks", "register_rewrite"):
+            await self._handle_building_blocks_turn(text, confidence, modality=modality, source=source)
+        elif self.stage == "active_recall":
+            await self._handle_recall_turn(text, confidence, modality=modality)
+        elif self.stage == "quick_repair":
+            await self._handle_quick_repair_turn(text, modality=modality)
+
+    async def _handle_noise_input(self, focus_word: str = "") -> None:
+        """UC-12 · Adaptive Fallback: zero penalty on noisy/unclear audio; after 2 consecutive hits suggest text."""
+        self._consecutive_noise_count += 1
+        if self._consecutive_noise_count >= 2:
+            await self.broadcast({
+                "type": "audio_alert",
+                "seq": self._next_seq(),
+                "kind": "noise_detected",
+                "message": "Background noise detected — audio was unclear",
+                "actions": ["switch_to_text", "listen_slow", "retry_speaking"],
+            })
+            tip = "No worries if you're somewhere noisy — switch this turn to text or slow it down."
+            await self._emit_lesson_turn(
+                speaker="agent",
+                sender_label=self.tutor_name,
+                text=tip,
+                actions=[],
+                word_lookup_enabled=False,
+            )
+            await self._speak(tip, speed=1.0, mask_caption=True)
+            return
+
+        await self.broadcast({
+            "type": "pronunciation_eval",
+            "score": 0,
+            "passed": False,
+            "focusWord": focus_word,
+            "feedbackText": "Background noise detected — try speaking closer or switch to text",
+            "showChunks": False,
+        })
+
+    # ── Stage Evaluators ─────────────────────────────────────────────────────
 
     async def _classify_learner_intent(self, transcript: str) -> str:
         low = transcript.strip().lower()
@@ -709,111 +1423,108 @@ class LessonOrchestrator:
                     return "question"
         return "attempt"
 
-    async def _answer_bilingual_question(self, question_text: str) -> None:
+    async def _answer_bilingual_question(self, question_text: str, *, modality: str = "spoken") -> None:
+        """UC-09 · Native Rescue: answers without incrementing retries or rescue_count, offers phrase + stress + Save."""
         await self._emit_lesson_turn(
             speaker="user",
-            sender_label="You",
+            sender_label="You · Typed" if modality == "written" else "You",
             text=question_text,
+            modality=modality,
         )
         current_target = self._current_target_phrase()
         res = await self._quick_llm_json(
             f"You are {self.tutor_name}, a warm bilingual {self.target_lang_name} tutor speaking with a {self.native_lang_name} learner "
             f"(level {self.level}). Current lesson prompt/phrase: '{current_target}'. "
             f"Learner asked: '{question_text}'. "
-            f"Answer concisely in 1–2 short spoken sentences: explain naturally in {self.native_lang_name} and include any "
-            f"{self.target_lang_name} word or example phrase directly in the sentence. "
-            'Return JSON: {"answer": string}'
+            f"Give a concise 1-sentence answer in {self.native_lang_name} or simple {self.target_lang_name} AND if they asked how to say something, "
+            f"provide the natural {self.target_lang_name} phrase, its {self.native_lang_name} translation, and stressed focus syllable breakdown. "
+            'Return JSON: {"answer": string, "suggestedPhrase": string, "translation": string, "syllables": string}'
         )
         answer = str(res.get("answer") or "").strip()
-        if not answer and isinstance(res.get("clauses"), list):
-            answer = " ".join(
-                str(item.get("text") or "").strip()
-                for item in res["clauses"]
-                if isinstance(item, dict) and str(item.get("text") or "").strip()
-            ).strip()
+        suggested = str(res.get("suggestedPhrase") or "").strip()
+        translation = str(res.get("translation") or "").strip() or None
         if not answer:
-            answer = (
-                f"Here is how that sounds: {current_target}"
-                if current_target
-                else "Let's try together."
-            )
-        if self.caption_streaming_active:
-            self._active_caption_meta = {
-                "actions": ["listen_normal", "listen_slow"] if current_target else [],
-            }
-        else:
-            await self._emit_lesson_turn(
-                speaker="agent",
-                sender_label=self.tutor_name,
-                text=answer,
-                actions=["listen_normal", "listen_slow"] if current_target else [],
-            )
-        await self._speak(answer, display_text=answer, speed=1.0)
+            answer = f"Here is how that sounds: {current_target}" if current_target else "Let's try together."
 
-    async def handle_structured_user_turn(self, transcript: str, confidence: float | None) -> None:
-        if self.completed or self.wrapping_up:
-            return
-        if self.stage == "teach_model":
-            # Learner jumped in early and shadowed right away — score it as shadow_drill!
-            self.stage = "shadow_drill"
+        actions = ["listen_normal", "listen_slow", "save_phrase"] if suggested else (["listen_normal", "listen_slow"] if current_target else [])
+        await self._emit_lesson_turn(
+            speaker="agent",
+            sender_label=self.tutor_name,
+            text=answer,
+            translation=translation,
+            actions=actions,
+        )
+        await self._speak(answer, display_text=answer, speed=1.0, mask_caption=True)
 
-        intent = await self._classify_learner_intent(transcript)
-        if intent == "repeat":
-            await self.handle_client_action("listen_normal")
-            return
-        if intent == "slow":
-            await self.handle_client_action("listen_slow")
-            return
-        if intent == "hint":
-            action = "first_word" if self.stage == "active_recall" else "hint"
-            await self.handle_client_action(action)
-            return
-        if intent == "question":
-            await self._answer_bilingual_question(transcript)
-            return
-
-        if self.stage == "shadow_drill":
-            await self._handle_shadow_turn(transcript, confidence)
-        elif self.stage == "building_blocks":
-            await self._handle_building_blocks_turn(transcript, confidence)
-        elif self.stage == "active_recall":
-            await self._handle_recall_turn(transcript, confidence)
-
-    async def _handle_shadow_turn(self, transcript: str, confidence: float | None) -> None:
+    async def _handle_shadow_turn(self, transcript: str, confidence: float | None, *, modality: str = "spoken") -> None:
         item = self.target_phrases[self.phrase_idx]
         phrase = item.get("phrase", "")
         focus_word = item.get("focusWord", "")
-        cue = item.get("pronunciationCue") or "Check word stress"
 
-        score, is_noise = score_pronunciation(transcript, phrase, focus_word, confidence)
-        if is_noise:
-            await self.broadcast({
-                "type": "pronunciation_eval",
-                "score": 0,
-                "passed": False,
-                "focusWord": focus_word,
-                "feedbackText": "Didn't catch that — try speaking a bit closer",
-                "showChunks": False,
-            })
+        if modality == "written":
+            self.written_turns_count += 1
+            grade = grade_written_target(
+                transcript,
+                [phrase],
+                self.target_lang,
+                keyboard_tip_eligible=not self.keyboard_tip_dismissed,
+            )
+            self.writing_scores.append(grade.score)
+            await self._emit_lesson_turn(
+                speaker="user",
+                sender_label=f"You · Written · {grade.score}%",
+                text=transcript,
+                modality="written",
+                score=grade.score,
+                feedback_banner={"text": grade.feedback_text, "tone": "positive" if grade.passed else "tip"},
+            )
+            await self.broadcast(grade.to_event_payload())
+            if grade.diacritic_only:
+                self.writing_notes.append({
+                    "category": "Writing · Spelling & punctuation",
+                    "correction": f"“{transcript}” → “{grade.polished_text}”",
+                    "ttsSampleText": grade.polished_text,
+                    "kind": "writing",
+                })
+            if grade.passed or self.phrase_retries >= 2:
+                status = "mastered" if (grade.passed and phrase not in self.revealed_phrases) else "practice"
+                self._record_phrase_result(phrase, status, "written")
+                praise = PRAISE_BY_LANG.get(self.target_lang, PRAISE_BY_LANG["en"])
+                await self._speak(praise, speed=1.0, mask_caption=True)
+                await asyncio.sleep(0.25)
+                await self._advance_after_phrase()
+            else:
+                self.phrase_retries += 1
             return
 
-        spoken_tokens = _normalize_tokens(transcript)
-        focus_tokens = _normalize_tokens(focus_word)
+        score, is_noise = score_pronunciation(transcript, phrase, focus_word, confidence, self.target_lang)
+        if is_noise:
+            await self._handle_noise_input(focus_word)
+            return
+
+        self._consecutive_noise_count = 0
+        self.spoken_turns_count += 1
+        spoken_tokens = _normalize_tokens(transcript, self.target_lang)
+        focus_tokens = _normalize_tokens(focus_word, self.target_lang)
         focus_sim = 1.0 if (focus_tokens and " ".join(focus_tokens) in " ".join(spoken_tokens)) else 0.0
 
         self.pronunciation_scores.append(score)
         if self.lowest_focus is None or score < self.lowest_focus[0]:
             self.lowest_focus = (score, item)
 
-        await self._emit_lesson_turn(
+        turn_id = await self._emit_lesson_turn(
             speaker="user",
-            sender_label=f"You · {score}% match",
+            sender_label=f"You · {score}% spoken",
             text=f"“{transcript}”",
+            modality="spoken",
+            score=score,
         )
+        self._last_user_spoken_turn_id = turn_id
+        self._last_user_spoken_text = f"“{transcript}”"
 
         if score >= 85:
             status = "practice" if phrase in self.revealed_phrases else "mastered"
-            self.phrase_results[phrase] = status
+            self._record_phrase_result(phrase, status, "spoken")
             await self.broadcast({
                 "type": "pronunciation_eval",
                 "score": score,
@@ -822,13 +1533,18 @@ class LessonOrchestrator:
                 "feedbackText": f"{score}% match · Natural pronunciation",
                 "showChunks": False,
             })
+            # UC-05 · Trigger Speak -> Write Lock-In once per lesson when lockInWord is configured
+            phrase_key = str(item.get("id") or phrase)
+            if item.get("lockInWord") and phrase_key not in self.lock_in_completed_ids and len(self.lock_in_completed_ids) < 1:
+                await self._enter_lock_in(item)
+                return
+
             praise = PRAISE_BY_LANG.get(self.target_lang, PRAISE_BY_LANG["en"])
             await self._speak(praise, speed=1.0)
             await asyncio.sleep(0.35)
             await self._advance_after_phrase()
             return
 
-        # Smart recognition: user repeated ONLY the key focus word (e.g. said "Desarrollador" alone)
         if focus_tokens and len(spoken_tokens) <= len(focus_tokens) + 1 and (focus_sim >= 0.85 or score >= 35):
             feedback_msg = f"Great pronunciation on '{focus_word}'! Now say the full sentence."
             await self.broadcast({
@@ -855,7 +1571,7 @@ class LessonOrchestrator:
                 "score": score,
                 "passed": False,
                 "focusWord": focus_word,
-                "feedbackText": f"{score}% match · Clear rhythm, try once more",
+                "feedbackText": f"{score}% match · Great rhythm, stress “{focus_word}” once more",
                 "showChunks": True,
             })
             if not self.teach_in_target:
@@ -887,8 +1603,7 @@ class LessonOrchestrator:
                 await self._speak(phrase, speed=self.model_speed)
             return
 
-        # Max retries reached: record as "practice" and move forward constructively
-        self.phrase_results[phrase] = "practice"
+        self._record_phrase_result(phrase, "practice", "spoken")
         await self.broadcast({
             "type": "pronunciation_eval",
             "score": score,
@@ -902,36 +1617,269 @@ class LessonOrchestrator:
         await asyncio.sleep(0.3)
         await self._advance_after_phrase()
 
-    async def _handle_building_blocks_turn(self, transcript: str, confidence: float | None) -> None:
-        item = self.building_blocks[self.block_idx]
-        expected = item.get("expectedTarget", "")
-        new_word = item.get("newWord", "")
+    async def _handle_dictation_turn(self, text: str, *, modality: str = "written") -> None:
+        item = self.dictation_items[self.dictation_idx]
+        expected = str(item.get("audioText") or "")
+        translation = str(item.get("translation") or "")
+        self.written_turns_count += 1
 
-        score, is_noise = score_pronunciation(transcript, expected, new_word, confidence)
-        if is_noise:
+        grade = grade_written_target(
+            text,
+            [expected],
+            self.target_lang,
+            keyboard_tip_eligible=not self.keyboard_tip_dismissed,
+        )
+        self.writing_scores.append(grade.score)
+        await self.broadcast(grade.to_event_payload())
+
+        if grade.diacritic_only:
+            self.writing_notes.append({
+                "category": "Writing · Spelling & punctuation",
+                "correction": f"“{text}” → “{grade.polished_text}”",
+                "ttsSampleText": grade.polished_text,
+                "kind": "writing",
+            })
+
+        await self._emit_lesson_turn(
+            speaker="user",
+            sender_label=f"You · Written · {grade.score}%",
+            text=text,
+            modality="written",
+            score=grade.score,
+            feedback_banner={"text": grade.feedback_text, "tone": "positive" if grade.passed else "tip"},
+        )
+
+        if grade.passed or self.dictation_retries >= 1:
+            # Reveal the previously masked audio prompt cleanly!
+            if self._pending_audio_prompt_turn_id:
+                await self._emit_turn_update(
+                    self._pending_audio_prompt_turn_id,
+                    senderLabel=self.tutor_name,
+                    text=expected,
+                    translation=translation or None,
+                    textHidden=False,
+                )
+            self._record_phrase_result(expected, "mastered" if grade.passed else "practice", "written")
+            praise = PRAISE_BY_LANG.get(self.target_lang, PRAISE_BY_LANG["en"])
+            await self._speak(praise, speed=1.0, mask_caption=True)
+            await asyncio.sleep(0.35)
+            await self._advance_after_dictation()
             return
 
-        passed = score >= 76
+        self.dictation_retries += 1
+        await self._speak(expected, speed=0.75, mask_caption=True)
+
+    async def _handle_listening_check_turn(self, text: str, *, modality: str = "written") -> None:
+        item = self.listening_checks[self.listening_idx]
+        clip_text = str(item.get("clipText") or "")
+        clip_translation = str(item.get("clipTranslation") or "")
+        speaker_role = str(item.get("speakerRole") or self.tutor_name)
+        expected_answers = list(item.get("expectedAnswers") or [])
+        key_phrase = str(item.get("keyPhrase") or "")
+
+        if modality == "written":
+            self.written_turns_count += 1
+        else:
+            self.spoken_turns_count += 1
+
+        grade = grade_written_target(text, expected_answers, self.target_lang, pass_threshold=78)
+        passed = grade.passed
+        feedback = grade.feedback_text
         if not passed:
             check = await self._quick_llm_json(
-                f"Target language: {self.target_lang_name}. Task: '{item.get('promptNative', '')}'. "
-                f"Expected sentence: '{expected}' (must include '{new_word}' or natural equivalent). "
-                f"Learner said: '{transcript}'. "
-                'Return JSON: {"accepted": boolean, "shortHint": string}'
+                f"Target language: {self.target_lang_name}. Audio clip: '{clip_text}'. "
+                f"Question: '{item.get('questionNative', '')}'. Accepted answers: {json.dumps(expected_answers, ensure_ascii=False)}. "
+                f"Learner wrote: '{text}'. Does the learner demonstrate correct comprehension? "
+                'Return JSON: {"accepted": boolean, "shortFeedback": string}'
+            )
+            passed = bool(check.get("accepted", False))
+            if passed:
+                grade = WritingGrade(
+                    score=max(grade.score, 90),
+                    passed=True,
+                    diacritic_only=False,
+                    polished_text=expected_answers[0] if expected_answers else text,
+                    feedback_text=str(check.get("shortFeedback") or (f"Spot-on! “{key_phrase}”" if key_phrase else "Spot-on comprehension!")),
+                )
+                feedback = grade.feedback_text
+
+        self.writing_scores.append(grade.score)
+        await self.broadcast(grade.to_event_payload())
+        await self._emit_lesson_turn(
+            speaker="user",
+            sender_label="You · Written" if modality == "written" else "You · Spoken",
+            text=text,
+            modality=modality,
+            score=grade.score,
+            feedback_banner={"text": feedback, "tone": "positive" if passed else "tip"},
+        )
+
+        if passed or self.listening_retries >= 1:
+            if self._pending_audio_prompt_turn_id:
+                await self._emit_turn_update(
+                    self._pending_audio_prompt_turn_id,
+                    senderLabel=f"{speaker_role} · Clip revealed",
+                    text=f"“{clip_text}”",
+                    translation=clip_translation or None,
+                    textHidden=False,
+                )
+            praise = PRAISE_BY_LANG.get(self.target_lang, PRAISE_BY_LANG["en"])
+            await self._speak(praise, speed=1.0, mask_caption=True)
+            await asyncio.sleep(0.35)
+            await self._advance_after_listening_check()
+            return
+
+        self.listening_retries += 1
+        hint_msg = str(item.get("hintNative") or "Listen once more closely at 0.75× speed.")
+        await self._emit_lesson_turn(
+            speaker="agent",
+            sender_label=self.tutor_name,
+            text=hint_msg,
+            actions=["listen_slow", "reveal_text"],
+            word_lookup_enabled=False,
+        )
+        await self._speak(clip_text, speed=0.75, mask_caption=True)
+
+    async def _handle_lock_in_turn(self, text: str) -> None:
+        info = self._active_lock_in
+        if not info:
+            await self._advance_after_phrase()
+            return
+        target = info["target"]
+        self.written_turns_count += 1
+        grade = grade_written_target(
+            text,
+            [target],
+            self.target_lang,
+            keyboard_tip_eligible=not self.keyboard_tip_dismissed,
+        )
+        self.writing_scores.append(grade.score)
+        await self.broadcast(grade.to_event_payload())
+        await self._emit_lesson_turn(
+            speaker="user",
+            sender_label="You · Written",
+            text=text,
+            modality="written",
+            score=grade.score,
+            feedback_banner={"text": grade.feedback_text, "tone": "positive" if grade.passed else "tip"},
+        )
+        if grade.diacritic_only:
+            self.writing_notes.append({
+                "category": "Writing · Spelling & punctuation",
+                "correction": f"“{text}” → “{grade.polished_text}”",
+                "ttsSampleText": grade.polished_text,
+                "kind": "writing",
+            })
+
+        if grade.passed or info["retries"] >= 1:
+            self.lock_in_completed_ids.add(str(info["phrase_id"]))
+            self._record_phrase_result(target, "mastered" if grade.passed else "practice", "written")
+            self._active_lock_in = None
+            praise = PRAISE_BY_LANG.get(self.target_lang, PRAISE_BY_LANG["en"])
+            await self._speak(f"{praise} That locks it in.", speed=1.0, mask_caption=True)
+            await asyncio.sleep(0.3)
+            await self._advance_after_phrase()
+            return
+
+        info["retries"] += 1
+        await self._speak(target, speed=0.85, mask_caption=True)
+
+    async def _handle_building_blocks_turn(
+        self,
+        transcript: str,
+        confidence: float | None,
+        *,
+        modality: str = "spoken",
+        source: str = "spoken",
+    ) -> None:
+        item = self.building_blocks[self.block_idx]
+        ex_type = str(item.get("exerciseType") or "pattern_swap")
+        expected = str(item.get("expectedTarget") or "")
+        new_word = str(item.get("newWord") or "")
+
+        if modality == "spoken":
+            score, is_noise = score_pronunciation(transcript, expected, new_word, confidence, self.target_lang)
+            if is_noise:
+                await self._handle_noise_input(new_word)
+                return
+            self._consecutive_noise_count = 0
+            self.spoken_turns_count += 1
+            passed = score >= 76
+            grade: WritingGrade | None = None
+        else:
+            self.written_turns_count += 1
+            if ex_type == "cloze":
+                grade = grade_cloze_response(
+                    transcript,
+                    expected_gap=new_word,
+                    expected_full=expected,
+                    lang=self.target_lang,
+                    keyboard_tip_eligible=not self.keyboard_tip_dismissed,
+                )
+            else:
+                grade = grade_written_target(
+                    transcript,
+                    [expected],
+                    self.target_lang,
+                    pass_threshold=80,
+                    keyboard_tip_eligible=not self.keyboard_tip_dismissed,
+                )
+            score = grade.score
+            passed = grade.passed
+
+        hint = ""
+        if not passed:
+            extra_rule = (
+                "Check that the learner used a polite formal register opener and natural politeness."
+                if ex_type == "register_rewrite"
+                else f"Expected sentence: '{expected}' (must include '{new_word}' or natural equivalent)."
+            )
+            check = await self._quick_llm_json(
+                f"Target language: {self.target_lang_name}. Task: '{item.get('promptNative', '')}'. {extra_rule} "
+                f"Learner replied: '{transcript}'. "
+                'Return JSON: {"accepted": boolean, "shortHint": string, "repairRule": string, "fixPhrase": string}'
             )
             passed = bool(check.get("accepted", False))
             hint = str(check.get("shortHint") or "")
-        else:
-            hint = ""
+
+            # UC-11 Quick Error Repair if a clean grammar/contraction slip is identified on first try
+            repair_rule = str(check.get("repairRule") or "").strip()
+            fix_phrase = str(check.get("fixPhrase") or "").strip()
+            if not passed and repair_rule and fix_phrase and self.block_retries == 0:
+                await self._enter_quick_repair(
+                    user_text=transcript,
+                    modality=modality,
+                    rule_badge=repair_rule,
+                    explanation=hint or f"Quick fix: {repair_rule}",
+                    fix_phrase=fix_phrase,
+                    return_stage=self.stage,
+                )
+                return
 
         if passed:
-            self.pronunciation_scores.append(max(score, 85))
+            if modality == "written":
+                self.writing_scores.append(max(score, 88))
+                if grade:
+                    grade.passed = True
+                    grade.score = max(grade.score, 88)
+                    await self.broadcast(grade.to_event_payload())
+            else:
+                self.pronunciation_scores.append(max(score, 85))
+
             status = "practice" if expected in self.revealed_phrases else "mastered"
-            self.phrase_results[expected] = status
+            self._record_phrase_result(expected, status, modality)
+            feedback_msg = (
+                grade.feedback_text
+                if (grade and grade.feedback_text)
+                else (f'Spot-on pattern! “{new_word}” = {item.get("meaning", "")}' if new_word else "Spot-on!")
+            )
             await self._emit_lesson_turn(
                 speaker="user",
-                sender_label="You · Speaking",
-                text=f"“{transcript}”",
+                sender_label="You · Written" if modality == "written" else "You · Spoken",
+                text=transcript if modality == "written" else f"“{transcript}”",
+                modality=modality,
+                score=score,
+                feedback_banner={"text": feedback_msg, "tone": "positive"},
             )
             praise = PRAISE_BY_LANG.get(self.target_lang, PRAISE_BY_LANG["en"])
             await self._speak(f"{praise} {expected}", speed=1.0)
@@ -939,10 +1887,14 @@ class LessonOrchestrator:
             await self._advance_after_block()
             return
 
+        if modality == "written" and grade:
+            await self.broadcast(grade.to_event_payload())
         await self._emit_lesson_turn(
             speaker="user",
-            sender_label="You · Speaking",
-            text=f"“{transcript}”",
+            sender_label="You · Written" if modality == "written" else "You · Spoken",
+            text=transcript if modality == "written" else f"“{transcript}”",
+            modality=modality,
+            score=score,
         )
         self.block_retries += 1
         if self.block_retries <= 1:
@@ -958,47 +1910,169 @@ class LessonOrchestrator:
                 await self._speak(tip, speed=1.0)
             return
 
-        self.phrase_results[expected] = "practice"
+        self._record_phrase_result(expected, "practice", modality)
         await self._speak(expected, speed=0.92)
         await asyncio.sleep(0.3)
         await self._advance_after_block()
 
-    async def _handle_recall_turn(self, transcript: str, confidence: float | None) -> None:
+    async def _enter_quick_repair(
+        self,
+        *,
+        user_text: str,
+        modality: str,
+        rule_badge: str,
+        explanation: str,
+        fix_phrase: str,
+        return_stage: str,
+    ) -> None:
+        """UC-11 · Quick Error Repair (Speak or Type the Fix)."""
+        self.stage = "quick_repair"
+        self._active_repair = {
+            "fix_phrase": fix_phrase,
+            "rule_badge": rule_badge,
+            "return_stage": return_stage,
+        }
+        await self._emit_lesson_turn(
+            speaker="user",
+            sender_label="You · Written" if modality == "written" else "You · Spoken",
+            text=user_text if modality == "written" else f"“{user_text}”",
+            modality=modality,
+            feedback_banner={"text": explanation, "tone": "tip"},
+        )
+        await self._broadcast_stage({
+            "stage": "quick_repair",
+            "inputMode": "quiet" if self.quiet_mode else "speak_or_type",
+            "pill": {
+                "icon": "sparkles",
+                "role": "Quick repair",
+                "goal": "Say or type the fix",
+                "contextNote": rule_badge,
+            },
+            "card": {
+                "kind": "quick_repair_card",
+                "ruleBadge": rule_badge,
+                "explanation": explanation,
+                "fixPhrase": fix_phrase,
+            },
+            "recallPrompt": None,
+            "composer": {
+                "visible": True,
+                "autoFocus": self.quiet_mode,
+                "placeholder": "Or type the fixed sentence…",
+                "submitLabel": "Send",
+            },
+            "rescueChips": ["listen_normal", "next_step"],
+        })
+        prompt = "Almost perfect — say or type the fixed phrase once to continue."
+        await self._emit_lesson_turn(
+            speaker="agent",
+            sender_label=self.tutor_name,
+            text=prompt,
+            actions=["listen_normal"],
+            word_lookup_enabled=False,
+        )
+        await self._speak(prompt, speed=1.0, mask_caption=True)
+
+    async def _handle_quick_repair_turn(self, text: str, *, modality: str) -> None:
+        info = self._active_repair
+        if not info:
+            await self._advance_after_block()
+            return
+        fix_phrase = info["fix_phrase"]
+        grade = grade_written_target(text, [fix_phrase], self.target_lang, pass_threshold=78)
+        if modality == "written":
+            self.written_turns_count += 1
+            self.writing_scores.append(grade.score)
+            await self.broadcast(grade.to_event_payload())
+        else:
+            self.spoken_turns_count += 1
+            self.pronunciation_scores.append(grade.score)
+
+        await self._emit_lesson_turn(
+            speaker="user",
+            sender_label="You · Fixed",
+            text=text,
+            modality=modality,
+            score=grade.score,
+            feedback_banner={"text": f'Nailed it! “{fix_phrase}”', "tone": "positive"},
+        )
+        self.recast_notes.append({
+            "user_said": info["rule_badge"],
+            "natural_form": fix_phrase,
+            "kind": "writing" if modality == "written" else "speaking",
+        })
+        return_stage = info["return_stage"]
+        self._active_repair = None
+        self.stage = return_stage
+        await self._advance_after_block()
+
+    async def _handle_recall_turn(
+        self,
+        transcript: str,
+        confidence: float | None,
+        *,
+        modality: str = "spoken",
+    ) -> None:
         item = self.recall_prompts[self.recall_idx]
         targets = item.get("expectedTargets") or []
         primary_target = targets[0] if targets else ""
 
-        best_score = 0
-        is_noise = True
-        for t in targets or [""]:
-            sc, noise = score_pronunciation(transcript, t, "", confidence)
-            if not noise:
-                is_noise = False
-                best_score = max(best_score, sc)
+        if modality == "spoken":
+            best_score = 0
+            is_noise = True
+            for t in targets or [""]:
+                sc, noise = score_pronunciation(transcript, t, "", confidence, self.target_lang)
+                if not noise:
+                    is_noise = False
+                    best_score = max(best_score, sc)
+            if is_noise:
+                await self._handle_noise_input("")
+                return
+            self._consecutive_noise_count = 0
+            self.spoken_turns_count += 1
+            passed = best_score >= 78
+            grade = None
+        else:
+            self.written_turns_count += 1
+            grade = grade_written_target(
+                transcript,
+                targets,
+                self.target_lang,
+                pass_threshold=80,
+                keyboard_tip_eligible=not self.keyboard_tip_dismissed,
+            )
+            best_score = grade.score
+            passed = grade.passed
 
-        if is_noise:
-            return
-
-        passed = best_score >= 78
         if not passed:
             check = await self._quick_llm_json(
                 f"Target language: {self.target_lang_name}. Situation: '{item.get('situationNative', '')}'. "
                 f"Reference answers: {json.dumps(targets, ensure_ascii=False)}. "
-                f"Learner said: '{transcript}'. Accept any natural, grammatically understandable synonym in {self.target_lang_name}. "
+                f"Learner replied: '{transcript}'. Accept any natural, grammatically understandable synonym in {self.target_lang_name}. "
                 'Return JSON: {"accepted": boolean}'
             )
             passed = bool(check.get("accepted", False))
 
         if passed:
-            self.pronunciation_scores.append(max(best_score, 86))
+            if modality == "written":
+                self.writing_scores.append(max(best_score, 88))
+                if grade:
+                    grade.passed = True
+                    grade.score = max(grade.score, 88)
+                    await self.broadcast(grade.to_event_payload())
+            else:
+                self.pronunciation_scores.append(max(best_score, 86))
+
             await self._emit_lesson_turn(
                 speaker="user",
-                sender_label="You · Spoken recall",
-                text=f"“{transcript}”",
+                sender_label="You · Written recall" if modality == "written" else "You · Spoken recall",
+                text=transcript if modality == "written" else f"“{transcript}”",
+                modality=modality,
+                score=best_score,
             )
             if primary_target:
                 status = "practice" if primary_target in self.revealed_phrases else "mastered"
-                self.phrase_results.setdefault(primary_target, status)
+                self._record_phrase_result(primary_target, status, modality)
             praise = PRAISE_BY_LANG.get(self.target_lang, PRAISE_BY_LANG["en"])
             confirm = f"{praise} {primary_target}".strip()
             await self._speak(confirm, speed=1.0)
@@ -1006,10 +2080,14 @@ class LessonOrchestrator:
             await self._advance_after_recall()
             return
 
+        if modality == "written" and grade:
+            await self.broadcast(grade.to_event_payload())
         await self._emit_lesson_turn(
             speaker="user",
-            sender_label="You · Spoken recall",
-            text=f"“{transcript}”",
+            sender_label="You · Written recall" if modality == "written" else "You · Spoken recall",
+            text=transcript if modality == "written" else f"“{transcript}”",
+            modality=modality,
+            score=best_score,
         )
         self.recall_retries += 1
         if self.recall_retries <= 1:
@@ -1031,12 +2109,38 @@ class LessonOrchestrator:
             return
 
         if primary_target:
-            self.phrase_results[primary_target] = "practice"
+            self._record_phrase_result(primary_target, "practice", modality)
             await self._speak(primary_target, speed=0.92)
         await asyncio.sleep(0.35)
         await self._advance_after_recall()
 
-    # ── Roleplay Goal Tracking & Wrap-Up (Stages 03e / 03f -> 04) ────────────
+    async def _handle_roleplay_text_turn(self, text: str, source: str) -> None:
+        """UC-07 / UC-08 / UC-12 · Handles written turns inside Roleplay via LiveKit LLM reply."""
+        self.written_turns_count += 1
+        self.writing_scores.append(92)
+        goal_num, total_goals = self._current_goal_progress()
+        label = (
+            "You · Quiet mode"
+            if self.quiet_mode
+            else ("You · Switched to text" if source == "fallback" else f"You · Written (Goal {goal_num} of {total_goals})")
+        )
+        await self._emit_lesson_turn(
+            speaker="user",
+            sender_label=label,
+            text=text,
+            modality="quiet" if self.quiet_mode else "written",
+        )
+        self.roleplay_turns += 1
+        if self.roleplay_turns >= 6 and not self.wrapping_up:
+            for g in self.roleplay_goals:
+                if g.get("id"):
+                    self.completed_goal_ids.add(g["id"])
+            self.wrapping_up = True
+            asyncio.create_task(self._finish_lesson_after_turn())
+        if self.session:
+            self.session.generate_reply(user_input=text)
+
+    # ── Roleplay Goal Tracking & Wrap-Up ─────────────────────────────────────
 
     async def on_roleplay_goal_marked(
         self,
@@ -1048,7 +2152,6 @@ class LessonOrchestrator:
         if goal_id in valid_ids:
             self.completed_goal_ids.add(goal_id)
         elif self.roleplay_goals:
-            # Match sequentially if model passed an approximate goal id
             for g in self.roleplay_goals:
                 gid = g.get("id")
                 if gid and gid not in self.completed_goal_ids:
@@ -1059,6 +2162,7 @@ class LessonOrchestrator:
             self.recast_notes.append({
                 "user_said": user_said.strip(),
                 "natural_form": natural_recast.strip(),
+                "kind": "speaking",
             })
 
         remaining = [g for g in self.roleplay_goals if g.get("id") not in self.completed_goal_ids]
@@ -1069,28 +2173,40 @@ class LessonOrchestrator:
             next_goal = remaining[0]
             done_count = total_goals - len(remaining)
             goal_num = min(total_goals, done_count + 1)
-            await self.broadcast({
-                "type": "lesson_stage",
+            pref_mod = str(next_goal.get("preferredModality") or "any")
+            await self._broadcast_stage({
                 "stage": "roleplay",
+                "inputMode": "write_required" if pref_mod == "write" else ("quiet" if self.quiet_mode else "speak_or_type"),
                 "pill": {
                     "icon": "users",
                     "role": ai_role,
                     "goal": f"Goal {goal_num} of {total_goals} · {next_goal.get('label', '')}".strip(" ·"),
+                    "contextNote": "Type detail" if pref_mod == "write" else ("Quiet mode" if self.quiet_mode else "Speak or type"),
                 },
                 "card": None,
                 "recallPrompt": None,
                 "roleplayGoals": self._roleplay_goals_payload(),
+                "composer": {
+                    "visible": pref_mod == "write" or self.quiet_mode,
+                    "autoFocus": pref_mod == "write",
+                    "placeholder": "Type street or exact detail…" if pref_mod == "write" else f"Reply in {self.target_lang_name}…",
+                    "submitLabel": "Send",
+                },
                 "rescueChips": ["hint", "translate", "slow"],
             })
+            modality_hint = (
+                " Ask the learner to write down the exact detail (like street name, address, or spelling)."
+                if pref_mod == "write"
+                else ""
+            )
             return (
                 f"Goal marked complete. Stay in character as {ai_role} in {self.target_lang_name} "
-                f"(1–2 short sentences, include a realistic detail if natural) to prompt '{next_goal.get('description', next_goal.get('label', ''))}'."
+                f"(1–2 short sentences) to prompt '{next_goal.get('description', next_goal.get('label', ''))}'.{modality_hint}"
             )
 
-        # All roleplay goals completed -> broadcast final completed pill/goals and wrap up
-        await self.broadcast({
-            "type": "lesson_stage",
+        await self._broadcast_stage({
             "stage": "roleplay",
+            "inputMode": "quiet" if self.quiet_mode else "speak_or_type",
             "pill": {
                 "icon": "users",
                 "role": ai_role,
@@ -1099,10 +2215,10 @@ class LessonOrchestrator:
             "card": None,
             "recallPrompt": None,
             "roleplayGoals": self._roleplay_goals_payload(),
+            "composer": None,
             "rescueChips": ["hint", "translate", "slow"],
         })
 
-        # All roleplay goals completed -> schedule wrap-up after final reply finishes playing
         if not self.wrapping_up:
             self.wrapping_up = True
             asyncio.create_task(self._finish_lesson_after_turn())
@@ -1111,15 +2227,15 @@ class LessonOrchestrator:
         )
 
     async def _finish_lesson_after_turn(self) -> None:
-        # Let the final in-character turn finish speaking
-        await asyncio.sleep(2.2)
-        while self.session and "speaking" in str(getattr(self.session, "agent_state", "")).lower():
+        await asyncio.sleep(2.0)
+        wait_loops = 0
+        while self.session and "speaking" in str(getattr(self.session, "agent_state", "")).lower() and wait_loops < 20:
             await asyncio.sleep(0.35)
+            wait_loops += 1
 
-        if self.completed:
+        if self.completed or self.paused:
             return
 
-        # Optional brief "One Last Fix" recap if a recast was captured
         if self.recast_notes and not self.teach_in_target:
             top_recast = self.recast_notes[0]
             await self._speak(
@@ -1127,32 +2243,45 @@ class LessonOrchestrator:
                 display_text=f"Great job finishing the scene! One quick native tip: {top_recast['natural_form']}",
                 speed=0.95,
             )
-            await asyncio.sleep(0.4)
+            await asyncio.sleep(0.35)
 
-        await self.emit_lesson_complete()
+        await self.emit_lesson_complete(partial=False)
 
-    async def emit_lesson_complete(self) -> None:
+    async def emit_lesson_complete(self, *, partial: bool = False) -> None:
         if self.completed:
             return
         self.completed = True
 
-        duration_sec = max(30, int(round(time.time() - self.started_at)))
-        avg_pronunciation = (
+        duration_sec = max(20, self._elapsed_sec())
+        speaking_score: int | None = (
             int(round(sum(self.pronunciation_scores) / len(self.pronunciation_scores)))
             if self.pronunciation_scores
-            else 90
+            else None
+        )
+        writing_score: int | None = (
+            int(round(sum(self.writing_scores) / len(self.writing_scores)))
+            if self.writing_scores
+            else None
+        )
+        combined_score = (
+            int(round((speaking_score + writing_score) / 2))
+            if (speaking_score is not None and writing_score is not None)
+            else (speaking_score if speaking_score is not None else (writing_score if writing_score is not None else 90))
         )
 
         phrase_goals = len(self.target_phrases)
         rp_goals = len(self.roleplay_goals)
         goals_total = max(1, phrase_goals + rp_goals)
-        goals_completed = min(goals_total, len(self.target_phrases) + len(self.completed_goal_ids))
-        if goals_completed == 0:
-            goals_completed = goals_total
+        completed_phrases = min(phrase_goals, self.phrase_idx + (0 if partial else phrase_goals))
+        goals_completed = (
+            min(goals_total, completed_phrases + len(self.completed_goal_ids))
+            if partial
+            else min(goals_total, phrase_goals + len(self.completed_goal_ids) or goals_total)
+        )
 
-        if self.rescue_count == 0 and avg_pronunciation >= 90:
+        if self.rescue_count == 0 and combined_score >= 90:
             fluency_label = "Natural"
-        elif self.rescue_count <= 2 and avg_pronunciation >= 80:
+        elif self.rescue_count <= 2 and combined_score >= 80:
             fluency_label = "Steady"
         else:
             fluency_label = "Developing"
@@ -1161,24 +2290,27 @@ class LessonOrchestrator:
         if self.recast_notes:
             rec = self.recast_notes[0]
             coach_notes.append({
-                "category": "Roleplay recast · Natural phrasing",
+                "category": "Speaking · Stress & phrasing",
                 "correction": f"“{rec['user_said']}” → “{rec['natural_form']}”",
                 "ttsSampleText": rec["natural_form"],
-                "kind": "grammar",
+                "kind": "speaking",
             })
+        if self.writing_notes:
+            coach_notes.append(self.writing_notes[0])
 
-        focus_item = self.lowest_focus[1] if self.lowest_focus else (self.target_phrases[0] if self.target_phrases else None)
-        if focus_item:
-            syllables = focus_item.get("syllables", "")
-            cue = focus_item.get("pronunciationCue", "")
-            focus_word = focus_item.get("focusWord") or focus_item.get("phrase", "")
-            cue_formatted = cue[0].lower() + cue[1:] if cue else "check stress"
-            coach_notes.append({
-                "category": "Pronunciation · Stress",
-                "correction": f"{syllables} — {cue_formatted}" if syllables else cue,
-                "ttsSampleText": focus_word,
-                "kind": "pronunciation",
-            })
+        if len(coach_notes) < 2:
+            focus_item = self.lowest_focus[1] if self.lowest_focus else (self.target_phrases[0] if self.target_phrases else None)
+            if focus_item:
+                syllables = focus_item.get("syllables", "")
+                cue = focus_item.get("pronunciationCue", "")
+                focus_word = focus_item.get("focusWord") or focus_item.get("phrase", "")
+                cue_formatted = cue[0].lower() + cue[1:] if cue else "check stress"
+                coach_notes.append({
+                    "category": "Speaking · Stress & pronunciation",
+                    "correction": f"{syllables} — {cue_formatted}" if syllables else cue,
+                    "ttsSampleText": focus_word,
+                    "kind": "speaking",
+                })
 
         phrase_results_list: list[dict[str, str]] = []
         seen: set[str] = set()
@@ -1186,33 +2318,53 @@ class LessonOrchestrator:
             p = tp.get("phrase", "")
             if p and p not in seen:
                 seen.add(p)
+                rec = self.phrase_results.get(p)
                 phrase_results_list.append({
                     "phrase": p,
-                    "status": self.phrase_results.get(p, "mastered"),
+                    "status": rec["status"] if rec else ("practice" if partial else "mastered"),
+                    "modality": rec["modality"] if rec else ("written" if self.quiet_mode else "spoken"),
                 })
-        for phrase_key, status in self.phrase_results.items():
-            if phrase_key and phrase_key not in seen and len(phrase_results_list) < 5:
+        for phrase_key, rec in self.phrase_results.items():
+            if phrase_key and phrase_key not in seen and len(phrase_results_list) < 6:
                 seen.add(phrase_key)
                 phrase_results_list.append({
                     "phrase": phrase_key,
-                    "status": status,
+                    "status": rec["status"],
+                    "modality": rec["modality"],
                 })
+
+        evaluation_payload = {
+            "sessionId": self.session_id or None,
+            "conversationId": self.conversation_id or None,
+            "durationSec": duration_sec,
+            "pronunciationScore": speaking_score if speaking_score is not None else combined_score,
+            "speakingScore": speaking_score,
+            "writingScore": writing_score,
+            "spokenTurnsCount": self.spoken_turns_count,
+            "writtenTurnsCount": self.written_turns_count,
+            "partial": partial,
+            "goalsCompleted": goals_completed,
+            "goalsTotal": goals_total,
+            "fluencyLabel": fluency_label,
+            "coachNotes": coach_notes[:3],
+            "phraseResults": phrase_results_list,
+        }
+
+        if self.backend_client.enabled and self.user_id and self.lesson_id:
+            await self.backend_client.save_completion({
+                "userId": self.user_id,
+                "lessonId": self.lesson_id,
+                **{k: v for k, v in evaluation_payload.items() if v is not None},
+            })
 
         await self.broadcast({
             "type": "lesson_complete",
+            "seq": self._next_seq(),
             "lessonId": self.lesson_id,
-            "evaluation": {
-                "durationSec": duration_sec,
-                "pronunciationScore": avg_pronunciation,
-                "goalsCompleted": goals_completed,
-                "goalsTotal": goals_total,
-                "fluencyLabel": fluency_label,
-                "coachNotes": coach_notes[:2],
-                "phraseResults": phrase_results_list,
-            },
+            "evaluation": evaluation_payload,
         })
 
-    # ── Client Rescue & Card Actions ─────────────────────────────────────────
+    # ── Client Rescue, Pause & Card Actions ──────────────────────────────────
 
     async def handle_client_action(self, action: str, payload: str | None = None) -> None:
         if self.completed:
@@ -1223,27 +2375,160 @@ class LessonOrchestrator:
             except Exception:
                 pass
 
+        if action == "pause_session":
+            self.paused = True
+            cp = self.build_checkpoint_payload(status="paused")
+            if self.backend_client.enabled and self.user_id and self.lesson_id:
+                await self.backend_client.save_checkpoint(cp)
+            await self.broadcast({
+                "type": "lesson_checkpoint",
+                "seq": self._next_seq(),
+                "stage": cp["stage"],
+                "stageNumber": cp["stageNumber"],
+                "totalStages": cp["totalStages"],
+                "stageLabel": cp["stageLabel"],
+                "progressPct": cp["progressPct"],
+                "summaryText": f"Saved at {cp['stageLabel']}",
+            })
+            return
+
+        if action == "finish_early":
+            await self.emit_lesson_complete(partial=True)
+            return
+
+        if action == "dismiss_keyboard_tip":
+            self.keyboard_tip_dismissed = True
+            return
+
+        if action == "switch_to_text":
+            self._consecutive_noise_count = 0
+            await self.set_input_mode("quiet", mic_muted=True)
+            return
+
+        if action == "retry_speaking":
+            self._consecutive_noise_count = 0
+            await self.set_input_mode("hybrid", mic_muted=False)
+            return
+
+        if action == "next_step":
+            if self.stage in ("teach_model", "shadow_drill"):
+                await self._advance_after_phrase()
+            elif self.stage == "dictation":
+                await self._advance_after_dictation()
+            elif self.stage == "listening_check":
+                await self._advance_after_listening_check()
+            elif self.stage == "lock_in":
+                self._active_lock_in = None
+                await self._advance_after_phrase()
+            elif self.stage in ("building_blocks", "register_rewrite", "quick_repair"):
+                self._active_repair = None
+                await self._advance_after_block()
+            elif self.stage == "active_recall":
+                await self._advance_after_recall()
+            return
+
         if action == "listen_normal":
+            if self.stage in ("dictation", "listening_check") and self._pending_audio_prompt_text:
+                await self._speak(self._pending_audio_prompt_text, speed=1.0, mask_caption=True)
+                return
+            if self.stage == "lock_in" and self._active_lock_in:
+                await self._speak(self._active_lock_in["target"], speed=0.92, mask_caption=True)
+                return
+            if self.stage == "quick_repair" and self._active_repair:
+                await self._speak(self._active_repair["fix_phrase"], speed=0.95, mask_caption=True)
+                return
             target = self._current_target_phrase()
-            phrase = target if (self.stage in ("teach_model", "shadow_drill") and target and (not payload or target in payload)) else (payload or target)
+            phrase = (
+                target
+                if (self.stage in ("teach_model", "shadow_drill") and target and (not payload or target in payload))
+                else (payload or target or self.last_tutor_line)
+            )
             if phrase:
-                await self._speak(phrase, speed=1.0)
+                await self._speak(phrase, speed=1.0, mask_caption=True)
             return
 
         if action in ("listen_slow", "slow"):
+            if self.stage in ("dictation", "listening_check") and self._pending_audio_prompt_text:
+                await self._speak(self._pending_audio_prompt_text, speed=0.75, mask_caption=True)
+                return
             if self.stage in ("teach_model", "shadow_drill"):
                 target = self._current_target_phrase()
                 phrase = target if (target and (not payload or target in payload)) else (payload or target)
                 if phrase:
-                    await self._speak(phrase, speed=0.75)
-            elif self.stage == "roleplay" and self.last_tutor_line:
-                await self._speak(self.last_tutor_line, speed=0.75)
+                    await self._speak(phrase, speed=0.75, mask_caption=True)
+            elif self.stage == "roleplay" and (payload or self.last_tutor_line):
+                await self._speak(payload or self.last_tutor_line, speed=0.75, mask_caption=True)
             elif self.last_prompt_text:
-                await self._speak(self.last_prompt_text, speed=0.75)
+                await self._speak(self.last_prompt_text, speed=0.75, mask_caption=True)
             return
 
         if action == "play_chunk" and payload:
-            await self._speak(payload, speed=0.88)
+            await self._speak(payload, speed=0.88, mask_caption=True)
+            return
+
+        if action == "reveal_text":
+            if self.stage == "dictation" and self.dictation_idx < len(self.dictation_items):
+                item = self.dictation_items[self.dictation_idx]
+                txt = str(item.get("audioText") or "")
+                self.revealed_phrases.add(txt)
+                if self._pending_audio_prompt_turn_id:
+                    await self._emit_turn_update(
+                        self._pending_audio_prompt_turn_id,
+                        senderLabel=f"{self.tutor_name} · Text revealed",
+                        text=txt,
+                        translation=item.get("translation") or None,
+                        textHidden=False,
+                    )
+            elif self.stage == "listening_check" and self.listening_idx < len(self.listening_checks):
+                item = self.listening_checks[self.listening_idx]
+                txt = str(item.get("clipText") or "")
+                if self._pending_audio_prompt_turn_id:
+                    await self._emit_turn_update(
+                        self._pending_audio_prompt_turn_id,
+                        senderLabel=f"{item.get('speakerRole') or self.tutor_name} · Clip revealed",
+                        text=f"“{txt}”",
+                        translation=item.get("clipTranslation") or None,
+                        textHidden=False,
+                    )
+            return
+
+        # Translate NEVER penalizes rescue_count and targets the exact turnId from JSON payload
+        if action == "translate":
+            target_turn_id = self.last_tutor_turn_id
+            raw_line = self.last_tutor_line
+            if payload:
+                try:
+                    parsed = json.loads(payload)
+                    if isinstance(parsed, dict):
+                        target_turn_id = str(parsed.get("turnId") or target_turn_id)
+                        raw_line = str(parsed.get("text") or raw_line)
+                    else:
+                        raw_line = payload
+                except Exception:
+                    raw_line = payload
+            line_to_translate = strip_lang_tags(raw_line).strip()
+            if not line_to_translate:
+                return
+            cached = self._translation_cache.get(line_to_translate)
+            if cached:
+                translation = cached
+            else:
+                res = await self._quick_llm_json(
+                    f"Translate this {self.target_lang_name} line naturally into {self.native_lang_name}: "
+                    f"'{line_to_translate}'. Return JSON: {{\"translation\": string}}"
+                )
+                translation = str(res.get("translation") or "")
+                if translation:
+                    self._translation_cache[line_to_translate] = translation
+            if translation:
+                await self.broadcast({
+                    "type": "rescue_payload",
+                    "action": "translate",
+                    "text": translation,
+                    "turnId": target_turn_id,
+                })
+                if target_turn_id:
+                    await self._emit_turn_update(target_turn_id, translation=translation)
             return
 
         self.rescue_count += 1
@@ -1259,23 +2544,25 @@ class LessonOrchestrator:
                 })
                 hint_clean = hint.rstrip("….").strip()
                 if hint_clean:
-                    await self._speak(f"{hint_clean}.", speed=0.88)
+                    await self._speak(f"{hint_clean}.", speed=0.88, mask_caption=True)
             return
 
         if action == "hint":
-            if self.stage == "building_blocks" and self.block_idx < len(self.building_blocks):
+            if self.stage == "listening_check" and self.listening_idx < len(self.listening_checks):
+                hint_txt = str(self.listening_checks[self.listening_idx].get("hintNative") or "Listen for the key detail.")
+                await self.broadcast({"type": "rescue_payload", "action": "hint", "text": hint_txt})
+            elif self.stage == "lock_in" and self._active_lock_in:
+                word = self._active_lock_in["target"]
+                await self.broadcast({"type": "rescue_payload", "action": "hint", "text": f"Starts with: {word[:2]}…"})
+            elif self.stage in ("building_blocks", "register_rewrite") and self.block_idx < len(self.building_blocks):
                 item = self.building_blocks[self.block_idx]
                 expected = item.get("expectedTarget", "")
                 words = expected.split()
                 connector = " ".join(words[: min(4, len(words))]) + "…"
-                await self.broadcast({
-                    "type": "rescue_payload",
-                    "action": "hint",
-                    "text": f"Use: {connector}",
-                })
+                await self.broadcast({"type": "rescue_payload", "action": "hint", "text": f"Use: {connector}"})
                 conn_clean = connector.rstrip("….").strip()
                 if conn_clean:
-                    await self._speak(f"{conn_clean}.", speed=0.88)
+                    await self._speak(f"{conn_clean}.", speed=0.88, mask_caption=True)
             elif self.stage == "roleplay":
                 remaining = [g for g in self.roleplay_goals if g.get("id") not in self.completed_goal_ids]
                 goal_desc = remaining[0].get("description", remaining[0].get("label", "")) if remaining else "Wrap up politely"
@@ -1286,62 +2573,41 @@ class LessonOrchestrator:
                 )
                 suggestion = str(res.get("suggestion") or (self.target_phrases[-1]["phrase"] if self.target_phrases else ""))
                 if suggestion:
-                    await self.broadcast({
-                        "type": "rescue_payload",
-                        "action": "hint",
-                        "text": f"Try: {suggestion}",
-                    })
+                    await self.broadcast({"type": "rescue_payload", "action": "hint", "text": f"Try: {suggestion}"})
             return
 
         if action == "reveal":
             target = self._current_target_phrase()
             if target:
                 self.revealed_phrases.add(target)
-                self.phrase_results[target] = "practice"
-                await self.broadcast({
-                    "type": "rescue_payload",
-                    "action": "reveal",
-                    "text": target,
-                })
-                await self._speak(target, speed=0.88)
+                self._record_phrase_result(target, "practice", "written" if self.quiet_mode else "spoken")
+                await self.broadcast({"type": "rescue_payload", "action": "reveal", "text": target})
+                if not self.speaker_muted:
+                    await self._speak(target, speed=0.88, mask_caption=True)
             return
-
-        if action == "translate":
-            line_to_translate = strip_lang_tags(payload or self.last_tutor_line).strip()
-            if not line_to_translate:
-                return
-            res = await self._quick_llm_json(
-                f"Translate this {self.target_lang_name} line naturally into {self.native_lang_name}: "
-                f"'{line_to_translate}'. "
-                'Return JSON: {"translation": string}'
-            )
-            translation = str(res.get("translation") or "")
-            if translation:
-                await self.broadcast({
-                    "type": "rescue_payload",
-                    "action": "translate",
-                    "text": translation,
-                })
-                if self.last_tutor_turn_id:
-                    await self.broadcast({
-                        "type": "lesson_turn_update",
-                        "id": self.last_tutor_turn_id,
-                        "translation": translation,
-                    })
 
     def _current_target_phrase(self) -> str:
         if self.stage in ("teach_model", "shadow_drill") and self.phrase_idx < len(self.target_phrases):
             return self.target_phrases[self.phrase_idx].get("phrase", "")
-        if self.stage == "building_blocks" and self.block_idx < len(self.building_blocks):
+        if self.stage == "dictation" and self.dictation_idx < len(self.dictation_items):
+            return self.dictation_items[self.dictation_idx].get("audioText", "")
+        if self.stage == "lock_in" and self._active_lock_in:
+            return self._active_lock_in.get("target", "")
+        if self.stage in ("building_blocks", "register_rewrite") and self.block_idx < len(self.building_blocks):
             return self.building_blocks[self.block_idx].get("expectedTarget", "")
         if self.stage == "active_recall" and self.recall_idx < len(self.recall_prompts):
             targets = self.recall_prompts[self.recall_idx].get("expectedTargets") or []
             return targets[0] if targets else ""
         return ""
 
+    async def aclose(self) -> None:
+        if not self.completed:
+            await self.persist_checkpoint(status="paused")
+        await self.backend_client.aclose()
+
 
 class LessonAgent(Agent):
-    """LiveKit Agent driving structured stages (03a–03d) and LLM tool-assisted Roleplay (03e–03f)."""
+    """LiveKit Agent driving structured hybrid stages and LLM tool-assisted Roleplay."""
 
     def __init__(
         self,
@@ -1364,20 +2630,21 @@ class LessonAgent(Agent):
         setting = orch.roleplay_cfg.get("setting") or orch.lesson_title
         goals_desc = "\n".join(
             f"- {g.get('id')}: {g.get('label')} — {g.get('description', '')}"
+            + (" [ask the learner to write the exact detail]" if g.get("preferredModality") == "write" else "")
             for g in orch.roleplay_goals
         )
         return (
-            f"You are playing the role of '{ai_role}' in a live spoken {orch.target_lang_name} roleplay "
+            f"You are playing the role of '{ai_role}' in a live Speaking & Writing {orch.target_lang_name} roleplay "
             f"(learner CEFR level: {orch.level}, native language: {orch.native_lang_name}).\n"
             f"Scene & setting: {setting}\n"
-            f"Learner goals to complete:\n{goals_desc}\n\n"
+            f"Learner goals to complete in order:\n{goals_desc}\n\n"
             "STRICT RULES:\n"
             f"1. Speak in {orch.target_lang_name} in 1–2 short, natural conversational sentences (under 140 chars).\n"
-            f"2. If the learner explicitly asks a question or asks for clarification in {orch.native_lang_name} (e.g. 'what does X mean?' or 'how do I say…?'), "
-            f"briefly answer in {orch.native_lang_name} and model the {orch.target_lang_name} phrase naturally, then stay in character.\n"
-            "3. Otherwise stay 100% in character. NEVER break character to lecture about grammar.\n"
-            "4. Implicit recasting: if the learner says something slightly unnatural or ungrammatical, naturally echo the idiomatic phrasing in your reply and record it via `mark_roleplay_goal_complete`.\n"
-            "5. Include one realistic detail or mild curveball (e.g., bus number, platform, price, or stop count) so the learner listens actively.\n"
+            f"2. The learner may reply by voice OR by text (quiet mode). Treat typed replies seamlessly without asking them to unmute.\n"
+            f"3. If the learner explicitly asks a question in {orch.native_lang_name} (e.g. 'how do I say…?'), "
+            f"briefly answer and model the {orch.target_lang_name} phrase naturally, then continue in character.\n"
+            "4. Implicit recasting: if the learner makes a small phrasing slip, naturally echo the idiomatic form and record it via `mark_roleplay_goal_complete`.\n"
+            "5. Include one realistic detail or mild curveball (e.g., bus number, street, platform, price, or stop count).\n"
             "6. Whenever the learner satisfies a goal, IMMEDIATELY call `mark_roleplay_goal_complete` with that `goal_id`.\n"
             "7. NEVER output XML tags (<lang>), markdown, asterisks, bullets, emojis, or stage directions."
         )
@@ -1410,7 +2677,11 @@ class LessonAgent(Agent):
         text = (new_message.text_content or "").strip()
         confidence = getattr(new_message, "transcript_confidence", None)
 
-        if orch.completed or orch.wrapping_up:
+        if orch.completed or orch.wrapping_up or orch.paused:
+            raise StopResponse()
+
+        # In Quiet Mode, ignore accidental background mic audio
+        if orch.quiet_mode:
             raise StopResponse()
 
         if orch.stage != "roleplay":
@@ -1418,16 +2689,24 @@ class LessonAgent(Agent):
             raise StopResponse()
 
         if text:
+            # Check UC-09 Native Rescue in roleplay before running LLM
+            intent = await orch._classify_learner_intent(text)
+            if intent == "question":
+                asyncio.create_task(orch._answer_bilingual_question(text, modality="spoken"))
+                raise StopResponse()
+
+            orch.spoken_turns_count += 1
+            orch.pronunciation_scores.append(90)
             goal_num, total_goals = orch._current_goal_progress()
             asyncio.create_task(
                 orch._emit_lesson_turn(
                     speaker="user",
-                    sender_label=f"You · Speaking (Goal {goal_num} of {total_goals})",
+                    sender_label=f"You · Spoken (Goal {goal_num} of {total_goals})",
                     text=f"“{text}”",
+                    modality="spoken",
                 )
             )
 
-        # In roleplay (03e/03f): cap runaway roleplays after 6 learner turns so the 5-min lesson always concludes cleanly.
         orch.roleplay_turns += 1
         if orch.roleplay_turns >= 6 and not orch.wrapping_up:
             for g in orch.roleplay_goals:

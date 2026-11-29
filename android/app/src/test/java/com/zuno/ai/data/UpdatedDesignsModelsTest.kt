@@ -324,4 +324,72 @@ class UpdatedDesignsModelsTest {
         )
         assertEquals(homeCall, decodeRoute(homeCall.encode()))
     }
+
+    @Test
+    fun parseMessage_readsCallNotesCoachingTipsPhrasesAndSuggestedReplies() {
+        val summaryJson = JSONObject(
+            """
+            {
+              "id": "msg-sum-1",
+              "role": "assistant",
+              "kind": "call_summary",
+              "text": "Video call · 02:15 · Ended",
+              "metadata": {
+                "durationSec": 135,
+                "isVideo": true,
+                "tipsCount": 2,
+                "coachingTips": [
+                  "Try saying “¿Me pones un café?” when ordering casually.",
+                  "Use “un café caliente” for masculine agreement."
+                ],
+                "phrases": [
+                  { "phrase": "para llevar", "translation": "to go" }
+                ]
+              }
+            }
+            """.trimIndent(),
+        )
+        val summary = summaryJson.toMessage()
+        assertEquals("call_summary", summary.kind)
+        assertEquals(135, summary.callDurationSec)
+        assertTrue(summary.callIsVideo)
+        assertEquals(2, summary.callTipsCount)
+        assertEquals(2, summary.callCoachingTips.size)
+        assertEquals(1, summary.callPhrases.size)
+        assertEquals("para llevar", summary.callPhrases.first().phrase)
+
+        val openingJson = JSONObject(
+            """
+            {
+              "id": "msg-open-1",
+              "role": "assistant",
+              "kind": "text",
+              "text": "¡Hola! ¿Café o té?",
+              "translation": "Hi! Coffee or tea?",
+              "glossary": ["café — coffee"],
+              "metadata": {
+                "suggestedReplies": [
+                  { "phrase": "Prefiero un café.", "translation": "I prefer coffee." }
+                ]
+              }
+            }
+            """.trimIndent(),
+        )
+        val opening = openingJson.toMessage()
+        assertEquals(1, opening.suggestedReplies.size)
+        assertEquals("Prefiero un café.", opening.suggestedReplies.first().phrase)
+
+        val rescueJson = JSONObject(
+            """
+            {
+              "action": "translate",
+              "text": "Hi! Coffee or tea?",
+              "turnId": "agent-1-12345"
+            }
+            """.trimIndent(),
+        )
+        val rescue = rescueJson.toRescuePayloadUi()
+        assertEquals("translate", rescue.action)
+        assertEquals("agent-1-12345", rescue.turnId)
+    }
 }

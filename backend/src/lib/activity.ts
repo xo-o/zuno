@@ -17,6 +17,7 @@ import { addDays, formatDate, isValidTimeZone, localDateOf, localParts, parseDat
 
 export type DailyActivityDelta = {
   spokenSec?: number;
+  writtenSec?: number;
   messagesCount?: number;
   lessonsCompleted?: number;
   vocabReviewed?: number;
@@ -24,6 +25,7 @@ export type DailyActivityDelta = {
 
 export type DailyActivityRowLike = {
   spokenSec: number;
+  writtenSec?: number;
   messagesCount: number;
   lessonsCompleted: number;
   vocabReviewed: number;
@@ -31,16 +33,22 @@ export type DailyActivityRowLike = {
 
 /** Pure predicate: whether a day's accumulated activity counts as an active streak day. */
 export function isActiveDay(row: DailyActivityRowLike): boolean {
-  return row.spokenSec >= 30 || row.messagesCount >= 2 || row.lessonsCompleted >= 1 || row.vocabReviewed >= 3;
+  return (
+    row.spokenSec + (row.writtenSec ?? 0) >= 30 ||
+    row.messagesCount >= 2 ||
+    row.lessonsCompleted >= 1 ||
+    row.vocabReviewed >= 3
+  );
 }
 
 /** Deterministic XP formula shared across live recording and historical backfill. */
 export function computeXpDelta(delta: DailyActivityDelta): number {
   const spoken = Math.max(0, Math.round(delta.spokenSec ?? 0));
+  const written = Math.max(0, Math.round(delta.writtenSec ?? 0));
   const msgs = Math.max(0, Math.round(delta.messagesCount ?? 0));
   const lessons = Math.max(0, Math.round(delta.lessonsCompleted ?? 0));
   const vocab = Math.max(0, Math.round(delta.vocabReviewed ?? 0));
-  return Math.round(spoken / 6) + msgs * 5 + lessons * 50 + vocab * 8;
+  return Math.round((spoken + written) / 6) + msgs * 5 + lessons * 50 + vocab * 8;
 }
 
 /**
@@ -92,12 +100,13 @@ export async function recordPracticeActivity(
   now = new Date(),
 ): Promise<void> {
   const spokenSec = Math.max(0, Math.round(delta.spokenSec ?? 0));
+  const writtenSec = Math.max(0, Math.round(delta.writtenSec ?? 0));
   const messagesCount = Math.max(0, Math.round(delta.messagesCount ?? 0));
   const lessonsCompleted = Math.max(0, Math.round(delta.lessonsCompleted ?? 0));
   const vocabReviewed = Math.max(0, Math.round(delta.vocabReviewed ?? 0));
-  if (spokenSec === 0 && messagesCount === 0 && lessonsCompleted === 0 && vocabReviewed === 0) return;
+  if (spokenSec === 0 && writtenSec === 0 && messagesCount === 0 && lessonsCompleted === 0 && vocabReviewed === 0) return;
 
-  const xp = computeXpDelta({ spokenSec, messagesCount, lessonsCompleted, vocabReviewed });
+  const xp = computeXpDelta({ spokenSec, writtenSec, messagesCount, lessonsCompleted, vocabReviewed });
   const tz = await resolveUserTimezone(userId);
   const localDate = formatDate(localDateOf(now, tz));
 
@@ -108,6 +117,7 @@ export async function recordPracticeActivity(
       localDate,
       language,
       spokenSec,
+      writtenSec,
       messagesCount,
       lessonsCompleted,
       vocabReviewed,
@@ -117,6 +127,7 @@ export async function recordPracticeActivity(
       target: [userDailyActivity.userId, userDailyActivity.localDate, userDailyActivity.language],
       set: {
         spokenSec: sql`${userDailyActivity.spokenSec} + ${spokenSec}`,
+        writtenSec: sql`${userDailyActivity.writtenSec} + ${writtenSec}`,
         messagesCount: sql`${userDailyActivity.messagesCount} + ${messagesCount}`,
         lessonsCompleted: sql`${userDailyActivity.lessonsCompleted} + ${lessonsCompleted}`,
         vocabReviewed: sql`${userDailyActivity.vocabReviewed} + ${vocabReviewed}`,
@@ -151,6 +162,7 @@ export async function getUserSummaryStats(
         localDate: userDailyActivity.localDate,
         language: userDailyActivity.language,
         spokenSec: userDailyActivity.spokenSec,
+        writtenSec: userDailyActivity.writtenSec,
         messagesCount: userDailyActivity.messagesCount,
         lessonsCompleted: userDailyActivity.lessonsCompleted,
         vocabReviewed: userDailyActivity.vocabReviewed,
@@ -177,15 +189,16 @@ export async function getUserSummaryStats(
   let todaySpokenSec = 0;
   let weeklyXp = 0;
   for (const row of userRows) {
-    const existing = byDate.get(row.localDate) ?? { spokenSec: 0, messagesCount: 0, lessonsCompleted: 0, vocabReviewed: 0 };
+    const existing = byDate.get(row.localDate) ?? { spokenSec: 0, writtenSec: 0, messagesCount: 0, lessonsCompleted: 0, vocabReviewed: 0 };
     existing.spokenSec += row.spokenSec;
+    existing.writtenSec = (existing.writtenSec ?? 0) + (row.writtenSec ?? 0);
     existing.messagesCount += row.messagesCount;
     existing.lessonsCompleted += row.lessonsCompleted;
     existing.vocabReviewed += row.vocabReviewed;
     byDate.set(row.localDate, existing);
 
     if (row.localDate === todayStr) {
-      todaySpokenSec += row.spokenSec;
+      todaySpokenSec += row.spokenSec + (row.writtenSec ?? 0);
     }
     if (row.language === targetLanguage && row.localDate >= weekStartDate) {
       weeklyXp += row.xp;

@@ -53,6 +53,7 @@ const updateSchema = z.object({
   focus: z.enum(FOCUSES).optional(),
   interests: z.array(z.string().trim().min(1).max(60)).max(10).optional(),
   goalNote: z.string().trim().max(160).optional(),
+  keyboardTipDismissed: z.boolean().optional(),
 });
 
 const onboardingTurnSchema = z.object({

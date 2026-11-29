@@ -1,5 +1,5 @@
-import { randomUUID } from "node:crypto";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { createHash, randomUUID } from "node:crypto";
+import { and, asc, desc, eq, or } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -7,9 +7,40 @@ import { vocabPhrase } from "../db/app-schema.js";
 import { db } from "../db/index.js";
 import { recordPracticeActivity } from "../lib/activity.js";
 import { generateJson } from "../lib/gemini.js";
-import { parseBody, requireAuth, type AuthEnv } from "../lib/http.js";
+import { parseBody, rateLimit, requireAuth, type AuthEnv } from "../lib/http.js";
 import { languageName } from "../lib/languages.js";
 import { getProfile } from "../lib/profile.js";
+
+/** Language-agnostic case/quote/whitespace normalization for deduplication & lookup checks. */
+export function normalizeVocabPhrase(raw: string): string {
+  return raw
+    .replace(/^[\s“”"«»'‘’`¿¡.,!?;:()\[\]]+|[\s“”"«»'‘’`.,!?;:()\[\]]+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+const lookupSchema = z.object({
+  word: z.string().trim().min(1).max(120),
+  sentenceContext: z.string().trim().max(400).optional(),
+  language: z.string().trim().max(16).optional(),
+  nativeLanguage: z.string().trim().max(16).optional(),
+});
+
+const lookupResponseSchema = z.object({
+  lemma: z.string().default(""),
+  partOfSpeech: z.string().default(""),
+  translation: z.string(),
+  exampleSentence: z.string(),
+  exampleTranslation: z.string(),
+  syllableStress: z.string().default(""),
+});
+
+type LookupCacheEntry = z.infer<typeof lookupResponseSchema> & { cachedAt: number };
+const lookupCache = new Map<string, LookupCacheEntry>();
+const MAX_LOOKUP_CACHE = 2000;
+const LOOKUP_TTL_MS = 24 * 60 * 60_000;
+const lookupLimit = rateLimit({ windowMs: 60_000, max: 40 });
 
 const createPhraseSchema = z.object({
   phrase: z.string().trim().min(1).max(200),
@@ -155,6 +186,90 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
       counts: { due, learning, mastered, total: phrases.length },
     });
   })
+  .post("/lookup", lookupLimit, async (c) => {
+    const userId = c.get("user").id;
+    const profile = await getProfile(userId);
+    const body = await parseBody(c, lookupSchema);
+    const targetLang = body.language?.trim() || profile.targetLanguage;
+    const nativeLang = body.nativeLanguage?.trim() || profile.nativeLanguage;
+    const cleanWord = sanitizeExtractedPhrase(body.word) ?? body.word.trim();
+    const norm = normalizeVocabPhrase(cleanWord);
+    const ctxHash = body.sentenceContext
+      ? createHash("sha1").update(body.sentenceContext.trim().toLowerCase()).digest("hex").slice(0, 10)
+      : "noctx";
+    const cacheKey = `${targetLang}:${nativeLang}:${norm}:${ctxHash}`;
+
+    let entry = lookupCache.get(cacheKey);
+    if (entry && Date.now() - entry.cachedAt > LOOKUP_TTL_MS) {
+      lookupCache.delete(cacheKey);
+      entry = undefined;
+    }
+
+    if (!entry) {
+      const targetName = languageName(targetLang);
+      const nativeName = languageName(nativeLang);
+      try {
+        const parsed = await generateJson({
+          system: [
+            `You are a fast, concise contextual dictionary for language learners.`,
+            `Target language: ${targetName}. Learner language: ${nativeName}.`,
+            `Return the contextual meaning of the tapped word/expression in the given sentence.`,
+            `"lemma": dictionary base form in ${targetName}.`,
+            `"partOfSpeech": very short abbreviation (e.g. "n.", "v.", "adj.", "adv.", "prep.", "expr.").`,
+            `"translation": concise meaning in ${nativeName} (max 50 chars).`,
+            `"exampleSentence": 1 short natural example sentence in ${targetName}.`,
+            `"exampleTranslation": ${nativeName} translation of the example.`,
+            `"syllableStress": syllable breakdown with stressed syllable in ALL CAPS if applicable (e.g. "en · FREN · te"), or empty string.`,
+          ].join(" "),
+          contents: `Word: "${cleanWord}"${body.sentenceContext ? `\nSentence context: "${body.sentenceContext}"` : ""}`,
+          schema: lookupResponseSchema,
+          thinking: "low",
+          temperature: 0.2,
+          timeoutMs: 8_000,
+        });
+        entry = { ...parsed, cachedAt: Date.now() };
+        if (lookupCache.size >= MAX_LOOKUP_CACHE) {
+          const oldestKey = lookupCache.keys().next().value;
+          if (oldestKey) lookupCache.delete(oldestKey);
+        }
+        lookupCache.set(cacheKey, entry);
+      } catch {
+        entry = {
+          lemma: cleanWord,
+          partOfSpeech: "",
+          translation: "",
+          exampleSentence: "",
+          exampleTranslation: "",
+          syllableStress: "",
+          cachedAt: Date.now(),
+        };
+      }
+    }
+
+    const existing = await db
+      .select({ id: vocabPhrase.id })
+      .from(vocabPhrase)
+      .where(
+        and(
+          eq(vocabPhrase.userId, userId),
+          eq(vocabPhrase.language, targetLang),
+          or(eq(vocabPhrase.normalizedPhrase, norm), eq(vocabPhrase.phrase, cleanWord)),
+        ),
+      )
+      .limit(1);
+
+    return c.json({
+      word: cleanWord,
+      lemma: entry.lemma || cleanWord,
+      partOfSpeech: entry.partOfSpeech,
+      translation: entry.translation,
+      exampleSentence: entry.exampleSentence,
+      exampleTranslation: entry.exampleTranslation,
+      syllableStress: entry.syllableStress,
+      alreadySaved: Boolean(existing[0]),
+      savedVocabId: existing[0]?.id ?? null,
+    });
+  })
   .post("/preview", async (c) => {
     const profile = await getProfile(c.get("user").id);
     const body = await parseBody(c, z.object({ phrase: z.string().trim().min(1).max(200), contextNote: z.string().trim().max(240).optional() }));
@@ -207,6 +322,7 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
         cleaned.push({
           phrase,
           translation,
+          source: item.source,
           tag: item.source === "user" ? "Your reply" : `Used by ${tutorLabel}`,
         });
       }
@@ -220,10 +336,17 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
     const profile = await getProfile(userId);
     const body = await parseBody(c, createPhraseSchema);
 
+    const norm = normalizeVocabPhrase(body.phrase);
     const existing = await db
       .select()
       .from(vocabPhrase)
-      .where(and(eq(vocabPhrase.userId, userId), eq(vocabPhrase.language, profile.targetLanguage), eq(vocabPhrase.phrase, body.phrase)))
+      .where(
+        and(
+          eq(vocabPhrase.userId, userId),
+          eq(vocabPhrase.language, profile.targetLanguage),
+          or(eq(vocabPhrase.normalizedPhrase, norm), eq(vocabPhrase.phrase, body.phrase)),
+        ),
+      )
       .limit(1);
     if (existing[0]) {
       return c.json({ phrase: serializePhrase(existing[0]) });
@@ -241,6 +364,7 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
         userId,
         language: profile.targetLanguage,
         phrase: body.phrase,
+        normalizedPhrase: norm,
         translation: body.translation?.trim() || enriched.translation || "Saved phrase",
         source: body.source?.trim() || "Added manually",
         contextNote: body.contextNote?.trim() || null,
@@ -264,10 +388,17 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
 
     const saved = [];
     for (const item of body.phrases) {
+      const norm = normalizeVocabPhrase(item.phrase);
       const existing = await db
         .select()
         .from(vocabPhrase)
-        .where(and(eq(vocabPhrase.userId, userId), eq(vocabPhrase.language, profile.targetLanguage), eq(vocabPhrase.phrase, item.phrase)))
+        .where(
+          and(
+            eq(vocabPhrase.userId, userId),
+            eq(vocabPhrase.language, profile.targetLanguage),
+            or(eq(vocabPhrase.normalizedPhrase, norm), eq(vocabPhrase.phrase, item.phrase)),
+          ),
+        )
         .limit(1);
       if (existing[0]) {
         saved.push(serializePhrase(existing[0]));
@@ -284,6 +415,7 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
           userId,
           language: profile.targetLanguage,
           phrase: item.phrase,
+          normalizedPhrase: norm,
           translation: item.translation?.trim() || enriched.translation || "Saved phrase",
           source: item.source?.trim() || "Call capture",
           exampleSentence: enriched.exampleSentence || null,

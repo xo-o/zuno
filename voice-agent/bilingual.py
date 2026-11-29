@@ -14,7 +14,7 @@ _STRAY_TAG_TOKEN_RE = re.compile(
     re.IGNORECASE,
 )
 _NON_LATIN_CHAR_RE = re.compile(
-    r"[\u0400-\u04FF\u0590-\u05FF\u0600-\u06FF\u0900-\u097F\u0E00-\u0E7F"
+    r"[\u0370-\u03FF\u0400-\u04FF\u0590-\u05FF\u0600-\u06FF\u0900-\u09FF\u0E00-\u0E7F"
     r"\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]"
 )
 _STAGE_DIRECTION_RE = re.compile(
@@ -83,7 +83,7 @@ def strip_romanization(text: str) -> str:
     if not text:
         return ""
     non_latin_pattern = (
-        r"([\u0400-\u04FF\u0590-\u05FF\u0600-\u06FF\u0900-\u097F\u0E00-\u0E7F\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF])"
+        r"([\u0370-\u03FF\u0400-\u04FF\u0590-\u05FF\u0600-\u06FF\u0900-\u09FF\u0E00-\u0E7F\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF])"
         r"\s*\([A-Za-z0-9\s,.\'’\-–—]+\)"
     )
     return re.sub(non_latin_pattern, r"\1", text).strip()
