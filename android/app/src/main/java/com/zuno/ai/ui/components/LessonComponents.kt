@@ -1321,7 +1321,9 @@ fun ZunoPauseLessonSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = zunoLayout.modalPaddingH)
-                .zunoGlassElevated(shape)
+                .clip(shape)
+                .background(ZunoColors.SurfaceElevated, shape)
+                .border(1.dp, ZunoColors.BorderDefault, shape)
                 .padding(ZunoSpace.s20),
             verticalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
         ) {

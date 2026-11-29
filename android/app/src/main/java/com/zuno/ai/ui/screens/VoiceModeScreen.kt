@@ -344,7 +344,7 @@ fun VoiceModeScreen(
                 onInterrupt = onInterrupt,
                 onToggleMute = onToggleMute,
                 onToggleSpeaker = onToggleSpeaker,
-                onEnd = handleExitRequest,
+                onEnd = { confirmExitLesson = true },
                 onToggleComposer = { composerOpen = !composerOpen },
                 onOpenComposer = { composerOpen = true },
                 onLessonAction = onLessonAction,
