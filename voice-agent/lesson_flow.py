@@ -731,7 +731,10 @@ class LessonOrchestrator:
                 await self._enter_dictation(self.dictation_idx)
                 return
             if self.phrase_idx < len(self.target_phrases):
-                await self._enter_teach_model(self.phrase_idx)
+                if target_stage == "shadow_drill":
+                    await self._enter_shadow_drill(self.phrase_idx)
+                else:
+                    await self._enter_teach_model(self.phrase_idx)
                 return
 
         if self.target_phrases:

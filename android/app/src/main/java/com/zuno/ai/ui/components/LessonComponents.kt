@@ -530,6 +530,7 @@ fun ZunoLessonCoachCard(
     onDismissKeyboardTip: () -> Unit = {},
     onOpenKeyboardSettings: () -> Unit = {},
     languageName: String = "target",
+    tutorName: String = "Sofía",
 ) {
     val cardShape = RoundedCornerShape(ZunoRadius.xxxl)
     val shouldShowComposer = composerOpen ||
@@ -670,7 +671,7 @@ fun ZunoLessonCoachCard(
                 val card = lessonStage.card as? LessonCardUi.TeachCard
                 val headerLeft = if (isQuietMode) "Quiet mode · Text active" else "${lessonStage.pill.role} · ${lessonStage.pill.goal}".trim(' ', '·')
                 val headerRight = if (isQuietMode) {
-                    "Sofía speaks aloud"
+                    "$tutorName speaks aloud"
                 } else {
                     pronunciationEval?.feedbackText ?: lessonStage.pill.contextNote.ifBlank { "Tap to hear" }
                 }
@@ -964,7 +965,7 @@ fun ZunoLessonCoachCard(
                 )
 
                 if (isQuietMode) {
-                    CoachStageHeader(left = "Quiet mode · Text active", right = "Sofía speaks aloud")
+                    CoachStageHeader(left = "Quiet mode · Text active", right = "$tutorName speaks aloud")
                 } else {
                     CoachStageHeader(
                         left = "Roleplay · Goal ${defaultGoalIdx + 1} of ${goals.size.coerceAtLeast(1)}",

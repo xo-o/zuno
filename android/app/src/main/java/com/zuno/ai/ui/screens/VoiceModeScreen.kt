@@ -1755,6 +1755,7 @@ private fun LessonConversationAndCoach(
                 onDismissKeyboardTip = onDismissKeyboardTip,
                 onOpenKeyboardSettings = onOpenKeyboardSettings,
                 languageName = targetLanguageName,
+                tutorName = tutorName,
                 onLessonAction = onLessonAction,
             )
         }
