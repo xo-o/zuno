@@ -32,22 +32,28 @@ These documents describe how every feature in ZunoAI works from a learner's poin
 ## Shared App Behaviors
 
 ### Navigation Structure
-- **Home** is the main landing screen, centered around holding or tapping the **Horizon** glow to speak with Zuno, or tapping **Type instead** for text Free Talk.
+- **Home** is the main landing screen, centered around holding or tapping the **Horizon** glow to speak with **Zuno** (**Free Talk**), or tapping **Type instead** for bilingual text & multimodal Free Talk.
 - **Top Bar (Home):** Menu button on the left opens the **Sidebar Drawer**; streak counter and active language/level pill sit on the right.
-- **Sidebar Drawer:** Houses the user's profile summary, **Notifications** bell, **Practice** destinations (`Free Talk`, `Topics`, `Roleplays`, `Vocabulary`, `Scheduled`), **Live & social** destinations (`Chats`, `Live rooms`, `Community & Partners`, `Progress`), **Recent sessions**, a **Zuno Pro** upgrade banner (when on Free), **Settings**, and **+ New chat**.
+- **Sidebar Drawer:** Houses the user's profile summary, **Notifications** bell, **Practice** destinations (`Free Talk`, `Topics`, `Roleplays`, `Vocabulary`, `Scheduled`), **Live & social** destinations (`Chats`, `Live rooms`, `Community & Partners`, `Progress`), **Recent sessions**, a **Zuno Pro** upgrade banner (when on Free), **Settings**, and **+ New Free Talk**.
+
+### Mode Separation
+- **Home Free Talk (`02 · Home`):** Zuno's zero-setup, native-first bilingual coach (audio-only voice + hybrid text/photo/PDF Q&A + on-the-fly pronunciation & Topic/Roleplay escalation). No AI Friend personas and no mastery grading.
+- **Chats — AI Friends & People (`05 · Chats`):** Social, target-language-first messaging and 1:1 video/voice calls with distinct AI Friend personalities (*Sofía*, *Mateo*, *Valeria*, etc.) and real human learners.
+- **Topics (`03 · Topics`):** Structured 5-lesson curriculum (`Teach → Shadow → Build → Recall → Mini-Roleplay`) with interactive drills and an Evaluation summary.
+- **Roleplays (`04 · Roleplays`):** 90%+ in-character real-world simulations with 3 mission goals.
 
 ### Captions, Avatars & Video in Calls
 Learners can toggle **Captions** on or off during live calls, and what appears on screen adapts to the call type and whether video is enabled:
 
 | Call Type | Voice-Only (Camera Off) | Video Enabled (Camera On) |
 | :--- | :--- | :--- |
-| **Home Free Talk** | **Audio-only:** Captions Off shows the Horizon glow; Captions On shows the AI Tutor's **avatar** in the top bar. | **Video is disabled on Home.** Tapping the camera icon shows: *"Audio-only on Home · Video in Chats & Lessons"*. |
+| **Home Free Talk** (`Zuno`) | **Audio-only:** Captions Off shows the Horizon glow; Captions On shows the **Zuno** badge in the top bar. | **Video is disabled on Home.** Tapping the camera icon shows: *"Audio-only on Home · Video in Chats & Lessons"*. |
 | **Chats — AI Friends** (`Sofía`, `Mateo`, etc.) | Shows the chosen **AI Friend's avatar** (top bar when Captions On; animated avatar/Horizon when Captions Off). | Shows the **AI Friend's animated, lip-synced avatar/video** paired with the **learner's live camera** (or learner's avatar if camera is off). Captions Off uses a full-screen 2-tile stack. |
 | **Topics Lessons, Roleplays & Voice Sprints** | Shows the active **AI Tutor's avatar** in the top bar (Captions On) or **full-screen animated AI Tutor avatar** (Captions Off). | Shows the **AI Tutor's animated avatar/video** alongside the **learner's live camera** preview (or learner's avatar if camera is off). |
 | **Chats — 1:1 People** | Shows **both participants' avatars** (top bar when Captions On; full-screen stacked 2-avatar cards when Captions Off). | Each person's tile independently shows **live camera video** when their camera is on, or their **avatar** when their camera is off. |
 | **Live Rooms** (up to 4 members) | Shows up to 4 **member avatars** in the top bar (Captions On) or a **2×2 avatar grid** (Captions Off). | Each seat independently shows **live camera video** (or Zuno's animated avatar in Zuno-guided rooms) when camera is on, or the member's **avatar** when camera is off. |
 
-- **Captions On:** Displays live transcript bubbles, instant **Translate** and **0.75×** slow replay chips, turn-status indicators (`Listening`, `Sofía speaking`, `Hearing you…`), and contextual coaching cards.
+- **Captions On:** Displays live transcript bubbles, instant **Translate** and **0.75×** slow replay chips, turn-status indicators (`Zuno speaking` in Free Talk; `Sofía speaking` / `{Friend} speaking` in AI Friends & Lessons; `Hearing you…`), and contextual coaching cards.
 - **Captions Off (Avatar Only):** Hides transcript bubbles and coaching cards for pure listening, speaking, or video/avatar immersion.
 
 ### Bilingual Coaching Principle

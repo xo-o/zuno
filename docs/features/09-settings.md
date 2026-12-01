@@ -45,7 +45,7 @@ Settings Overview (1 / 1a Update Badge / 2 Scrolled Header)
 | **7 · Notifications** | `2153:5545` | **Practice** (*Daily reminder* + *Reminder time*, *Scheduled sessions*), **Updates** (*Progress & milestones*, *New topics & roleplays*), **Email** (*Weekly summary*, *Product news*) | Toggle push and email preferences |
 | **8 / 9 · Sign out** | `2177:9199` / `2177:9267` | Confirm dialog reassuring user their progress stays saved (`8`), returning to Sign In with a toast (`9`) | **Cancel** or **Sign out** |
 | **10 / 10d · About** | `7424:13733` / `7435:14587` | App version, live update status (*v2.5.0 available* + **Update** vs. *You're up to date*), **What's New**, **Rate ZunoAI**, **Terms**, **Privacy Policy**, **Open-source licenses** | Update app, view release notes, check for updates |
-| **10a · What's New** | `7424:13848` | Chronological release notes grouped by version with **New**, **Improved**, and **Fixed** highlights | Read changes or tap **Update** |
+| **10a · What's New** | `7424:13848` | Chronological release notes grouped by version with **New**, **Improved**, and **Fixed** highlights (including *"Free Talk with Zuno"*) | Read changes or tap **Update** |
 | **10b · Update Sheet (Optional)** | `7424:13917` | Bottom sheet highlighting new features with **Not now** and **Update now** | Update or dismiss |
 | **10c · Required Update Dialog** | `7424:13991` | Blocking dialog when an app version is too old to continue safely | Tap **Update now** |
 

@@ -1,6 +1,7 @@
 # ZunoAI — Free Talk Bilingual Coach & Pronunciation Flow Specification
 
 **Related Specs:**
+- [`docs/features/02-home-and-free-talk.md`](./features/02-home-and-free-talk.md) — Visual screen inventory & learner flow (`02 · Home`)
 - [`docs/ROLEPLAY_VOICE_FLOW_SPEC.md`](./ROLEPLAY_VOICE_FLOW_SPEC.md) — 90/10 target-first Roleplay voice practice
 - [`docs/VOICE_LESSON_FLOW_SPEC.md`](./VOICE_LESSON_FLOW_SPEC.md) — 5-stage Topic Lesson voice curriculum (`03a`–`03f`)
 - [`docs/TOPICS_AND_ROLEPLAYS_FLOW_SPEC.md`](./TOPICS_AND_ROLEPLAYS_FLOW_SPEC.md) — Topics & Roleplays library and community sharing
@@ -9,13 +10,18 @@
 
 ---
 
-## 1. Product Positioning Across Zuno Learning Modes
+## 1. Product Positioning & Mode Separation
 
-| Mode | Primary Language | Secondary Language | Pedagogical Contract |
-| :--- | :--- | :--- | :--- |
-| **Free Talk** (`Home Orb` / `Zuno` Nav Tab / `Free Talk` Chat) | **User language (`nativeLanguage`)** *(unless `"Teach in target"` is enabled)* | **Target language (`targetLanguage`)** dynamically on demand or when spoken by the learner | Relaxed, open-topic personal AI language coach: discuss any topic, ask *"how do I say / pronounce X?"*, explore grammar/culture or uploaded photos/PDFs, and switch fluidly into target-language practice whenever desired. |
-| **Topics** (`03 · Topics`) | Bilingual framing → Target phrase drills | User language prompts | Structured 5-stage 5-minute curriculum (`Teach → Shadow → Build → Recall → Mini-Roleplay`). |
-| **Roleplays** (`04 · Roleplays`) | **90%+ Target language** in character | User language coach aside only when requested | Open-ended in-character scene simulation (`aiRole` ↔ `userRole`) with 3 mission goals. |
+| Mode | Identity & Surface | Primary Language | Secondary Language | Pedagogical Contract & Scope |
+| :--- | :--- | :--- | :--- | :--- |
+| **Free Talk** (`Home` Horizon / `Type instead` / Sidebar `New Free Talk`) | **Zuno** (`Logo/Mark` badge, audio-only Horizon, no persona picker) | **User language (`nativeLanguage`)** *(unless `"Teach in target"` is enabled)* | **Target language (`targetLanguage`)** dynamically on demand or when spoken by the learner | Relaxed, zero-setup personal AI language coach: discuss any topic, ask *"how do I say / pronounce X?"*, explore grammar/culture or uploaded photos/PDFs, look up words mid-call, switch fluidly into target-language practice, and escalate into Topics or Roleplays. **No mastery grading or AI Friend persona.** |
+| **AI Friends** (`05 · Chats` → `AI Friends`) | **Named Companions** (Sofía, Mateo, Valeria, etc.) | **90%+ Target language** | On-demand `Translate`, `Explain`, `💡 Ideas`, `Rescue` | Persistent social thread alongside real `People`. Supports video calls (`13`/`14`), hold-to-speak voice notes, and `Call Notes` sheets. |
+| **Topics** (`03 · Topics`) | **Zuno Guided Curriculum** | Bilingual framing → Target phrase drills | User language prompts | Deterministic 5-stage curriculum (`Teach → Shadow → Build → Recall → Mini-Roleplay`) ending in an Evaluation screen. |
+| **Roleplays** (`04 · Roleplays`) | **In-Character Simulator** (`aiRole` ↔ `userRole`) | **90%+ Target language** in character | User language coach aside only when requested | Open-ended real-world scene simulation with 3 mission goals and Rescue chips. |
+
+### Navigation & History Separation Rules
+- **No Sofía / AI Friend Identity on Home:** Free Talk never uses an AI Friend's photo, name (`"Sofía"`), or social chat header. Top bars use `Top Bar · Free Talk` / `Top Bar · Free Talk Call` with Zuno's `Logo/Mark` badge, `"Zuno"` / `"Free talk"`, and `"Zuno speaking"` status indicators (while voice synthesis still honors the learner's selected `tutorVoice` setting).
+- **Thread Scoping (`Home` vs. `Chats`):** Free Talk threads live in Home History and Sidebar `Recent sessions`, keeping `Chats` (`Conversations | AI Friends | People`) focused strictly on persona-based AI Friend chats and 1:1 human learner conversations.
 
 ---
 
@@ -36,22 +42,27 @@
 2. **Open Topics & Fluid Code-Switching:**
    - Default speech uses `<lang code="{native}">...</lang>` (`sonic-3.6` user locale, e.g. `en-US`, `en-GB`).
    - Every `targetLanguage` word, phrase, or example is wrapped in `<lang code="{target}">...</lang>` (`sonic-3.6` regional target locale, e.g. `es-MX`, `es-ES`, `fr-FR`, `ja-JP`, `ko-KR`) using the **exact same Cartesia voice identity** (`Ariana` / `Mariana` / `Carson`).
-   - Whenever the learner speaks in `targetLanguage` or asks to practice in `targetLanguage`, Sofía mirrors and converses in `<lang code="{target}">...</lang>`, switching back smoothly to `<lang code="{native}">...</lang>` whenever the learner switches or asks a question.
+   - Whenever the learner speaks in `targetLanguage` or asks to practice in `targetLanguage`, Zuno mirrors and converses in `<lang code="{target}">...</lang>`, switching back smoothly to `<lang code="{native}">...</lang>` whenever the learner switches or asks a question.
 3. **Pronunciation & *"How Do I Pronounce…"* Flow:**
    - When the learner asks how to pronounce a `targetLanguage` word or phrase:
      1. **Sound/Stress Tip (`nativeLanguage`):** 1 concise sentence explaining key stress or mouth placement in `<lang code="{native}">...</lang>`.
      2. **Natural Speed Model (`targetLanguage`):** `<lang code="{target}">...</lang>` at normal `1.0×` speed.
      3. **Slow Clarity Model (`targetLanguage`, `0.76×`):** `<lang code="{target}" speed="slow">...</lang>` separated cleanly by a `200ms` prosodic breath, followed by an invitation to try saying it.
      4. **Zero Faux-Phonetic Spellings:** Prompts explicitly forbid English phonetic respellings (such as *"reh-free-heh-rah-dor"*), ensuring Cartesia `sonic-3.6` synthesizes authentic target-language phonemes.
-4. **Bidirectional In-Call `Translate` & `listen_slow`:**
-   - Tapping **`Translate`** on a Free Talk voice bubble detects the clause's language and translates `targetLanguage → nativeLanguage` or `nativeLanguage → targetLanguage` automatically.
-   - Tapping **`0.75×` (`listen_slow`)** replays the turn through `BilingualCartesiaSynthesizer` at `0.76×` speed with full avatar lip-sync.
+4. **In-Call Captions Actions (`Home · 7` & `7a`):**
+   - **Audio-Only Enforcement (`Home · 6c`):** Camera/video is disabled on Home Free Talk; tapping the disabled camera control shows *"Audio-only on Home · Video in Chats & Lessons"*.
+   - **Bidirectional `Translate` & `0.75×` (`listen_slow`):** Tapping **`Translate`** detects the clause's language and translates `targetLanguage ↔ nativeLanguage` automatically. Tapping **`0.75×`** replays the turn through `BilingualCartesiaSynthesizer` at `0.76×` speed.
+   - **Tap-Any-Word Lookup (`Home · 7a`):** Tapping a target-language word in Captions opens `Word Lookup Popover` with definition, contextual example, `Listen` / `0.75×`, and 1-tap `Save` to Vocabulary.
+   - **Mid-Call Quiet / Type Mode (`Home · 7a`):** Tapping the keyboard toggle switches `Call Controls` to `Keyboard Active` (`Write mode · Type your reply`) with an inline text input row so learners can type or paste a word without ending the call.
+5. **Post-Call Continuity & Session Recap (`Home · 7b`):**
+   - Ending a call with ≥ 1 turn saves the transcript to the Free Talk thread and surfaces a compact `Voice call · Ended` summary card plus a `Key Phrases Card` with 1-tap `Save to Vocabulary` (and optional `Turn into Topic` / `Practice in Roleplay` chips). Free Talk never shows a Topic-style Evaluation / mastery grade screen.
+   - Ending a call with 0 turns pops directly back to `Home · 1`.
 
 ### 2.3 Multilingual STT & Non-`multi` Language Pair Fallback
 - **Nova-3 Multilingual (`language="multi"`):** Used automatically whenever both `nativeLanguage` and `targetLanguage` belong to `NOVA3_MULTI_LANGS` (`en, es, fr, de, hi, ru, pt, ja, it, nl`), recognizing both languages and mid-sentence code-switching simultaneously.
 - **Non-`multi` Language Pairs (e.g., `en` + `ko`, `zh`, `ar`, `tr`, `pl`, `sv`, `id`, `vi`):**
   - Initializes Deepgram `nova-3` in **`nativeLanguage`** (instead of `targetLanguage`) so user-language Free Talk works immediately without transcription garbling.
-  - Exposes `@function_tool set_listening_language(language_code)` on `ConversationalAgent` so when the learner switches to practicing or pronouncing `targetLanguage`, Sofía updates `stt.update_options(language=...)` dynamically in-place.
+  - Exposes `@function_tool set_listening_language(language_code)` on `ConversationalAgent` so when the learner switches to practicing or pronouncing `targetLanguage`, Zuno updates `stt.update_options(language=...)` dynamically in-place.
 
 ---
 
@@ -66,21 +77,26 @@
 
 ---
 
-## 4. Text Free Talk & TTS Preview (`backend/src/lib/tutor.ts`, `conversations.ts`, `routes/tts.ts`)
+## 4. Text & Multimodal Free Talk (`backend/src/lib/tutor.ts`, `conversations.ts`, `routes/tts.ts`)
 
 1. **User-Language-First Text Replies (`tutorSystem` & `generateReply`):**
    - Replies in `nativeLanguage` by default (putting `targetLanguage` words/examples in double quotes), and switches to `targetLanguage` whenever the learner writes in `targetLanguage` or asks to practice.
-   - For pronunciation questions in text chat, formats stressed syllables in `ALL CAPS` separated by ` · ` (e.g. `fe · rro · ca · RRIL`), adds a short mouth/sound cue in `nativeLanguage`, and invites tapping **Listen**.
-2. **Conditional `feedback`, `translation`, and `title`:**
+   - Fresh `Type instead` sessions (`Home · 4a`) display Zuno's mark, bilingual invitation, and utility starter chips (`How do I say…`, `Pronounce a word`, `Check my sentence`, `Snap a menu / photo`, `Just chat in Spanish`).
+   - For pronunciation questions in text chat (`Home · 4c`), formats stressed syllables in `ALL CAPS` separated by ` · ` (e.g. `fe · rro · ca · RRIL`), renders `Pronunciation Card` with mouth/sound cue in `nativeLanguage`, **`Listen`**, **`0.75×`**, **`Try saying it`**, and a **`Save`** bookmark chip.
+2. **Multimodal Context & Smart Hub Escalation (`Home · 4b`):**
+   - Supports attaching photos (menus, street signs, screenshots) and PDFs via `+` (`Context Status` pill + contextual answer).
+   - When the learner practices or asks about a reusable real-world scenario, Free Talk can surface inline bridge actions (**`Turn into Topic`** / **`Start Roleplay`**) that seed `POST /api/topics/builder/turn` or `POST /api/roleplays/builder/turn` with the current conversation context.
+3. **Conditional `feedback`, `translation`, and `title`:**
    - `feedback`: Populated **only** when the learner wrote or attempted `targetLanguage` in their message; returns `""` (`null` in `message.feedback`) when the learner wrote purely in `nativeLanguage`, avoiding artificial corrections on user-language questions.
    - `translation`: Returns `""` (`null` in DB) when the assistant reply is already primarily in `nativeLanguage`, and provides a natural `nativeLanguage` translation when the assistant replies in `targetLanguage`.
-   - `title`: Auto-titles new Free Talk threads in `nativeLanguage` (2–4 words, e.g., `"Pronouncing rolling R"`, `"Weekend trip to Madrid"`).
-3. **`POST /api/tts/preview` (`defaultLanguage`):**
+   - `title`: Auto-titles new Free Talk threads in `nativeLanguage` (2–4 words, e.g., `"Asking for the check"`, `"Pronouncing rolling R"`).
+4. **`POST /api/tts/preview` (`defaultLanguage`):**
    - Accepts optional `defaultLanguage` (set to `appLanguage.code` by Android `ChatScreen` when listening to Free Talk messages) so mixed user-language + quoted target-language bubbles voice each span in its exact regional `sonic-3.6` locale.
 
 ---
 
 ## 5. Android UX Details (`ZunoApp.kt`, `ChatScreen.kt`, `VoiceModeScreen.kt`)
 
-- **Bilingual Composer Invitation:** `ChatScreen` displays localized `free_talk_composer_placeholder` (*"Ask anything, or practice in {Language}…"*) for Free Talk threads (while keeping target-language placeholders on Roleplays, Lessons, and Level Checks).
-- **Free Talk Live Coach Prompts (`POST /api/chats/coach-prompts` with `mode = "freetalk"`):** Provides tappable pronunciation/practice cards (`Answers`, `Follow-ups`, `Questions`) tailored to open Free Talk sessions, while `mode = "peer"` preserves 100% target-language partner prompts for 1:1 Peer Calls.
+- **Zuno Free Talk Header & Sender Identity:** Free Talk threads display Zuno (`Logo/Mark` badge + `"Zuno"` / `"Free talk · {Language} {Level}"`) rather than an AI Friend persona (`Sofía`), keeping Home Free Talk cleanly separated from `Chats → AI Friends`.
+- **Bilingual Composer Invitation:** `ChatScreen` displays localized `free_talk_composer_placeholder` (*"Ask anything, or practice in {Language}…"*) for Free Talk threads (while keeping target-language placeholders on AI Friend chats, Roleplays, Lessons, and Level Checks).
+- **Free Talk Live Coach Prompts (`POST /api/chats/coach-prompts` with `mode = "freetalk"`):** Provides tappable pronunciation/practice cards tailored to open Free Talk sessions, while `mode = "peer"` preserves 100% target-language partner prompts for 1:1 Peer Calls.

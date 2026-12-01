@@ -45,7 +45,7 @@ Active Call (AI Tutor / 1:1 Peer / Live Room)
 
 ## 4. How It Works
 
-- **Caller identity & avatars (`1`–`4`):** Ongoing call cards show the active **AI Friend's name/avatar**, **1:1 Partner's name/avatar**, or **Live Room** badge and participant count so learners know immediately who is on the line.
+- **Caller identity & avatars (`1`–`4`):** Ongoing call cards show **Zuno · Free Talk** for Home Free Talk calls, the active **AI Friend's name/avatar** for AI Friend calls, the **1:1 Partner's name/avatar** for peer calls, or the **Live Room** badge and participant count so learners know immediately who is on the line.
 - **Visible on lock screen without buzzing:** The ongoing-call notification is marked public and silent—so it stays visible on the lock screen with live controls without making repeated notification sounds or vibrations.
 - **Live controls without opening the app (`1`, `2`, `6`):** Tapping **Mute/Unmute** or **Speaker/Earpiece** updates the active call immediately and updates the button label on the notification.
 - **Background video pause (`8`):** Leaving the app or locking the phone during a video call (AI Friend, 1:1 Peer, or Live Room) pauses camera video (`Video Paused`) while keeping voice audio active and participant avatars represented.
