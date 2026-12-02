@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
-import { attachment, conversation, message, roleplay, topic, topicLesson } from "../db/app-schema.js";
+import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { attachment, conversation, conversationDraft, message, roleplay, topic, topicLesson } from "../db/app-schema.js";
 import { db } from "../db/index.js";
 import {
   describeAttachment,
@@ -33,6 +33,17 @@ export async function listMessages(conversationId: string) {
     orderBy: [asc(message.createdAt)],
     with: { attachments: { orderBy: [asc(attachment.createdAt)] } },
   });
+}
+
+/** Fetches only the most recent [limit] messages in chronological order for fast tutor turns. */
+export async function listRecentMessages(conversationId: string, limit = HISTORY_LIMIT) {
+  const recentDesc = await db.query.message.findMany({
+    where: eq(message.conversationId, conversationId),
+    orderBy: [desc(message.createdAt)],
+    limit,
+    with: { attachments: { orderBy: [asc(attachment.createdAt)] } },
+  });
+  return recentDesc.reverse();
 }
 
 export type MessageWithAttachments = Awaited<ReturnType<typeof listMessages>>[number];
@@ -173,17 +184,24 @@ export async function sendUserMessage(
   text: string,
   viaVoice: boolean,
   attachments: AttachmentRow[] = [],
+  options?: { preloadedHistory?: MessageWithAttachments[]; isNewConversation?: boolean },
 ) {
-  const effectiveProfile =
+  const [effectiveProfile, history, context] = await Promise.all([
     row.language !== profile.targetLanguage
-      ? await getProfileForLanguage(row.userId, row.language)
-      : profile;
-  const history = await listMessages(row.id);
+      ? getProfileForLanguage(row.userId, row.language)
+      : Promise.resolve(profile),
+    options?.preloadedHistory !== undefined
+      ? Promise.resolve(options.preloadedHistory)
+      : options?.isNewConversation
+        ? Promise.resolve([] as MessageWithAttachments[])
+        : listRecentMessages(row.id, HISTORY_LIMIT),
+    contextFor(row),
+  ]);
   const turns = await buildTurns(history.slice(-HISTORY_LIMIT), text, attachments);
 
   const needsTitle = row.kind === "freetalk" && !row.titleEdited && row.title === DEFAULT_FREE_TALK_TITLE;
   const reply = await generateReply({
-    context: await contextFor(row),
+    context,
     profile: effectiveProfile,
     history: turns,
     needsTitle,
@@ -206,7 +224,9 @@ export async function sendUserMessage(
     assistantMetadata.practiceBridge = reply.practiceBridge;
   }
 
-  const { userMessage, assistantMessage, linked } = await db.transaction(async (tx) => {
+  const nextTitle = needsTitle ? reply.title.trim() : "";
+
+  const { userMessage, assistantMessage, linked, updated } = await db.transaction(async (tx) => {
     const [userMessage, assistantMessage] = await tx
       .insert(message)
       .values([
@@ -233,34 +253,42 @@ export async function sendUserMessage(
         },
       ])
       .returning();
-    const linked = attachments.length
-      ? await tx
-          .update(attachment)
-          .set({ messageId: userMessage.id, conversationId: row.id })
-          .where(
-            and(
-              inArray(
-                attachment.id,
-                attachments.map((a) => a.id),
-              ),
-              isNull(attachment.messageId),
-            ),
-          )
-          .returning()
-      : [];
-    return { userMessage, assistantMessage, linked };
-  });
 
-  let updated = row;
-  const title = reply.title.trim();
-  if (needsTitle && title) {
-    const [titled] = await db
-      .update(conversation)
-      .set({ title })
-      .where(and(eq(conversation.id, row.id), eq(conversation.titleEdited, false)))
-      .returning();
-    updated = titled ?? row;
-  }
+    const convSet: Record<string, unknown> = { updatedAt: sql`now()` };
+    if (nextTitle && !row.titleEdited) convSet.title = nextTitle;
+    if (row.unreadCount > 0) {
+      convSet.unreadCount = 0;
+      convSet.lastReadAt = new Date();
+    }
+
+    const [linked, updatedRows] = await Promise.all([
+      attachments.length
+        ? tx
+            .update(attachment)
+            .set({ messageId: userMessage.id, conversationId: row.id })
+            .where(
+              and(
+                inArray(
+                  attachment.id,
+                  attachments.map((a) => a.id),
+                ),
+                isNull(attachment.messageId),
+              ),
+            )
+            .returning()
+        : Promise.resolve([] as AttachmentRow[]),
+      tx.update(conversation).set(convSet).where(eq(conversation.id, row.id)).returning(),
+      tx.delete(conversationDraft).where(eq(conversationDraft.conversationId, row.id)),
+      ...(row.topicId
+        ? [tx.update(topic).set({ updatedAt: sql`now()` }).where(eq(topic.id, row.topicId))]
+        : []),
+      ...(row.roleplayId
+        ? [tx.update(roleplay).set({ updatedAt: sql`now()` }).where(eq(roleplay.id, row.roleplayId))]
+        : []),
+    ]);
+
+    return { userMessage, assistantMessage, linked, updated: updatedRows[0] ?? row };
+  });
 
   let lessonCompleted = false;
   if (row.kind === "lesson" && row.lessonId && reply.objectiveMet) {
@@ -279,7 +307,6 @@ export async function sendUserMessage(
     levelAssessed = reply.assessedLevel;
   }
 
-  await touch(updated);
   const ordered = attachments.map((a) => linked.find((l) => l.id === a.id) ?? a);
   return {
     userMessage: { ...userMessage, attachments: ordered },

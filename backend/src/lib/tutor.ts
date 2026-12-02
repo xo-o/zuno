@@ -870,10 +870,6 @@ export function tutorSystem(
       `If the learner writes in ${target} or asks to practice in ${target}, reply in ${target} suited to CEFR ${profile.level} — and switch smoothly back to ${native} whenever they write in ${native} or ask a question.`,
       `When the learner asks how to pronounce a ${target} word or phrase: include the exact ${target} word in double quotes, add 1 short sound, tone, pitch, or stress cue suited to ${target} phonology in ${native}, and invite them to tap Listen or Try saying it.`,
       ...[scriptLine(profile)].filter((line) => line !== null),
-      profile.showTranslations
-        ? `"translation": if your reply is written primarily in ${target}, provide its natural ${native} translation; if your reply is already primarily in ${native}, return "" (empty string).`
-        : `"translation": empty string (the learner has translations turned off).`,
-      `"glossary": 0–2 entries formatted as "<${target} word or short phrase> — <concise ${native} meaning>" for ${target} vocabulary mentioned in your reply. Empty if none.`,
     ].join("\n");
   }
 
@@ -890,10 +886,6 @@ export function tutorSystem(
       ? aiFriendFluidityLines(profile, "text")
       : [`Always reply in ${target}, with 1–3 short sentences suited to CEFR level ${profile.level}.`]),
     ...[scriptLine(profile)].filter((line) => line !== null),
-    profile.showTranslations
-      ? `"translation": natural translation of your reply into ${native} (empty string if your reply is already in ${native}).`
-      : `"translation": empty string (the learner has translations turned off).`,
-    `"glossary": 0–2 entries formatted as "<${target} word or short phrase> — <concise ${explanationLanguage(profile)} meaning>" for useful words in your reply the learner may want to save. Empty if none.`,
   ].join("\n");
 }
 
@@ -906,13 +898,11 @@ export type SuggestedReplyItem = z.infer<typeof suggestedReplyItemSchema>;
 
 const openingSchema = z.object({
   reply: z.string().min(1).max(600),
-  translation: z.string().max(600),
-  glossary: z.array(z.string().max(80)).max(2),
-  suggestedReplies: z.array(suggestedReplyItemSchema).max(2).default([]),
+  suggestedReplies: z.array(suggestedReplyItemSchema).max(2).optional(),
 });
 
 /** First assistant message for roleplays and lessons, so structured scenes open in character. */
-export function generateOpening(
+export async function generateOpening(
   context: ConversationContext,
   profile: LearnerProfile,
   tutorIdOverride?: string | null,
@@ -920,7 +910,7 @@ export function generateOpening(
   const { target, native } = names(profile);
   const suggestRule = profile.suggestReplies
     ? `"suggestedReplies": 2 short, natural ${target} ways the learner could reply at CEFR ${profile.level}, each with a concise ${native} "translation".`
-    : `"suggestedReplies": [] (empty array).`;
+    : `Omit "suggestedReplies".`;
   const prompt =
     context.kind === "roleplay"
       ? "Start the scene with your first line, in character."
@@ -928,24 +918,18 @@ export function generateOpening(
         ? "Open the lesson: greet the learner briefly and give them their first small task."
         : `Greet the learner briefly in ${target} and invite them to start talking.`;
 
-  return generateJson({
+  const res = await generateJson({
     system: [tutorSystem(context, profile, tutorIdOverride), suggestRule].join("\n"),
     contents: prompt,
     schema: openingSchema,
   });
+  return {
+    reply: res.reply,
+    translation: "",
+    glossary: [] as string[],
+    suggestedReplies: res.suggestedReplies ?? [],
+  };
 }
-
-const replySchema = z.object({
-  feedback: z.string().max(120),
-  reply: z.string().min(1).max(600),
-  translation: z.string().max(600),
-  glossary: z.array(z.string().max(80)).max(2),
-  suggestedReplies: z.array(suggestedReplyItemSchema).max(2).default([]),
-  objectiveMet: z.boolean(),
-  title: z.string().max(40),
-  contextNote: z.string().max(60),
-  assessedLevel: z.enum(["", "A1", "A2", "B1", "B2", "C1", "C2"]),
-});
 
 const practiceBridgeSchema = z.object({
   kind: z.enum(["roleplay", "topic"]),
@@ -953,92 +937,139 @@ const practiceBridgeSchema = z.object({
   seedPrompt: z.string().trim().min(1).max(200),
 });
 
-const aiFriendReplySchema = replySchema.extend({
-  feedbackKind: z.enum(["none", "praise", "correction"]).default("none"),
-  learningCardType: z.enum(["none", "rescue", "clarification", "pronunciation"]).default("none"),
-  rescuePhrase: z.string().max(220).default(""),
-  rescueTranslation: z.string().max(240).default(""),
-  clarificationTerm: z.string().max(120).default(""),
-  clarificationMeaning: z.string().max(160).default(""),
-  clarificationUsageNote: z.string().max(200).default(""),
-  clarificationExample: z.string().max(220).default(""),
-  clarificationExampleTranslation: z.string().max(220).default(""),
-  pronunciationWord: z.string().max(120).default(""),
-  pronunciationSyllables: z
-    .array(z.object({ text: z.string().min(1).max(24), stressed: z.boolean() }))
-    .max(10)
-    .default([]),
-  pronunciationCue: z.string().max(180).default(""),
+const syllableSchema = z.object({
+  text: z.string().min(1).max(24),
+  stressed: z.boolean(),
 });
 
-const freeTalkReplySchema = replySchema.extend({
-  feedbackKind: z.enum(["none", "praise", "correction"]).default("none"),
-  learningCardType: z.enum(["none", "pronunciation"]).default("none"),
-  pronunciationWord: z.string().max(120).default(""),
-  pronunciationSyllables: z
-    .array(z.object({ text: z.string().min(1).max(24), stressed: z.boolean() }))
-    .max(10)
-    .default([]),
-  pronunciationCue: z.string().max(180).default(""),
-  practiceBridge: z.array(practiceBridgeSchema).max(2).default([]),
+/**
+ * Optional structured learning card emitted ONLY when the learner explicitly asks for
+ * rescue ("How do I say…?"), clarification ("What does X mean?"), or pronunciation ("How do you say X?").
+ * Omitted on normal conversational turns so Gemini only outputs 3 fields (~30 tokens).
+ */
+export const learningCardPayloadSchema = z.object({
+  type: z.enum(["rescue", "clarification", "pronunciation"]),
+  phrase: z.string().max(220).optional(),
+  translation: z.string().max(240).optional(),
+  term: z.string().max(120).optional(),
+  meaning: z.string().max(160).optional(),
+  usageNote: z.string().max(200).optional(),
+  example: z.string().max(220).optional(),
+  exampleTranslation: z.string().max(220).optional(),
+  word: z.string().max(120).optional(),
+  syllables: z.array(syllableSchema).max(10).optional(),
+  cue: z.string().max(180).optional(),
 });
+
+export type LearningCardPayload = z.infer<typeof learningCardPayloadSchema>;
+
+const pronunciationCardPayloadSchema = z.object({
+  word: z.string().min(1).max(120),
+  syllables: z.array(syllableSchema).max(10).default([]),
+  cue: z.string().max(180).default(""),
+});
+
+function buildAiFriendReplySchema(options: { needsTitle: boolean; withAttachments: boolean }) {
+  return z.object({
+    reply: z.string().min(1).max(600),
+    feedback: z.string().max(120),
+    feedbackKind: z.enum(["none", "praise", "correction"]),
+    learningCard: learningCardPayloadSchema.nullable().optional(),
+    ...(options.needsTitle ? { title: z.string().max(40) } : {}),
+    ...(options.withAttachments
+      ? {
+          contextNote: z.string().max(60),
+          glossary: z.array(z.string().max(80)).max(2).optional(),
+        }
+      : {}),
+  });
+}
+
+function buildFreeTalkReplySchema(options: { needsTitle: boolean; withAttachments: boolean }) {
+  return z.object({
+    reply: z.string().min(1).max(600),
+    feedback: z.string().max(120),
+    feedbackKind: z.enum(["none", "praise", "correction"]),
+    pronunciationCard: pronunciationCardPayloadSchema.nullable().optional(),
+    practiceBridge: z.array(practiceBridgeSchema).max(2).optional(),
+    ...(options.needsTitle ? { title: z.string().max(40) } : {}),
+    ...(options.withAttachments ? { contextNote: z.string().max(60) } : {}),
+  });
+}
+
+function buildStandardReplySchema(options: {
+  kind: ConversationContext["kind"];
+  needsTitle: boolean;
+  withAttachments: boolean;
+  includeSuggestedReplies: boolean;
+}) {
+  return z.object({
+    reply: z.string().min(1).max(600),
+    feedback: z.string().max(120),
+    ...(options.includeSuggestedReplies
+      ? { suggestedReplies: z.array(suggestedReplyItemSchema).max(2).optional() }
+      : {}),
+    ...(options.kind === "lesson" ? { objectiveMet: z.boolean() } : {}),
+    ...(options.kind === "levelcheck"
+      ? { assessedLevel: z.enum(["", "A1", "A2", "B1", "B2", "C1", "C2"]) }
+      : {}),
+    ...(options.needsTitle ? { title: z.string().max(40) } : {}),
+    ...(options.withAttachments
+      ? {
+          contextNote: z.string().max(60),
+          glossary: z.array(z.string().max(80)).max(2).optional(),
+        }
+      : {}),
+  });
+}
 
 export type FeedbackKind = "none" | "praise" | "correction";
 
-export type TutorReply = z.infer<typeof replySchema> & {
+export type TutorReply = {
+  feedback: string;
+  reply: string;
+  translation: string;
+  glossary: string[];
+  suggestedReplies: SuggestedReplyItem[];
+  objectiveMet: boolean;
+  title: string;
+  contextNote: string;
+  assessedLevel: "" | "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
   feedbackKind: FeedbackKind;
   learningCard: ChatLearningCard | null;
   practiceBridge: PracticeBridgeAction[];
 };
 
 export function extractChatLearningCard(
-  raw: Pick<
-    z.infer<typeof aiFriendReplySchema>,
-    | "learningCardType"
-    | "pronunciationWord"
-    | "pronunciationSyllables"
-    | "pronunciationCue"
-  > &
-    Partial<
-      Pick<
-        z.infer<typeof aiFriendReplySchema>,
-        | "rescuePhrase"
-        | "rescueTranslation"
-        | "clarificationTerm"
-        | "clarificationMeaning"
-        | "clarificationUsageNote"
-        | "clarificationExample"
-        | "clarificationExampleTranslation"
-      >
-    >,
+  card: LearningCardPayload | null | undefined,
   targetLanguageLabel: string,
 ): ChatLearningCard | null {
-  switch (raw.learningCardType) {
+  if (!card) return null;
+  switch (card.type) {
     case "rescue": {
-      const phrase = (raw.rescuePhrase ?? "").trim();
-      const translation = (raw.rescueTranslation ?? "").trim();
+      const phrase = (card.phrase ?? "").trim();
+      const translation = (card.translation ?? "").trim();
       if (!phrase) return null;
       return { type: "rescue", targetLanguageLabel, phrase, translation };
     }
     case "clarification": {
-      const term = (raw.clarificationTerm ?? "").trim();
-      const meaning = (raw.clarificationMeaning ?? "").trim();
+      const term = (card.term ?? "").trim();
+      const meaning = (card.meaning ?? "").trim();
       if (!term || !meaning) return null;
+      const exampleTranslation = (card.exampleTranslation ?? "").trim();
       return {
         type: "clarification",
         term,
         meaning,
-        usageNote: (raw.clarificationUsageNote ?? "").trim(),
-        example: (raw.clarificationExample ?? "").trim(),
-        ...((raw.clarificationExampleTranslation ?? "").trim()
-          ? { exampleTranslation: (raw.clarificationExampleTranslation ?? "").trim() }
-          : {}),
+        usageNote: (card.usageNote ?? "").trim(),
+        example: (card.example ?? "").trim(),
+        ...(exampleTranslation ? { exampleTranslation } : {}),
       };
     }
     case "pronunciation": {
-      const targetWord = raw.pronunciationWord.trim();
-      const cue = raw.pronunciationCue.trim();
-      const syllables = raw.pronunciationSyllables
+      const targetWord = (card.word ?? "").trim();
+      const cue = (card.cue ?? "").trim();
+      const syllables = (card.syllables ?? [])
         .map((s) => ({ text: s.text.trim(), stressed: Boolean(s.stressed) }))
         .filter((s) => s.text.length > 0);
       if (!targetWord || (syllables.length === 0 && !cue)) return null;
@@ -1099,90 +1130,95 @@ export async function generateReply(options: {
 
   const aiFriendCardRules = isAiFriend
     ? [
-        `AI Friend Learning Cards ("learningCardType"): pick AT MOST ONE structured card when the learner's LAST message specifically asks for rescue, clarification, or pronunciation — otherwise set "learningCardType": "none" and leave card fields empty:`,
-        `  1. "rescue" — learner wrote in ${native} or asked "How do I say …?":`,
-        `     • Keep "reply" warm in ${target} (acknowledge & continue the conversation).`,
-        `     • Set "rescuePhrase" to the natural ${variety(options.profile)} (${target}) sentence they asked for, and "rescueTranslation" to its concise ${native} meaning. Leave "glossary": [].`,
-        `  2. "clarification" — learner asked what a ${target} word, idiom, or expression means:`,
-        `     • In "reply", briefly give the meaning and immediately resume the ${target} conversation with a follow-up question.`,
-        `     • Set "clarificationTerm" (the ${target} word/expression), "clarificationMeaning" (concise ${native} meaning), "clarificationUsageNote" (1 crisp regional/register/usage note in ${explain}), "clarificationExample" (1 natural ${target} example sentence), and "clarificationExampleTranslation" (${native}). Leave "glossary": [].`,
-        `  3. "pronunciation" — learner asked how to pronounce a ${target} word or phrase:`,
-        `     • In "reply", warmly encourage them in ${target} to listen slowly and try repeating it in a voice note.`,
-        `     • Set "pronunciationWord" (exact ${target} word/phrase), "pronunciationSyllables" (array of { "text": syllable/mora/chunk, "stressed": true ONLY on the stressed/accented syllable in ALL CAPS when Latin script, e.g. [{text:"fe",stressed:false},{text:"rro",stressed:false},{text:"ca",stressed:false},{text:"RRIL",stressed:true}] }), and "pronunciationCue" (1 crisp mouth/sound/tone/stress tip in ${explain}; never write faux-phonetic respellings). Leave "glossary": [].`,
-        `  4. "none" — normal conversation turn (praise, gentle correction, or attachment discussion). Set "glossary" to [] on simple turns; ONLY include 1–2 entries ("<phrase> — <meaning>") for genuinely useful idioms, expressions, or menu/document terms from your reply (never trivial single nouns like "beach — playa").`,
-        `For "translation": ALWAYS provide the natural ${native} translation of your ${target} "reply" (the app hides it behind the Translate button until tapped).`,
+        `Optional "learningCard": OMIT on normal conversation turns. Include ONLY when the learner's LAST message explicitly asks for rescue, clarification, or pronunciation:`,
+        `  1. { "type": "rescue", "phrase", "translation" } — learner wrote in ${native} or asked "How do I say…?": keep "reply" warm in ${target}; set "phrase" to the natural ${variety(options.profile)} (${target}) sentence and "translation" to its ${native} meaning.`,
+        `  2. { "type": "clarification", "term", "meaning", "usageNote", "example", "exampleTranslation" } — learner asked what a ${target} word/idiom means: answer briefly in "reply" and continue in ${target}.`,
+        `  3. { "type": "pronunciation", "word", "syllables": [{text,stressed}], "cue" } — learner asked how to pronounce a ${target} word: uppercase ONLY the stressed syllable when Latin script, and give 1 crisp mouth/sound/stress cue in ${explain} (no faux-phonetic respellings).`,
+        ...(options.withAttachments
+          ? [
+              `"glossary": 0–2 useful menu/document terms from the attachment formatted as "<${target} term> — <concise ${native} meaning>".`,
+            ]
+          : []),
       ]
     : isHomeFreeTalk
       ? [
-          `Free Talk Pronunciation Card ("learningCardType"):`,
-          `  - Set "learningCardType": "pronunciation" ONLY when the learner asks how to pronounce a ${target} word or phrase:`,
-          `    • Set "pronunciationWord" (exact ${target} word/phrase), "pronunciationSyllables" (array of { "text": syllable/mora/chunk, "stressed": true ONLY on the stressed/accented syllable in ALL CAPS when Latin script }), and "pronunciationCue" (1 crisp mouth/sound/tone/stress tip in ${explain}; never faux-phonetic respellings). Leave "glossary": [].`,
-          `  - Otherwise set "learningCardType": "none" and leave pronunciation fields empty.`,
-          `Smart Practice Bridge ("practiceBridge"):`,
-          `  - Return 0–2 concise escalation chips ONLY when the learner shares a real-world photo/menu/document OR explores a concrete reusable scenario (e.g., ordering at a café, hotel check-in, job interview, medical visit). Return [] for simple quick questions.`,
-          `  - Each item: { "kind": "roleplay" | "topic", "label": short 2–4 word button text in ${native} (e.g. "Start Café Roleplay", "Turn into Topic"), "seedPrompt": 1 concise sentence in ${native} describing the scenario to seed the Roleplay or Topic builder }.`,
+          `Optional "pronunciationCard": OMIT unless the learner asks how to pronounce a ${target} word/phrase; when asked, set { "word", "syllables": [{text,stressed}], "cue" } (uppercase ONLY stressed syllable in Latin script, crisp cue in ${explain}, no faux-phonetic respellings).`,
+          `Optional "practiceBridge": OMIT on simple questions; return 1–2 chips [{ "kind": "roleplay"|"topic", "label": 2–4 words in ${native}, "seedPrompt": 1 concise sentence in ${native} }] ONLY when the learner shares a photo/document or explores a concrete reusable scenario.`,
         ]
       : [];
 
-  const suggestRule = options.profile.suggestReplies && options.context.kind !== "levelcheck"
-    ? `"suggestedReplies": 2 short, natural ${target} ways the learner could reply next at CEFR ${options.profile.level}, each with a concise ${native} "translation".`
-    : `"suggestedReplies": [] (empty array).`;
+  const includeStandardSuggestions =
+    !isAiFriend && !isHomeFreeTalk && options.profile.suggestReplies && options.context.kind !== "levelcheck";
+  const hasAnyAttachmentContext =
+    Boolean(options.withAttachments) || options.history.some((t) => Boolean(t.files?.length) || t.text.includes("[Attachment"));
 
   const systemPrompt = [
     tutorSystem(options.context, options.profile, options.tutorId),
     feedbackRule,
     ...aiFriendCardRules,
-    suggestRule,
-    `"objectiveMet": ${
-      options.context.kind === "lesson"
-        ? "true only when the learner has clearly and correctly demonstrated the lesson objective in this conversation."
-        : "always false."
-    }`,
-    `"title": ${
-      options.needsTitle
-        ? bilingualFreeTalk || isAiFriend
-          ? `a 2–4 word ${native} title summarizing this conversation (e.g. "Coffee & plans", "Ordering food", "Pronunciation").`
-          : `a 2–4 word ${target} title summarizing this conversation.`
-        : "empty string."
-    }`,
-    `"assessedLevel": ${
-      options.context.kind === "levelcheck"
-        ? "empty string until you have heard enough (usually after 5–7 learner messages); then the learner's CEFR level, and wrap up warmly in the reply by telling them their level."
-        : "always empty string."
-    }`,
-    ATTACHMENT_RULES,
-    `"contextNote": ${
-      options.withAttachments
-        ? `one short line in ${native} (max ~40 characters) summarizing what you read in the learner's new attachment(s), e.g. "Read menu photo · 4 items found".`
-        : "empty string."
-    }`,
+    ...(includeStandardSuggestions
+      ? [
+          `"suggestedReplies": 2 short, natural ${target} ways the learner could reply next at CEFR ${options.profile.level}, each with a concise ${native} "translation".`,
+        ]
+      : []),
+    ...(options.context.kind === "lesson"
+      ? [
+          `"objectiveMet": true only when the learner has clearly and correctly demonstrated the lesson objective in this conversation.`,
+        ]
+      : []),
+    ...(options.needsTitle
+      ? [
+          `"title": ${
+            bilingualFreeTalk || isAiFriend
+              ? `a 2–4 word ${native} title summarizing this conversation (e.g. "Coffee & plans", "Ordering food", "Pronunciation").`
+              : `a 2–4 word ${target} title summarizing this conversation.`
+          }`,
+        ]
+      : []),
+    ...(options.context.kind === "levelcheck"
+      ? [
+          `"assessedLevel": empty string until you have heard enough (usually after 5–7 learner messages); then the learner's CEFR level, and wrap up warmly in the reply by telling them their level.`,
+        ]
+      : []),
+    ...(hasAnyAttachmentContext ? [ATTACHMENT_RULES] : []),
+    ...(options.withAttachments
+      ? [
+          `"contextNote": one short line in ${native} (max ~40 characters) summarizing what you read in the learner's new attachment(s), e.g. "Read menu photo · 4 items found".`,
+        ]
+      : []),
   ].join("\n");
 
   if (isAiFriend) {
+    const schema = buildAiFriendReplySchema({
+      needsTitle: options.needsTitle,
+      withAttachments: Boolean(options.withAttachments),
+    });
     const raw = await generateJson({
       system: systemPrompt,
       contents: options.history,
-      schema: aiFriendReplySchema,
-      thinking: "low",
-      timeoutMs: options.withAttachments ? 90_000 : 45_000,
+      schema,
+      timeoutMs: options.withAttachments ? 60_000 : 20_000,
     });
-    const learningCard = extractChatLearningCard(raw, target);
+    const learningCard = extractChatLearningCard(raw.learningCard, target);
     const feedbackKind: FeedbackKind =
       !raw.feedback.trim()
         ? "none"
         : raw.feedbackKind === "none"
           ? "praise"
           : raw.feedbackKind;
+    const rawGlossary = "glossary" in raw && Array.isArray(raw.glossary) ? (raw.glossary as string[]) : [];
+    const rawTitle = "title" in raw && typeof raw.title === "string" ? raw.title : "";
+    const rawContextNote = "contextNote" in raw && typeof raw.contextNote === "string" ? raw.contextNote : "";
     return {
       feedback: raw.feedback,
       reply: raw.reply,
-      translation: raw.translation,
-      glossary: learningCard ? [] : raw.glossary,
-      suggestedReplies: raw.suggestedReplies,
-      objectiveMet: raw.objectiveMet,
-      title: raw.title,
-      contextNote: raw.contextNote,
-      assessedLevel: raw.assessedLevel,
+      translation: "",
+      glossary: learningCard ? [] : rawGlossary,
+      suggestedReplies: [],
+      objectiveMet: false,
+      title: rawTitle,
+      contextNote: rawContextNote,
+      assessedLevel: "",
       feedbackKind,
       learningCard,
       practiceBridge: [],
@@ -1190,44 +1226,77 @@ export async function generateReply(options: {
   }
 
   if (isHomeFreeTalk) {
+    const schema = buildFreeTalkReplySchema({
+      needsTitle: options.needsTitle,
+      withAttachments: Boolean(options.withAttachments),
+    });
     const raw = await generateJson({
       system: systemPrompt,
       contents: options.history,
-      schema: freeTalkReplySchema,
-      thinking: "low",
-      timeoutMs: options.withAttachments ? 90_000 : 45_000,
+      schema,
+      timeoutMs: options.withAttachments ? 60_000 : 20_000,
     });
-    const learningCard = extractChatLearningCard(raw, target);
+    const learningCard = raw.pronunciationCard
+      ? extractChatLearningCard({ type: "pronunciation", ...raw.pronunciationCard }, target)
+      : null;
     const feedbackKind: FeedbackKind =
       !raw.feedback.trim()
         ? "none"
         : raw.feedbackKind === "none"
           ? "praise"
           : raw.feedbackKind;
+    const rawTitle = "title" in raw && typeof raw.title === "string" ? raw.title : "";
+    const rawContextNote = "contextNote" in raw && typeof raw.contextNote === "string" ? raw.contextNote : "";
     return {
       feedback: raw.feedback,
       reply: raw.reply,
-      translation: raw.translation,
-      glossary: learningCard ? [] : raw.glossary,
-      suggestedReplies: raw.suggestedReplies,
-      objectiveMet: raw.objectiveMet,
-      title: raw.title,
-      contextNote: raw.contextNote,
-      assessedLevel: raw.assessedLevel,
+      translation: "",
+      glossary: [],
+      suggestedReplies: [],
+      objectiveMet: false,
+      title: rawTitle,
+      contextNote: rawContextNote,
+      assessedLevel: "",
       feedbackKind,
       learningCard,
-      practiceBridge: sanitizePracticeBridge(raw.practiceBridge),
+      practiceBridge: sanitizePracticeBridge(raw.practiceBridge ?? []),
     };
   }
 
+  const schema = buildStandardReplySchema({
+    kind: options.context.kind,
+    needsTitle: options.needsTitle,
+    withAttachments: Boolean(options.withAttachments),
+    includeSuggestedReplies: includeStandardSuggestions,
+  });
   const raw = await generateJson({
     system: systemPrompt,
     contents: options.history,
-    schema: replySchema,
-    timeoutMs: options.withAttachments ? 90_000 : undefined,
+    schema,
+    timeoutMs: options.withAttachments ? 60_000 : 20_000,
   });
+  const rawSuggested =
+    "suggestedReplies" in raw && Array.isArray(raw.suggestedReplies)
+      ? (raw.suggestedReplies as SuggestedReplyItem[])
+      : [];
+  const rawGlossary = "glossary" in raw && Array.isArray(raw.glossary) ? (raw.glossary as string[]) : [];
+  const rawObjectiveMet = "objectiveMet" in raw && typeof raw.objectiveMet === "boolean" ? raw.objectiveMet : false;
+  const rawTitle = "title" in raw && typeof raw.title === "string" ? raw.title : "";
+  const rawContextNote = "contextNote" in raw && typeof raw.contextNote === "string" ? raw.contextNote : "";
+  const rawAssessedLevel =
+    "assessedLevel" in raw && typeof raw.assessedLevel === "string"
+      ? (raw.assessedLevel as TutorReply["assessedLevel"])
+      : "";
   return {
-    ...raw,
+    feedback: raw.feedback,
+    reply: raw.reply,
+    translation: "",
+    glossary: rawGlossary,
+    suggestedReplies: rawSuggested,
+    objectiveMet: rawObjectiveMet,
+    title: rawTitle,
+    contextNote: rawContextNote,
+    assessedLevel: rawAssessedLevel,
     feedbackKind: raw.feedback.trim() ? "praise" : "none",
     learningCard: null,
     practiceBridge: [],
@@ -1377,6 +1446,7 @@ export async function generateTypingHint(
       .join("\n"),
     schema: hintSchema,
     temperature: 0.2,
+    timeoutMs: 6_000,
   });
   const annotations = resolveTypingHintAnnotations(draft, result.annotations ?? []);
   return {
@@ -1473,9 +1543,8 @@ export async function explainMessageStructured(
       .filter(Boolean)
       .join("\n"),
     schema: structuredExplanationSchema,
-    thinking: "low",
     temperature: 0.25,
-    timeoutMs: 35_000,
+    timeoutMs: 15_000,
   });
 
   const plainBullets = structured.patterns
@@ -1505,9 +1574,8 @@ export async function translateMessageText(text: string, profile: LearnerProfile
     ].join(" "),
     contents: text,
     schema: translateOnlySchema,
-    thinking: "low",
     temperature: 0.2,
-    timeoutMs: 12_000,
+    timeoutMs: 8_000,
   });
   return res.translation.trim();
 }
@@ -1558,9 +1626,8 @@ export async function evaluatePronunciationVoiceNote(options: {
       },
     ],
     schema: voiceNoteEvalSchema,
-    thinking: "low",
     temperature: 0.2,
-    timeoutMs: 25_000,
+    timeoutMs: 20_000,
   });
 }
 
@@ -1663,9 +1730,8 @@ export async function generateCallCoachingNotes(options: {
     ].join("\n"),
     contents: `Call transcript:\n${indexedTranscript}`,
     schema: callCoachingNotesSchema,
-    thinking: "low",
     temperature: 0.2,
-    timeoutMs: 12_000,
+    timeoutMs: 10_000,
   });
 }
 
@@ -1688,7 +1754,6 @@ export async function generateAiFriendSampleLine(tutorId: string, profile: Learn
     ].join("\n"),
     contents: `Introduce yourself as ${tutor.name} in ${target} for a CEFR ${profile.level} learner.`,
     schema: sampleLineSchema,
-    thinking: "low",
     temperature: 0.6,
     timeoutMs: 8_000,
   });

@@ -143,8 +143,12 @@ async function currentProgress(row: ProfileRow) {
 
 /** Returns the learner's profile, creating the default (Spanish · B1) on first access. */
 export async function getProfile(userId: string): Promise<LearnerProfile> {
-  const row = await loadRow(userId);
-  const progress = await currentProgress(row);
+  const [row, allProgress] = await Promise.all([
+    loadRow(userId),
+    db.query.userLanguageProgress.findMany({ where: eq(userLanguageProgress.userId, userId) }),
+  ]);
+  const existing = allProgress.find((p) => p.language === row.targetLanguage);
+  const progress = existing ?? (await currentProgress(row));
   return normalize(row, progress.levelCheckedAt !== null);
 }
 
@@ -153,13 +157,16 @@ export async function getProfile(userId: string): Promise<LearnerProfile> {
  * language's own stored CEFR level, accent, and levelChecked state from `user_language_progress`.
  */
 export async function getProfileForLanguage(userId: string, language: string): Promise<LearnerProfile> {
-  const profile = await getProfile(userId);
+  const [row, allProgress] = await Promise.all([
+    loadRow(userId),
+    db.query.userLanguageProgress.findMany({ where: eq(userLanguageProgress.userId, userId) }),
+  ]);
+  const targetProgress = allProgress.find((p) => p.language === row.targetLanguage) ?? (await currentProgress(row));
+  const profile = normalize(row, targetProgress.levelCheckedAt !== null);
   if (!isLanguageCode(language) || language === profile.targetLanguage) {
     return profile;
   }
-  const progress = await db.query.userLanguageProgress.findFirst({
-    where: and(eq(userLanguageProgress.userId, userId), eq(userLanguageProgress.language, language)),
-  });
+  const progress = allProgress.find((p) => p.language === language);
   return {
     ...profile,
     targetLanguage: language,

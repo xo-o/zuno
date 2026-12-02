@@ -556,13 +556,26 @@ fun ChatScreen(
                                     }
                                 }
                             } else {
+                                val isTranslationRevealed = message.id in revealedTranslations
                                 ZunoAssistantBubble(
                                     message = message.text,
-                                    translation = message.translation.takeIf { showTranslations },
-                                    glossary = if (showTranslations || !message.contextNote.isNullOrBlank()) message.glossary else emptyList(),
+                                    translation = message.translation.takeIf { isTranslationRevealed },
+                                    glossary = if (isTranslationRevealed || !message.contextNote.isNullOrBlank()) message.glossary else emptyList(),
                                     senderLabel = displaySenderName,
                                     onListen = { onListen(message.text) },
                                     onListenSlow = onListenSlow?.let { slow -> { slow(message.text) } },
+                                    onTranslate = {
+                                        if (isTranslationRevealed) {
+                                            revealedTranslations = revealedTranslations - message.id
+                                        } else {
+                                            revealedTranslations = revealedTranslations + message.id
+                                            if (message.translation.isNullOrBlank()) {
+                                                onRequestTranslation?.invoke(message)
+                                            }
+                                        }
+                                    },
+                                    translateSelected = isTranslationRevealed,
+                                    translateLoading = message.id in translatingMessageIds,
                                     onExplain = { onExplain(message) },
                                     explainLabel = stringResource(R.string.aifriend_action_explain),
                                     onListenGlossary = onListen,

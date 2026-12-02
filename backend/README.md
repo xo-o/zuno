@@ -80,7 +80,7 @@ All `/api/*` routes except auth, languages, contact and web account deletion req
 In addition to the auth, database and LiveKit variables in `.env.example`:
 
 - `GEMINI_API_KEY` (required): Google AI Studio key used for all tutor features.
-- `GEMINI_MODEL` (optional, default `gemini-3.8-flash`).
+- `GEMINI_MODEL` (optional, default `gemini-2.5-flash`).
 - `PUBLIC_BASE_URL` (required in production): public origin used in share and unsubscribe links, e.g. `https://api.heyzuno.app`.
 - `FIREBASE_SERVICE_ACCOUNT` (optional): Firebase Admin service account JSON (raw or base64). Without it push notifications are skipped.
 - `REPORTS_EMAIL` (optional): receives an email for every chat report.

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
-const DEFAULT_MODEL = "gemini-3.8-flash";
+const DEFAULT_MODEL = "gemini-2.5-flash";
 const REQUEST_TIMEOUT_MS = 30_000;
 
 export class GeminiError extends Error {
@@ -16,15 +16,31 @@ export type GeminiFile = { mimeType: string; data: string } | { mimeType?: strin
 
 export type GeminiTurn = { role: "user" | "model"; text: string; files?: GeminiFile[] };
 
+export type GeminiThinking = "none" | "low" | "medium" | "high";
+
 type GenerateOptions<T extends z.ZodType> = {
   system: string;
   /** Either a single prompt or a full conversation history. */
   contents: string | GeminiTurn[];
   schema: T;
-  thinking?: "low" | "medium" | "high";
+  thinking?: GeminiThinking;
   temperature?: number;
   timeoutMs?: number;
 };
+
+/** Maps our thinking preference to the model's wire format (zero thinking by default for fast chat latency). */
+export function buildThinkingConfig(thinking: GeminiThinking, model: string): Record<string, unknown> {
+  if (thinking === "none") {
+    if (/^gemini-3\.(?:[789])/.test(model)) {
+      return { thinkingLevel: "low" };
+    }
+    if (/^gemini-3/.test(model)) {
+      return { thinkingLevel: "minimal" };
+    }
+    return { thinkingBudget: 0 };
+  }
+  return { thinkingLevel: thinking };
+}
 
 /**
  * Calls Gemini with a JSON schema and validates the reply with the matching zod schema,
@@ -55,7 +71,7 @@ export async function generateJson<T extends z.ZodType>(options: GenerateOptions
     contents,
     generationConfig: {
       temperature: options.temperature ?? 0.7,
-      thinkingConfig: { thinkingLevel: options.thinking ?? "low" },
+      thinkingConfig: buildThinkingConfig(options.thinking ?? "none", model),
       responseMimeType: "application/json",
       responseJsonSchema: z.toJSONSchema(options.schema, { target: "draft-7" }),
     },

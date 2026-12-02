@@ -295,6 +295,8 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
     private val _typingHintAnnotations = MutableStateFlow<List<TypingHintAnnotation>>(emptyList())
     val typingHintAnnotations: StateFlow<List<TypingHintAnnotation>> = _typingHintAnnotations.asStateFlow()
     private var hintJob: Job? = null
+    private var lastHintedDraft: String? = null
+    private var currentDraftText: String = ""
 
     /** Composer attachments per conversation id (or [HOME_DRAFT_KEY]). */
     private val _drafts = MutableStateFlow<Map<String, List<DraftAttachment>>>(emptyMap())
@@ -1710,8 +1712,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         val draftTutorId = current.conversation.tutorId
         _drafts.update { it - conversationId }
         updateChat(conversationId) { it.copy(pendingText = text, pendingAttachments = attachments, error = null) }
-        _typingHint.value = null
-        _typingHintAnnotations.value = emptyList()
+        clearHint()
         viewModelScope.launch {
             try {
                 val result = api.sendMessage(
@@ -2012,6 +2013,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         }
         val wasDraft = current.isDraft
         val draftTutorId = current.conversation.tutorId
+        clearHint()
         updateChat(conversationId) {
             it.copy(
                 pendingVoiceNote = VoiceNoteUi(
@@ -2406,11 +2408,14 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         Result.failure(e)
     }
 
-    /** Debounced live tip & inline span annotations for the composer; clears when the draft is too short. */
+    /** Debounced live tip & inline span annotations for the composer; cancels in-flight HTTP calls on edits/send. */
     fun onDraftChanged(draft: String, lastMessage: String? = null, isAiFriend: Boolean = false) {
         hintJob?.cancel()
+        currentDraftText = draft
         val text = draft.trim()
-        if (text.length < 4) {
+        val isSubstantial = text.length >= 6 || (text.length >= 4 && text.contains(' '))
+        if (!isSubstantial) {
+            lastHintedDraft = null
             _typingHint.value = null
             _typingHintAnnotations.value = emptyList()
             return
@@ -2422,12 +2427,16 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
                     draft.substring(ann.start, ann.end).equals(ann.original, ignoreCase = true)
             }
         }
+        if (text == lastHintedDraft) return
         hintJob = viewModelScope.launch {
             delay(HINT_DEBOUNCE_MS)
             try {
                 val res = api.typingHint(draft, lastMessage, isAiFriend = isAiFriend)
-                _typingHint.value = res.hint
-                _typingHintAnnotations.value = res.annotations
+                if (currentDraftText == draft) {
+                    lastHintedDraft = text
+                    _typingHint.value = res.hint
+                    _typingHintAnnotations.value = res.annotations
+                }
             } catch (e: ApiException) {
                 handleAuth(e)
             }
@@ -2436,6 +2445,9 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearHint() {
         hintJob?.cancel()
+        hintJob = null
+        lastHintedDraft = null
+        currentDraftText = ""
         _typingHint.value = null
         _typingHintAnnotations.value = emptyList()
     }
@@ -2782,7 +2794,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private companion object {
-        const val HINT_DEBOUNCE_MS = 700L
+        const val HINT_DEBOUNCE_MS = 1_200L
         const val PROCESSING_POLL_MS = 1_000L
         const val PROCESSING_TIMEOUT_MS = 120_000L
         const val NOTIF_INBOX_PREFS = "zuno_notif_inbox"

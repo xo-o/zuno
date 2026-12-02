@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { buildThinkingConfig } from "./gemini.js";
 import {
   callCoachingNotesSchema,
   extractChatLearningCard,
@@ -31,35 +32,11 @@ describe("AI Friend Chat Learning UX contracts", () => {
   });
 
   it("extracts rescue, clarification, and pronunciation learning cards cleanly", () => {
-    const base = {
-      feedback: "",
-      feedbackKind: "none" as const,
-      reply: "¡No pasa nada!",
-      translation: "No worries!",
-      glossary: [],
-      suggestedReplies: [],
-      objectiveMet: false,
-      title: "",
-      contextNote: "",
-      assessedLevel: "" as const,
-      rescuePhrase: "",
-      rescueTranslation: "",
-      clarificationTerm: "",
-      clarificationMeaning: "",
-      clarificationUsageNote: "",
-      clarificationExample: "",
-      clarificationExampleTranslation: "",
-      pronunciationWord: "",
-      pronunciationSyllables: [] as Array<{ text: string; stressed: boolean }>,
-      pronunciationCue: "",
-    };
-
     const rescue = extractChatLearningCard(
       {
-        ...base,
-        learningCardType: "rescue",
-        rescuePhrase: "Voy con diez minutos de retraso por el tráfico.",
-        rescueTranslation: "I'm running 10 minutes late because of traffic.",
+        type: "rescue",
+        phrase: "Voy con diez minutos de retraso por el tráfico.",
+        translation: "I'm running 10 minutes late because of traffic.",
       },
       "Spanish",
     );
@@ -72,12 +49,11 @@ describe("AI Friend Chat Learning UX contracts", () => {
 
     const clarification = extractChatLearningCard(
       {
-        ...base,
-        learningCardType: "clarification",
-        clarificationTerm: "echar de menos",
-        clarificationMeaning: "to miss (someone or something)",
-        clarificationUsageNote: "Used in Spain & Latin America when you miss a person, place, or habit.",
-        clarificationExample: "Echo de menos el café de mi barrio.",
+        type: "clarification",
+        term: "echar de menos",
+        meaning: "to miss (someone or something)",
+        usageNote: "Used in Spain & Latin America when you miss a person, place, or habit.",
+        example: "Echo de menos el café de mi barrio.",
       },
       "Spanish",
     );
@@ -86,16 +62,15 @@ describe("AI Friend Chat Learning UX contracts", () => {
 
     const pronunciation = extractChatLearningCard(
       {
-        ...base,
-        learningCardType: "pronunciation",
-        pronunciationWord: "ferrocarril",
-        pronunciationSyllables: [
+        type: "pronunciation",
+        word: "ferrocarril",
+        syllables: [
           { text: "fe", stressed: false },
           { text: "rro", stressed: false },
           { text: "ca", stressed: false },
           { text: "RRIL", stressed: true },
         ],
-        pronunciationCue: "Roll the double r (rr) cleanly and stress the final syllable (-RRIL).",
+        cue: "Roll the double r (rr) cleanly and stress the final syllable (-RRIL).",
       },
       "Spanish",
     );
@@ -105,8 +80,14 @@ describe("AI Friend Chat Learning UX contracts", () => {
       "RRIL",
     );
 
-    const none = extractChatLearningCard({ ...base, learningCardType: "none" }, "Spanish");
-    assert.equal(none, null);
+    assert.equal(extractChatLearningCard(null, "Spanish"), null);
+    assert.equal(extractChatLearningCard(undefined, "Spanish"), null);
+  });
+
+  it("disables Gemini thinking by default via thinkingBudget: 0 on gemini-2.5-flash", () => {
+    assert.deepEqual(buildThinkingConfig("none", "gemini-2.5-flash"), { thinkingBudget: 0 });
+    assert.deepEqual(buildThinkingConfig("none", "gemini-3.5-flash"), { thinkingLevel: "minimal" });
+    assert.deepEqual(buildThinkingConfig("low", "gemini-2.5-flash"), { thinkingLevel: "low" });
   });
 
   it("validates structured Explain Sheet payloads (How it works)", () => {

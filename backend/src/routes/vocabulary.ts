@@ -134,7 +134,6 @@ async function enrichPhrase(phrase: string, targetLang: string, nativeLang: stri
       system: `You are a concise bilingual dictionary and SRS flashcard generator. Target language: ${languageName(targetLang)}. Learner language: ${languageName(nativeLang)}.`,
       contents: `Phrase: "${phrase}"${contextNote ? `\nContext: ${contextNote}` : ""}\nReturn concise natural translation, one realistic short example sentence in the target language, its translation, syllable stress pattern (e.g. "es·CA·la"), and a short recall cue in ${languageName(nativeLang)}.`,
       schema: translateSchema,
-      thinking: "low",
       temperature: 0.3,
     });
   } catch {
@@ -237,7 +236,6 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
           ].join(" "),
           contents: `Word: "${cleanWord}"${body.sentenceContext ? `\nSentence context: "${body.sentenceContext}"` : ""}`,
           schema: lookupResponseSchema,
-          thinking: "low",
           temperature: 0.2,
           timeoutMs: 9_000,
         });
@@ -325,7 +323,6 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
         ].join(" "),
         contents: `Transcript:\n${transcript}`,
         schema: extractResponseSchema,
-        thinking: "low",
         temperature: 0.2,
         timeoutMs: 6_000,
       });

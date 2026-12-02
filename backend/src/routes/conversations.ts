@@ -12,6 +12,7 @@ import {
   ensureFreeTalkConversation,
   findConversation,
   listMessages,
+  listRecentMessages,
   sendUserMessage,
 } from "../lib/conversations.js";
 import { attachmentsForSend, collectConversationFiles, MAX_ATTACHMENTS_PER_MESSAGE } from "../lib/attachments.js";
@@ -399,9 +400,16 @@ export const conversationRoutes = new Hono<AuthEnv>()
     const userId = c.get("user").id;
     const conversationId = c.req.param("id");
     const body = await parseBody(c, sendMessageSchema);
-    const profile = await getProfile(userId);
 
-    let row = await findConversation(userId, conversationId);
+    const [profile, existingRow, attachments, preloadedHistory] = await Promise.all([
+      getProfile(userId),
+      findConversation(userId, conversationId),
+      attachmentsForSend(userId, body.attachmentIds),
+      body.createIfMissing ? Promise.resolve(undefined) : listRecentMessages(conversationId),
+    ]);
+
+    let row = existingRow;
+    let isNewConversation = false;
     if (!row && body.createIfMissing) {
       if (!uuidSchema.safeParse(conversationId).success) {
         throw new HTTPException(400, { message: "Invalid conversation ID" });
@@ -413,24 +421,28 @@ export const conversationRoutes = new Hono<AuthEnv>()
           language: profile.targetLanguage,
           tutorId: body.createIfMissing.tutorId ?? null,
         });
+        isNewConversation = true;
       } catch {
         throw new HTTPException(409, { message: "Conversation ID already exists" });
       }
     }
     if (!row) throw new HTTPException(404, { message: "Conversation not found" });
 
-    const attachments = await attachmentsForSend(userId, body.attachmentIds);
-    const result = await sendUserMessage(row, profile, body.text, body.viaVoice ?? false, attachments);
-    if (row.unreadCount > 0) {
-      await db.update(conversation).set({ unreadCount: 0, lastReadAt: new Date() }).where(eq(conversation.id, row.id));
-    }
-    await recordPracticeActivity(userId, row.language, {
+    const result = await sendUserMessage(row, profile, body.text, body.viaVoice ?? false, attachments, {
+      preloadedHistory,
+      isNewConversation,
+    });
+
+    // Non-blocking activity tracking so daily XP/streak writes never add latency to chat replies.
+    void recordPracticeActivity(userId, row.language, {
       messagesCount: 1,
       spokenSec: body.viaVoice ? 15 : 0,
       lessonsCompleted: result.lessonCompleted ? 1 : 0,
     }).catch((err) => console.warn("recordPracticeActivity(message) failed:", err));
-    if (result.lessonCompleted && row.topicId) await checkTopicCompleted(row.topicId);
-    await db.delete(conversationDraft).where(eq(conversationDraft.conversationId, row.id));
+    if (result.lessonCompleted && row.topicId) {
+      void checkTopicCompleted(row.topicId).catch((err) => console.warn("checkTopicCompleted failed:", err));
+    }
+
     return c.json({
       conversation: serializeConversation(result.conversation),
       userMessage: await serializeMessage(result.userMessage),
@@ -843,10 +855,17 @@ export const tutorRoutes = new Hono<AuthEnv>()
   .post("/hint", hintLimit, async (c) => {
     const userId = c.get("user").id;
     const { text, lastMessage, isAiFriend } = await parseBody(c, hintSchema);
+    if (text.trim().length < 4) return c.json({ hint: null, annotations: [] });
     const profile = await getProfile(userId);
     // "Suggest a reply" off: no live tips while typing.
     if (!profile.suggestReplies) return c.json({ hint: null, annotations: [] });
-    const result = await generateTypingHint(text, profile, lastMessage, { isAiFriend });
-    return c.json({ hint: result.hint, annotations: result.annotations });
+    try {
+      const result = await generateTypingHint(text, profile, lastMessage, { isAiFriend });
+      return c.json({ hint: result.hint, annotations: result.annotations });
+    } catch (err) {
+      // Typing hints are strictly best-effort; never surface transient AI timeouts as 502s.
+      console.warn("generateTypingHint failed:", err instanceof Error ? err.message : String(err));
+      return c.json({ hint: null, annotations: [] });
+    }
   });
 
