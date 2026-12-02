@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -67,6 +69,7 @@ import com.zuno.ai.ui.components.AiFriendVoiceNoteBubble
 import com.zuno.ai.ui.components.AiFriendVoiceRecorderBar
 import com.zuno.ai.ui.components.AiFriendWordLookupCard
 import com.zuno.ai.ui.components.FreeTalkEmptyStarters
+import com.zuno.ai.ui.components.InComposerVoiceRecorder
 import com.zuno.ai.ui.components.PostCallKeyPhrasesCard
 import com.zuno.ai.ui.components.PracticeBridgeRow
 import com.zuno.ai.ui.components.TabbedIdeasLoadingCard
@@ -157,6 +160,7 @@ fun ChatScreen(
     isHomeFreeTalk: Boolean = false,
     typingHintAnnotations: List<TypingHintAnnotation> = emptyList(),
     savedNormalizedPhrases: Set<String> = emptySet(),
+    translatingMessageIds: Set<String> = emptySet(),
     pendingVoiceNote: VoiceNoteUi? = null,
     activeWordLookup: ActiveWordLookupUi? = null,
     activeVoiceNoteId: String? = null,
@@ -383,6 +387,7 @@ fun ChatScreen(
                                             }
                                         },
                                         translateSelected = isTranslationRevealed,
+                                        translateLoading = message.id in translatingMessageIds,
                                         onExplain = if (showExplainChip) ({ onExplain(message) }) else null,
                                         explainLabel = stringResource(R.string.aifriend_action_explain),
                                         contextNote = message.contextNote,
@@ -589,16 +594,7 @@ fun ChatScreen(
                 }
             }
 
-            if (supportsVoiceNotes && isRecordingVoiceNote) {
-                AiFriendVoiceRecorderBar(
-                    targetWord = recordingTargetWord,
-                    elapsedSec = recordingElapsedSec,
-                    liveBars = recordingLiveBars,
-                    onCancel = { onCancelVoiceNoteRecording?.invoke() },
-                    onSend = { onSendVoiceNoteRecording?.invoke() },
-                    modifier = Modifier.padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s6),
-                )
-            } else if (isAiFriendChat && ideasCardOpen && pendingText == null) {
+            if (isAiFriendChat && !isRecordingVoiceNote && ideasCardOpen && pendingText == null) {
                 val prompts = aiFriendIdeas
                 if (prompts != null && (prompts.answers.isNotEmpty() || prompts.followUps.isNotEmpty() || prompts.questions.isNotEmpty())) {
                     ZunoTabbedCoachCard(
@@ -616,10 +612,11 @@ fun ChatScreen(
                     )
                 } else if (aiFriendIdeasLoading) {
                     TabbedIdeasLoadingCard(
+                        onDismiss = { ideasCardOpen = false },
                         modifier = Modifier.padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s6),
                     )
                 }
-            } else if (!isAiFriendChat && !isHomeFreeTalk && latestSuggestedReplies.isNotEmpty() && pendingText == null) {
+            } else if (!isAiFriendChat && !isHomeFreeTalk && !isRecordingVoiceNote && latestSuggestedReplies.isNotEmpty() && pendingText == null) {
                 ReplyIdeasStrip(
                     suggestions = latestSuggestedReplies,
                     languageLevelLabel = languageLevelLabel,
@@ -631,37 +628,47 @@ fun ChatScreen(
                 )
             }
 
-            ComposerFooter(
-                draft = composerDraft,
-                onDraftValueChange = {
-                    composerDraft = it
-                    onDraftChanged(it)
-                    onSaveDraft(it)
-                },
-                focusRequester = composerFocusRequester,
-                enabled = messages != null && pendingText == null && !isRecordingVoiceNote,
-                placeholder = placeholder,
-                typingHint = typingHint,
-                typingHintAnnotations = typingHintAnnotations,
-                drafts = drafts,
-                isAiFriendChat = isAiFriendChat,
-                ideasOpen = ideasCardOpen,
-                onToggleIdeas = {
-                    val next = !ideasCardOpen
-                    ideasCardOpen = next
-                    if (next) onRequestAiFriendIdeas?.invoke()
-                },
-                onAttach = onAttach,
-                onRemoveAttachment = onRemoveAttachment,
-                onRetryAttachment = onRetryAttachment,
-                onSend = { text ->
-                    ideasCardOpen = false
-                    onSend(text)
-                    composerDraft = ""
-                    onSaveDraft("")
-                },
-                onVoice = onStartVoice,
-            )
+            if (supportsVoiceNotes && isRecordingVoiceNote) {
+                InComposerVoiceRecorder(
+                    elapsedSec = recordingElapsedSec,
+                    liveBars = recordingLiveBars,
+                    onCancel = { onCancelVoiceNoteRecording?.invoke() },
+                    onSend = { onSendVoiceNoteRecording?.invoke() },
+                    modifier = Modifier.padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s8),
+                )
+            } else {
+                ComposerFooter(
+                    draft = composerDraft,
+                    onDraftValueChange = {
+                        composerDraft = it
+                        onDraftChanged(it)
+                        onSaveDraft(it)
+                    },
+                    focusRequester = composerFocusRequester,
+                    enabled = messages != null && pendingText == null,
+                    placeholder = placeholder,
+                    typingHint = typingHint,
+                    typingHintAnnotations = typingHintAnnotations,
+                    drafts = drafts,
+                    isAiFriendChat = isAiFriendChat,
+                    ideasOpen = ideasCardOpen,
+                    onToggleIdeas = {
+                        val next = !ideasCardOpen
+                        ideasCardOpen = next
+                        if (next) onRequestAiFriendIdeas?.invoke()
+                    },
+                    onAttach = onAttach,
+                    onRemoveAttachment = onRemoveAttachment,
+                    onRetryAttachment = onRetryAttachment,
+                    onSend = { text ->
+                        ideasCardOpen = false
+                        onSend(text)
+                        composerDraft = ""
+                        onSaveDraft("")
+                    },
+                    onVoice = onStartVoice,
+                )
+            }
         }
     }
 
@@ -675,6 +682,12 @@ fun ChatScreen(
             onListenPhrase = onListen,
             onSavePhrase = { phrase, translation ->
                 onSaveVocabPhrase?.invoke(phrase, translation)
+            },
+            onSaveAllPhrases = {
+                onSaveAllCallPhrases?.invoke(summaryMessage.callPhrases)
+                    ?: summaryMessage.callPhrases.forEach {
+                        onSaveVocabPhrase?.invoke(it.phrase, it.translation)
+                    }
             },
         )
     }
@@ -934,7 +947,8 @@ private fun ReplyIdeasStrip(
     }
 }
 
-/** `Chats · 12c` (`11078:13380`): Post-call coaching tips & saveable key phrases sheet. */
+/** `00e` / `AF-10 · 3` (`11202:14192`, `11297:4385`): Post-call Key phrases (`Save all`) + structured Coaching tips. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CallNotesSheet(
     message: Message,
@@ -944,6 +958,7 @@ private fun CallNotesSheet(
     onDismiss: () -> Unit,
     onListenPhrase: (String) -> Unit,
     onSavePhrase: (String, String) -> Unit,
+    onSaveAllPhrases: () -> Unit,
 ) {
     val durationText = message.callDurationSec?.let { sec -> "%02d:%02d".format(sec / 60, sec % 60) } ?: "00:00"
     val callKindTitle = stringResource(
@@ -970,15 +985,15 @@ private fun CallNotesSheet(
                 ) {
                     Text(
                         text = stringResource(R.string.call_notes_title),
-                        style = ZunoType.Headline,
+                        style = ZunoType.TitleMedium,
                         color = ZunoColors.TextPrimary,
                     )
                     ZunoIconButton(
                         icon = R.drawable.zuno_ic_t_x,
                         onClick = onDismiss,
-                        style = ZunoIconButtonStyle.Ghost,
+                        style = ZunoIconButtonStyle.Subtle,
                         size = ZunoIconButtonSize.Small,
-                        tint = ZunoColors.IconSecondary,
+                        tint = ZunoColors.IconPrimary,
                         contentDescription = stringResource(R.string.common_clear),
                     )
                 }
@@ -996,6 +1011,18 @@ private fun CallNotesSheet(
                     color = ZunoColors.TextSecondary,
                 )
             } else {
+                // 1. Key phrases card FIRST with `Save all`, speaker icon, and persisted `✓ Saved` / `+ Save`
+                if (message.callPhrases.isNotEmpty()) {
+                    PostCallKeyPhrasesCard(
+                        phrases = message.callPhrases,
+                        savedNormalizedPhrases = savedNormalizedPhrases,
+                        onListen = onListenPhrase,
+                        onToggleSave = onSavePhrase,
+                        onSaveAll = onSaveAllPhrases,
+                    )
+                }
+
+                // 2. Structured Coaching tips with inline highlighted phrase chips + explanation
                 if (message.callCoachingTips.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8)) {
                         Text(
@@ -1004,92 +1031,57 @@ private fun CallNotesSheet(
                             color = ZunoColors.TextSecondary,
                         )
                         message.callCoachingTips.forEach { tip ->
-                            Row(
+                            val fullTipPhrase = tip.segments.joinToString(" ") { it.text }
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .zunoGlassSubtle(
-                                        RoundedCornerShape(ZunoRadius.lg),
+                                        RoundedCornerShape(ZunoRadius.xxl),
                                         fillColor = ZunoColors.SurfaceDefault,
                                         borderBrush = SolidColor(ZunoColors.BorderSubtle),
                                     )
+                                    .clickable(role = Role.Button) { onListenPhrase(fullTipPhrase) }
                                     .padding(horizontal = ZunoSpace.s14, vertical = ZunoSpace.s12),
-                                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s10),
-                                verticalAlignment = Alignment.Top,
+                                verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
                             ) {
-                                ZunoIcon(
-                                    icon = R.drawable.zuno_ic_check_feedback,
-                                    size = 14.dp,
-                                    modifier = Modifier.padding(top = 2.dp),
-                                )
-                                Text(
-                                    text = tip,
-                                    style = ZunoType.BodySmall,
-                                    color = ZunoColors.TextPrimary,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if (message.callPhrases.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8)) {
-                        Text(
-                            text = stringResource(R.string.call_notes_phrases),
-                            style = ZunoType.LabelSmall,
-                            color = ZunoColors.TextSecondary,
-                        )
-                        message.callPhrases.forEach { item ->
-                            val isSaved = normalizeVocabPhraseKey(item.phrase) in savedNormalizedPhrases
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .zunoGlassSubtle(
-                                        RoundedCornerShape(ZunoRadius.lg),
-                                        fillColor = ZunoColors.SurfaceDefault,
-                                        borderBrush = SolidColor(ZunoColors.BorderSubtle),
-                                    )
-                                    .clickable(role = Role.Button) { onListenPhrase(item.phrase) }
-                                    .padding(horizontal = ZunoSpace.s14, vertical = ZunoSpace.s10),
-                                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s10),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
+                                    verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
                                 ) {
-                                    Text(
-                                        text = item.phrase,
-                                        style = ZunoType.BodyMediumStrong,
-                                        color = ZunoColors.TextPrimary,
-                                    )
-                                    if (item.translation.isNotBlank()) {
-                                        Text(
-                                            text = item.translation,
-                                            style = ZunoType.FootnoteRegular,
-                                            color = ZunoColors.TextSecondary,
-                                        )
+                                    tip.segments.forEach { seg ->
+                                        if (seg.highlight) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(ZunoRadius.sm))
+                                                    .background(ZunoColors.SurfaceStronger)
+                                                    .border(1.dp, ZunoColors.BorderStrong, RoundedCornerShape(ZunoRadius.sm))
+                                                    .padding(horizontal = ZunoSpace.s8, vertical = 2.dp),
+                                            ) {
+                                                Text(
+                                                    text = seg.text,
+                                                    style = ZunoType.BodySmall.copy(color = ZunoColors.TextPrimary),
+                                                )
+                                            }
+                                        } else {
+                                            Text(
+                                                text = seg.text,
+                                                style = ZunoType.BodyMediumStrong,
+                                                color = ZunoColors.TextPrimary,
+                                                modifier = Modifier.padding(vertical = 2.dp),
+                                            )
+                                        }
                                     }
                                 }
-                                ZunoChip(
-                                    label = if (isSaved) stringResource(R.string.aifriend_saved) else stringResource(R.string.chat_glossary_save),
-                                    leadingIcon = if (isSaved) R.drawable.zuno_ic_t_check_circle else R.drawable.zuno_ic_bookmark,
-                                    selected = isSaved,
-                                    onClick = { onSavePhrase(item.phrase, item.translation) },
+                                Text(
+                                    text = tip.explanation,
+                                    style = ZunoType.FootnoteRegular,
+                                    color = ZunoColors.TextSecondary,
                                 )
                             }
                         }
                     }
                 }
             }
-
-            ZunoButton(
-                label = stringResource(R.string.common_done),
-                onClick = onDismiss,
-                variant = ZunoButtonVariant.Primary,
-                size = ZunoButtonSize.Large,
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
     }
 }

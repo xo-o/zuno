@@ -339,8 +339,22 @@ class UpdatedDesignsModelsTest {
                 "isVideo": true,
                 "tipsCount": 2,
                 "coachingTips": [
-                  "Try saying “¿Me pones un café?” when ordering casually.",
-                  "Use “un café caliente” for masculine agreement."
+                  {
+                    "segments": [
+                      { "text": "¿Me pones", "highlight": false },
+                      { "text": "un café…", "highlight": true },
+                      { "text": "?", "highlight": false }
+                    ],
+                    "explanation": "Try saying “¿Me pones un café?” when ordering casually."
+                  },
+                  {
+                    "segments": [
+                      { "text": "un", "highlight": true },
+                      { "text": "café", "highlight": false },
+                      { "text": "caliente", "highlight": true }
+                    ],
+                    "explanation": "Use “un café caliente” for masculine agreement."
+                  }
                 ],
                 "phrases": [
                   { "phrase": "para llevar", "translation": "to go" }

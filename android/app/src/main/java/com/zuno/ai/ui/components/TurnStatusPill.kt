@@ -65,8 +65,8 @@ import kotlin.math.exp
 import kotlin.math.sin
 
 /**
- * All live voice turn states for `ZunoTurnStatusPill` (`V5B · All 6 States`, `7406:13028`),
- * plus `Muted` when the learner mutes their microphone.
+ * All 9 live states from Figma `Live Waveform Pill` (`11024:13959`):
+ * `Speaking`, `Listening`, `Talking`, `Thinking`, `Loading`, `Error`, `Write`, `Muted`, `Paused`.
  */
 enum class TurnPillState {
     Speaking,
@@ -75,7 +75,9 @@ enum class TurnPillState {
     Thinking,
     Loading,
     Error,
+    Write,
     Muted,
+    Paused,
 }
 
 private enum class TurnPillGlyph {
@@ -83,7 +85,9 @@ private enum class TurnPillGlyph {
     Thinking,
     Loading,
     Error,
+    Write,
     Muted,
+    Paused,
 }
 
 private fun TurnPillState.glyph(): TurnPillGlyph = when (this) {
@@ -91,7 +95,9 @@ private fun TurnPillState.glyph(): TurnPillGlyph = when (this) {
     TurnPillState.Thinking -> TurnPillGlyph.Thinking
     TurnPillState.Loading -> TurnPillGlyph.Loading
     TurnPillState.Error -> TurnPillGlyph.Error
+    TurnPillState.Write -> TurnPillGlyph.Write
     TurnPillState.Muted -> TurnPillGlyph.Muted
+    TurnPillState.Paused -> TurnPillGlyph.Paused
 }
 
 /**
@@ -149,6 +155,8 @@ fun ZunoTurnPillRow(
     audioLevel: () -> Float,
     modifier: Modifier = Modifier,
     userAudioLevel: () -> Float = audioLevel,
+    primaryTextOverride: String? = null,
+    secondaryTextOverride: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
     Box(
@@ -160,22 +168,24 @@ fun ZunoTurnPillRow(
             speakerName = speakerName,
             audioLevel = audioLevel,
             userAudioLevel = userAudioLevel,
+            primaryTextOverride = primaryTextOverride,
+            secondaryTextOverride = secondaryTextOverride,
             onClick = onClick,
         )
     }
 }
 
 /**
- * Live Waveform Pill (`7406:13028` · V5B · All 6 States):
+ * Live Waveform Pill (`11024:13959` · All 9 States):
  * - **Speaking**: 5-bar green (`#4ADE80`) animated waveform + `"{Name} speaking · Speak to interrupt"`
  * - **Listening**: 5-bar blue (`#60A5FA`) subtle breathing waveform + `"Listening · Speak anytime"`
  * - **Talking**: 5-bar blue (`#60A5FA`) high-energy waveform + `border/strong` + `"Hearing you…"`
  * - **Thinking**: 3-dot animated thinking wave + `"Thinking…"`
  * - **Loading**: rotating sweep-gradient spinner + `"Loading voice…"`
  * - **Error**: red tinted surface/border + alert icon + `"Connection lost"`
+ * - **Write**: pencil icon + `"Write mode · Type your reply"` (or stage-specific override)
  * - **Muted**: mic-off icon + `"Muted · Tap mic to unmute"`
- *
- * Smoothly interpolates bar heights, waveform colors, pill border/background, and width across states.
+ * - **Paused**: pause bars glyph + `"Paused · Progress saved"`
  */
 @Composable
 fun ZunoTurnStatusPill(
@@ -184,16 +194,18 @@ fun ZunoTurnStatusPill(
     audioLevel: () -> Float,
     modifier: Modifier = Modifier,
     userAudioLevel: () -> Float = audioLevel,
+    primaryTextOverride: String? = null,
+    secondaryTextOverride: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val bgColor by animateColorAsState(
-        targetValue = if (state == TurnPillState.Error) ZunoColors.DangerSurface else ZunoColors.SurfaceDefault,
+        targetValue = if (state == TurnPillState.Error) ZunoColors.SurfaceDangerSubtle else ZunoColors.SurfaceDefault,
         animationSpec = tween(240),
         label = "turnPillBg",
     )
     val borderColor by animateColorAsState(
         targetValue = when (state) {
-            TurnPillState.Error -> ZunoColors.DangerBorder
+            TurnPillState.Error -> ZunoColors.BorderDangerSubtle
             TurnPillState.Talking -> ZunoColors.BorderStrong
             else -> ZunoColors.BorderDefault
         },
@@ -201,14 +213,18 @@ fun ZunoTurnStatusPill(
         label = "turnPillBorder",
     )
 
-    val a11yLabel = when (state) {
+    val a11yLabel = primaryTextOverride?.let { p ->
+        secondaryTextOverride?.let { s -> "$p $s" } ?: p
+    } ?: when (state) {
         TurnPillState.Speaking -> "${stringResource(R.string.voice_pill_speaking, speakerName)} ${stringResource(R.string.voice_pill_speak_interrupt)}"
         TurnPillState.Listening -> "${stringResource(R.string.voice_pill_listening)} ${stringResource(R.string.voice_pill_speak_anytime)}"
         TurnPillState.Talking -> stringResource(R.string.voice_pill_hearing_you)
         TurnPillState.Thinking -> stringResource(R.string.voice_pill_thinking)
         TurnPillState.Loading -> stringResource(R.string.voice_pill_loading)
         TurnPillState.Error -> stringResource(R.string.voice_pill_error)
+        TurnPillState.Write -> "Write mode · Type your reply"
         TurnPillState.Muted -> "${stringResource(R.string.voice_pill_muted)} ${stringResource(R.string.voice_pill_tap_unmute)}"
+        TurnPillState.Paused -> "Paused"
     }
 
     Row(
@@ -254,39 +270,48 @@ fun ZunoTurnStatusPill(
                     size = 14.dp,
                     tint = ZunoColors.TextDanger,
                 )
+                TurnPillGlyph.Write -> ZunoIcon(
+                    icon = R.drawable.zuno_ic_t_pencil,
+                    size = 14.dp,
+                    tint = ZunoColors.IconSecondary,
+                )
                 TurnPillGlyph.Muted -> ZunoIcon(
                     icon = R.drawable.zuno_ic_mic_off,
                     size = 14.dp,
                     tint = ZunoColors.IconTertiary,
                 )
+                TurnPillGlyph.Paused -> PillPausedGlyph()
             }
         }
 
         AnimatedContent(
-            targetState = state to speakerName,
+            targetState = Triple(state, speakerName, primaryTextOverride to secondaryTextOverride),
             transitionSpec = {
                 fadeIn(tween(180)).togetherWith(fadeOut(tween(130)))
             },
             label = "turnPillLabel",
-        ) { (animState, animSpeaker) ->
-            val animPrimaryText = when (animState) {
+        ) { (animState, animSpeaker, overrides) ->
+            val animPrimaryText = overrides.first ?: when (animState) {
                 TurnPillState.Speaking -> stringResource(R.string.voice_pill_speaking, animSpeaker)
                 TurnPillState.Listening -> stringResource(R.string.voice_pill_listening)
                 TurnPillState.Talking -> stringResource(R.string.voice_pill_hearing_you)
                 TurnPillState.Thinking -> stringResource(R.string.voice_pill_thinking)
                 TurnPillState.Loading -> stringResource(R.string.voice_pill_loading)
                 TurnPillState.Error -> stringResource(R.string.voice_pill_error)
+                TurnPillState.Write -> "Write mode"
                 TurnPillState.Muted -> stringResource(R.string.voice_pill_muted)
+                TurnPillState.Paused -> "Paused"
             }
-            val animSecondaryText = when (animState) {
+            val animSecondaryText = overrides.second ?: when (animState) {
                 TurnPillState.Speaking -> stringResource(R.string.voice_pill_speak_interrupt)
                 TurnPillState.Listening -> stringResource(R.string.voice_pill_speak_anytime)
+                TurnPillState.Write -> "· Type your reply"
                 TurnPillState.Muted -> stringResource(R.string.voice_pill_tap_unmute)
                 else -> null
             }
             val animPrimaryColor = when (animState) {
                 TurnPillState.Error -> ZunoColors.TextDanger
-                TurnPillState.Muted -> ZunoColors.TextSecondary
+                TurnPillState.Muted, TurnPillState.Paused -> ZunoColors.TextSecondary
                 else -> ZunoColors.TextPrimary
             }
             Row(
@@ -300,7 +325,7 @@ fun ZunoTurnStatusPill(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (animSecondaryText != null) {
+                if (!animSecondaryText.isNullOrBlank()) {
                     Text(
                         text = animSecondaryText,
                         style = ZunoType.FootnoteRegular,
@@ -311,6 +336,30 @@ fun ZunoTurnStatusPill(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PillPausedGlyph() {
+    Canvas(modifier = Modifier.size(14.dp)) {
+        val barW = 2.4.dp.toPx()
+        val barH = 9.5.dp.toPx()
+        val top = (size.height - barH) / 2f
+        val gap = 3.2.dp.toPx()
+        val startX = (size.width - (barW * 2f + gap)) / 2f
+        val corner = CornerRadius(barW / 2f, barW / 2f)
+        drawRoundRect(
+            color = ZunoColors.IconSecondary,
+            topLeft = Offset(startX, top),
+            size = Size(barW, barH),
+            cornerRadius = corner,
+        )
+        drawRoundRect(
+            color = ZunoColors.IconSecondary,
+            topLeft = Offset(startX + barW + gap, top),
+            size = Size(barW, barH),
+            cornerRadius = corner,
+        )
     }
 }
 

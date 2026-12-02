@@ -288,11 +288,12 @@ export const topicRoutes = new Hono<AuthEnv>()
         totalLessons: ordered.length,
         shareUrl: topicShareUrlOf(row),
         alreadySaved: myTopicIds.has(row.id) || savedSourceIds.has(row.id),
-        lessons: ordered.map((l) => ({
+        lessons: ordered.map((l, idx) => ({
           position: l.position,
           title: l.title,
           translation: l.translation,
           objective: l.objective,
+          estimatedMinutes: idx % 3 === 0 ? 4 : 5,
         })),
       };
     });
@@ -343,6 +344,7 @@ export const topicRoutes = new Hono<AuthEnv>()
             title: l.title,
             translation: l.translation,
             objective: l.objective,
+            estimatedMinutes: idx % 3 === 0 ? 4 : 5,
           })),
         },
       });
@@ -381,11 +383,12 @@ export const topicRoutes = new Hono<AuthEnv>()
         shareUrl: topicShareUrlOf(row),
         alreadySaved: Boolean(existing),
         savedTopicId: existing?.id ?? null,
-        lessons: ordered.map((l) => ({
+        lessons: ordered.map((l, idx) => ({
           position: l.position,
           title: l.title,
           translation: l.translation,
           objective: l.objective,
+          estimatedMinutes: idx % 3 === 0 ? 4 : 5,
         })),
       },
     });

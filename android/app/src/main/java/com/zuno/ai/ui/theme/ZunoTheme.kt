@@ -61,10 +61,31 @@ object ZunoColors {
     // Primitives — Red & Warm Accents
     val Red300 = Color(0xFFFF8B8B)
     val Red500 = Color(0xFFD15555)
+    val RedAlpha14 = Color(0x24D15555) // 14%
+    val RedAlpha32 = Color(0x52FF8B8B) // 32%
     val Coral400 = Color(0xFFF87171)
     val CoralAlpha12 = Color(0x1FF87171) // 12%
     val Amber400 = Color(0xFFFBBF24)
     val Teal400 = Color(0xFF14C8B4)
+
+    // Primitives — Glow & Accent Palette (Figma `Primitives`)
+    val Blue200 = Color(0xFF9EC9FF)
+    val Blue400 = Color(0xFF6E8BFF)
+    val Blue500 = Color(0xFF3D6BFF)
+    val Blue900 = Color(0xFF1B2F86)
+    val Indigo900 = Color(0xFF262A7A)
+    val Violet300 = Color(0xFFB48CFF)
+    val Violet500 = Color(0xFF7A5CFF)
+    val Violet900 = Color(0xFF2B2068)
+    val Lilac200 = Color(0xFFE3B2FF)
+    val Pink200 = Color(0xFFFFB9D9)
+    val Cyan200 = Color(0xFF86E3FF)
+    val Slate200 = Color(0xFFE3ECF7)
+    val Slate300 = Color(0xFFB8C6DA)
+    val Slate400 = Color(0xFF8FA8C8)
+    val Slate600 = Color(0xFF5B6B82)
+    val Slate800 = Color(0xFF36414F)
+    val CoolGray300 = Color(0xFFB4B4BE)
 
     // Primitives — Pure Black / White
     val White = Color(0xFFFFFFFF)
@@ -135,18 +156,75 @@ object ZunoColors {
 
     // Danger (destructive confirm, "Delete" menu item, Error status pill)
     val SurfaceDanger = Red500
+    val SurfaceDangerSubtle = RedAlpha14
+    val BorderDangerSubtle = RedAlpha32
     val TextDanger = Red300
-    val DangerSurface = Color(0x24D15555) // rgba(209,85,85,0.14)
-    val DangerBorder = Color(0x52FF8B8B) // rgba(255,139,139,0.32)
+    val DangerSurface = SurfaceDangerSubtle
+    val DangerBorder = BorderDangerSubtle
 
-    // Glow
+    // Glow (default Mono mode; all 5 Figma Glow modes exposed via ZunoGlowPalettes)
     val GlowDeep = Gray4
     val GlowBase = Gray7
     val GlowAccent = Gray9
     val GlowHighlight = Gray11
-    val GlowOrbTop = Color(0xFFFFFFFF)
-    val GlowOrbBottom = Color(0xFFB4B4BE)
+    val GlowOrbTop = White
+    val GlowOrbBottom = CoolGray300
     val GlowOrbRim = Color(0x8FFFFFFF)
+}
+
+@Immutable
+data class ZunoGlowPalette(
+    val deep: Color,
+    val base: Color,
+    val accent: Color,
+    val highlight: Color,
+    val orbTop: Color,
+    val orbBottom: Color,
+    val orbRim: Color = ZunoColors.GlowOrbRim,
+)
+
+/** All 5 modes from Figma's `Glow` variable collection (`Mono`, `Cobalt`, `Aurora`, `Dusk`, `Mist`). */
+object ZunoGlowPalettes {
+    val Mono = ZunoGlowPalette(
+        deep = ZunoColors.Gray4,
+        base = ZunoColors.Gray7,
+        accent = ZunoColors.Gray9,
+        highlight = ZunoColors.Gray11,
+        orbTop = ZunoColors.White,
+        orbBottom = ZunoColors.CoolGray300,
+    )
+    val Cobalt = ZunoGlowPalette(
+        deep = ZunoColors.Blue900,
+        base = ZunoColors.Blue500,
+        accent = ZunoColors.Blue400,
+        highlight = ZunoColors.Blue200,
+        orbTop = ZunoColors.Slate200,
+        orbBottom = ZunoColors.Blue200,
+    )
+    val Aurora = ZunoGlowPalette(
+        deep = ZunoColors.Indigo900,
+        base = ZunoColors.Blue500,
+        accent = ZunoColors.Violet300,
+        highlight = ZunoColors.Cyan200,
+        orbTop = ZunoColors.Cyan200,
+        orbBottom = ZunoColors.Violet300,
+    )
+    val Dusk = ZunoGlowPalette(
+        deep = ZunoColors.Violet900,
+        base = ZunoColors.Violet500,
+        accent = ZunoColors.Lilac200,
+        highlight = ZunoColors.Pink200,
+        orbTop = ZunoColors.Pink200,
+        orbBottom = ZunoColors.Lilac200,
+    )
+    val Mist = ZunoGlowPalette(
+        deep = ZunoColors.Slate800,
+        base = ZunoColors.Slate600,
+        accent = ZunoColors.Slate400,
+        highlight = ZunoColors.Slate300,
+        orbTop = ZunoColors.Slate200,
+        orbBottom = ZunoColors.Slate300,
+    )
 }
 
 object ZunoSpace {

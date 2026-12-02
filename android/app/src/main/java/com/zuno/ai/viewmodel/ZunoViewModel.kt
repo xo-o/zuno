@@ -964,6 +964,11 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         api.deleteTopic(id)
         _topics.update { state -> state.copy(items = state.items?.filterNot { it.id == id }) }
         _topicDetails.update { it - id }
+        _previewTopics.update { map ->
+            map.mapValues { (_, v) ->
+                if (v.items?.savedTopicId == id) Loadable(v.items.copy(alreadySaved = false, savedTopicId = null)) else v
+            }
+        }
         refreshRecent()
     }
 

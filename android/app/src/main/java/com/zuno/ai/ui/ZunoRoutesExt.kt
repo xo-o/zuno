@@ -1185,6 +1185,7 @@ internal fun ChatRouteHost(
 
     // AI Friend interactive learning states (strictly scoped to isAiFriendChat)
     var wordLookup by remember(conversationId) { mutableStateOf<ActiveWordLookupUi?>(null) }
+    var translatingMessageIds by remember(conversationId) { mutableStateOf<Set<String>>(emptySet()) }
     var explainSheet by remember(conversationId) { mutableStateOf<AiFriendExplainUiState?>(null) }
     var ideasPrompts by remember(conversationId, lastAssistantMsg?.id) { mutableStateOf<CoachPrompts?>(null) }
     var ideasLoading by remember(conversationId, lastAssistantMsg?.id) { mutableStateOf(false) }
@@ -1357,6 +1358,7 @@ internal fun ChatRouteHost(
         isAiFriendChat = isAiFriendChat,
         isHomeFreeTalk = isHomeFreeTalk,
         savedNormalizedPhrases = chat?.savedNormalizedPhrases.orEmpty(),
+        translatingMessageIds = translatingMessageIds,
         pendingVoiceNote = chat?.pendingVoiceNote,
         activeWordLookup = wordLookup,
         activeVoiceNoteId = activeUrlKey,
@@ -1368,8 +1370,15 @@ internal fun ChatRouteHost(
         aiFriendIdeas = ideasPrompts,
         aiFriendIdeasLoading = ideasLoading,
         onRequestTranslation = { msg ->
-            scope.launch {
-                zunoViewModel.translateMessage(conversationId, msg.id)
+            if (msg.id !in translatingMessageIds) {
+                translatingMessageIds = translatingMessageIds + msg.id
+                scope.launch {
+                    try {
+                        zunoViewModel.translateMessage(conversationId, msg.id)
+                    } finally {
+                        translatingMessageIds = translatingMessageIds - msg.id
+                    }
+                }
             }
         },
         onWordTapLookup = { msgId, word, range, sentence ->
@@ -1434,6 +1443,10 @@ internal fun ChatRouteHost(
     )
 
     explainSheet?.let { sheet ->
+        val topicSuffix = conversation?.title
+            ?.takeIf { it.isNotBlank() && !it.equals("Free Talk", ignoreCase = true) }
+            ?.let { " · $it" }
+            .orEmpty()
         AiFriendExplainSheet(
             sourceText = sheet.message.text,
             sourceTranslation = sheet.message.translation,
@@ -1445,6 +1458,8 @@ internal fun ChatRouteHost(
             onListenSlow = speakSlow,
             onSavePhrase = savePhrase,
             onDismiss = { explainSheet = null },
+            tutorName = if (isHomeFreeTalk) "Zuno" else chatTutor.displayName,
+            contextSubtitle = "$chatLangLevelLabel$topicSuffix",
         )
     }
 }

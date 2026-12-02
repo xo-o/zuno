@@ -119,6 +119,7 @@ fun ZunoAssistantBubble(
     onListenSlow: (() -> Unit)? = null,
     onTranslate: (() -> Unit)? = null,
     translateSelected: Boolean = false,
+    translateLoading: Boolean = false,
     onExplain: (() -> Unit)? = null,
     onListenGlossary: ((String) -> Unit)? = null,
     onSaveGlossary: ((String) -> Unit)? = null,
@@ -282,10 +283,10 @@ fun ZunoAssistantBubble(
                 onListenSlow?.let { ZunoChip(listenSlowLabel, it, leadingIcon = R.drawable.zuno_ic_rotate_ccw_secondary) }
                 onTranslate?.let {
                     ZunoChip(
-                        label = translateLabel,
-                        onClick = it,
+                        label = if (translateLoading) "Translating…" else translateLabel,
+                        onClick = { if (!translateLoading) it() },
                         leadingIcon = R.drawable.zuno_ic_languages,
-                        selected = translateSelected,
+                        selected = translateSelected || translateLoading,
                     )
                 }
                 onExplain?.let { ZunoChip(explainLabel, it, leadingIcon = explainIcon) }

@@ -528,6 +528,7 @@ data class DiscoverTopicLesson(
     val title: String,
     val translation: String,
     val objective: String,
+    val estimatedMinutes: Int = 5,
 )
 
 data class DiscoverTopic(
@@ -810,6 +811,11 @@ fun normalizeVocabPhraseKey(raw: String): String =
         .trim()
         .lowercase()
 
+data class CallCoachingTip(
+    val segments: List<ExplainSentenceSegment>,
+    val explanation: String,
+)
+
 data class Message(
     val id: String,
     val isUser: Boolean,
@@ -825,7 +831,7 @@ data class Message(
     val callIsVideo: Boolean = false,
     val callIsFreeTalk: Boolean = false,
     val callTipsCount: Int = 0,
-    val callCoachingTips: List<String> = emptyList(),
+    val callCoachingTips: List<CallCoachingTip> = emptyList(),
     val callPhrases: List<CallNotePhrase> = emptyList(),
     val suggestedReplies: List<SuggestedReply> = emptyList(),
     /** "praise" | "correction" | "none". */
@@ -1192,6 +1198,7 @@ internal fun JSONObject.toDiscoverTopic() = DiscoverTopic(
             title = it.optString("title"),
             translation = it.optString("translation"),
             objective = it.optString("objective"),
+            estimatedMinutes = it.optInt("estimatedMinutes", if (it.optInt("position", 1) % 3 == 1) 4 else 5),
         )
     }.orEmpty(),
 )
@@ -1436,7 +1443,15 @@ internal fun JSONObject.toMessage(): Message {
     val glossary = optJSONArray("glossary")
     val meta = optJSONObject("metadata")
     val coachingTips = meta?.optJSONArray("coachingTips")?.let { arr ->
-        List(arr.length()) { arr.optString(it).trim() }.filter { it.isNotBlank() }
+        List(arr.length()) { idx ->
+            val obj = arr.optJSONObject(idx) ?: return@List null
+            val segs = obj.optJSONArray("segments")?.objects()?.mapNotNull { seg ->
+                val t = seg.optString("text").trim()
+                if (t.isNotBlank()) ExplainSentenceSegment(t, seg.optBoolean("highlight", false)) else null
+            }.orEmpty()
+            val exp = obj.optString("explanation").trim()
+            if (segs.isNotEmpty() && exp.isNotBlank()) CallCoachingTip(segs, exp) else null
+        }.filterNotNull()
     }.orEmpty()
     val callPhrases = meta?.optJSONArray("phrases")?.objects()?.mapNotNull { obj ->
         val p = obj.optString("phrase").trim()

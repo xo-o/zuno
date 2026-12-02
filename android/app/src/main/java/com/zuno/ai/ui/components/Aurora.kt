@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalInspectionMode
+import com.zuno.ai.ui.theme.ZunoColors
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cbrt
@@ -149,7 +150,7 @@ private fun normalizeStops(colors: List<Color>): List<Color> {
     return when {
         stops.size >= 2 -> stops
         stops.size == 1 -> listOf(stops[0], stops[0])
-        else -> listOf(Color(0xFF5227FF), Color(0xFF7CFF67))
+        else -> listOf(ZunoColors.Violet500, ZunoColors.Emerald400)
     }
 }
 

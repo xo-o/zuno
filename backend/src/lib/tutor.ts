@@ -1569,8 +1569,21 @@ export async function evaluatePronunciationVoiceNote(options: {
   });
 }
 
-const callCoachingNotesSchema = z.object({
-  coachingTips: z.array(z.string().trim().min(1).max(160)).max(3),
+export const callCoachingTipSchema = z.object({
+  segments: z
+    .array(
+      z.object({
+        text: z.string().trim().min(1).max(60),
+        highlight: z.boolean().default(false),
+      }),
+    )
+    .min(1)
+    .max(10),
+  explanation: z.string().trim().min(1).max(160),
+});
+
+export const callCoachingNotesSchema = z.object({
+  coachingTips: z.array(callCoachingTipSchema).max(3),
   phrases: z
     .array(
       z.object({
@@ -1623,7 +1636,9 @@ export async function generateCallCoachingNotes(options: {
   return generateJson({
     system: [
       `You are a concise, encouraging ${target} language coach reviewing a completed voice call between a CEFR ${options.profile.level} learner (native ${native}) and ${options.tutorName}.`,
-      `"coachingTips": 1 to 3 crisp, actionable coaching takeaways in ${explain} (max 140 chars each), quoting exact ${target} phrases from the call (e.g. praising natural phrasing, suggesting a more natural way to express something the learner tried, or fixing one clear slip). Return [] if the call had no meaningful learner speech.`,
+      `"coachingTips": 1 to 3 crisp, actionable coaching cards from the call (return [] if the call had no meaningful learner speech). Each card has:`,
+      `  • "segments": ordered tokens forming a short model ${target} phrase or correction (2–8 tokens), setting "highlight": true ONLY on the 1–2 key target words/chunks to emphasize as pills (e.g. [{text:"¿Me pones",highlight:false},{text:"un café…",highlight:true},{text:"?",highlight:false}] or [{text:"un",highlight:true},{text:"café",highlight:false},{text:"caliente",highlight:true}]).`,
+      `  • "explanation": 1 crisp takeaway line in ${explain} (max 140 chars, e.g. "Natural phrasing — warmer and more idiomatic." or "Gender agreement — use masculine un with café.").`,
       `"phrases": up to 4 clean, self-contained ${target} vocabulary words or everyday expressions from the call worth saving as flashcards, each with a concise ${native} "translation". Exclude fillers, disfluencies, fragments, and meta-talk.`,
       `"title": ${
         options.needsTitle

@@ -545,6 +545,11 @@ export type TypingHintAnnotation = {
   explanation: string;
 };
 
+export type CallCoachingTip = {
+  segments: Array<{ text: string; highlight: boolean }>;
+  explanation: string;
+};
+
 export type VoiceNoteMetadata = {
   storageKey: string;
   mimeType: string;

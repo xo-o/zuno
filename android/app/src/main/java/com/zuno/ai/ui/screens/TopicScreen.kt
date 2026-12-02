@@ -368,11 +368,18 @@ fun CommunityTopicPreviewScreen(
                 ZunoListGroup {
                     val previewBadge = stringResource(R.string.topics_preview_row_badge)
                     item.lessons.forEachIndexed { index, lesson ->
+                        val isSavedFirst = item.alreadySaved && index == 0
+                        val rowStatus = if (isSavedFirst) LessonStatus.Current else LessonStatus.Upcoming
+                        val rowMeta = when {
+                            isSavedFirst -> "Up next · ~${lesson.estimatedMinutes} min"
+                            item.alreadySaved -> "~${lesson.estimatedMinutes} min"
+                            else -> previewBadge
+                        }
                         ZunoLessonRow(
                             number = lesson.position,
                             title = lesson.title,
-                            status = LessonStatus.Upcoming,
-                            meta = previewBadge,
+                            status = rowStatus,
+                            meta = rowMeta,
                             showDivider = index > 0,
                             onClick = { if (!busy) onAddOrOpen(item) },
                         )

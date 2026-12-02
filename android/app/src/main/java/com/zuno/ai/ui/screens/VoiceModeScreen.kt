@@ -90,8 +90,10 @@ import com.zuno.ai.data.WordLookupResult
 import com.zuno.ai.data.normalizeVocabPhraseKey
 import com.zuno.ai.ui.components.AiFriendWordLookupCard
 import com.zuno.ai.ui.components.LessonInlineComposer
+import com.zuno.ai.ui.components.ZunoClozePromptBubble
 import com.zuno.ai.ui.components.ZunoIconButton
 import com.zuno.ai.ui.components.ZunoIconButtonStyle
+import com.zuno.ai.ui.components.ZunoScramblePromptBubble
 import com.zuno.ai.data.WritingEvalUi
 import com.zuno.ai.model.ChatMessage
 import com.zuno.ai.model.Speaker
@@ -647,43 +649,24 @@ private fun PortraitVoiceCallBody(
                                 }
                             }
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                    ZunoTurnPillRow(
-                                        state = if (quietInputOpen) TurnPillState.Muted else turnPillState,
-                                        speakerName = displaySpeakerName,
-                                        audioLevel = level,
-                                        userAudioLevel = userAudioLevel,
-                                        onClick = {
-                                            if (quietInputOpen) {
-                                                quietInputOpen = false
-                                                onToggleQuietMode?.invoke(false)
-                                            } else {
-                                                when (turnPillState) {
-                                                    TurnPillState.Speaking -> onInterrupt()
-                                                    TurnPillState.Muted -> onToggleMute()
-                                                    else -> Unit
-                                                }
-                                            }
-                                        },
-                                    )
-                                }
-                                ZunoIconButton(
-                                    icon = R.drawable.zuno_ic_keyboard,
-                                    onClick = {
-                                        val next = !quietInputOpen
-                                        quietInputOpen = next
-                                        onToggleQuietMode?.invoke(next)
-                                    },
-                                    style = if (quietInputOpen) ZunoIconButtonStyle.Strong else ZunoIconButtonStyle.Subtle,
-                                    size = ZunoIconButtonSize.Small,
-                                    contentDescription = "Type reply",
-                                )
-                            }
+                            ZunoTurnPillRow(
+                                state = if (quietInputOpen) TurnPillState.Write else turnPillState,
+                                speakerName = displaySpeakerName,
+                                audioLevel = level,
+                                userAudioLevel = userAudioLevel,
+                                onClick = {
+                                    if (quietInputOpen) {
+                                        quietInputOpen = false
+                                        onToggleQuietMode?.invoke(false)
+                                    } else {
+                                        when (turnPillState) {
+                                            TurnPillState.Speaking -> onInterrupt()
+                                            TurnPillState.Muted -> onToggleMute()
+                                            else -> Unit
+                                        }
+                                    }
+                                },
+                            )
 
                             if (quietInputOpen) {
                                 LessonInlineComposer(
@@ -824,12 +807,22 @@ private fun PortraitVoiceCallBody(
         }
 
         ZunoCallControlsBar(
-            isMuted = isMuted,
+            isMuted = isMuted || quietInputOpen,
             isCameraOn = isCameraOn,
             isSpeakerOn = isSpeakerOn,
-            isCaptionsOn = captionsOn,
+            isCaptionsOn = if (captionsOn) quietInputOpen else false,
             cameraAvailable = !isAudioOnly,
-            onToggleMute = onToggleMute,
+            endCallLabel = if (quietInputOpen) "End" else stringResource(R.string.voice_end_call),
+            rightSlotIcon = if (captionsOn) R.drawable.zuno_ic_keyboard else R.drawable.zuno_ic_captions,
+            rightSlotContentDescription = if (captionsOn) "Type reply" else null,
+            onToggleMute = {
+                if (quietInputOpen) {
+                    quietInputOpen = false
+                    onToggleQuietMode?.invoke(false)
+                } else {
+                    onToggleMute()
+                }
+            },
             onToggleCamera = {
                 if (isAudioOnly) {
                     showAudioOnlyHint = true
@@ -839,7 +832,15 @@ private fun PortraitVoiceCallBody(
             },
             onEndCall = onEnd,
             onToggleSpeaker = onToggleSpeaker,
-            onToggleCaptions = onToggleCaptions,
+            onToggleCaptions = {
+                if (captionsOn) {
+                    val next = !quietInputOpen
+                    quietInputOpen = next
+                    onToggleQuietMode?.invoke(next)
+                } else {
+                    onToggleCaptions()
+                }
+            },
         )
     }
 }
@@ -1807,6 +1808,30 @@ private fun LessonConversationAndCoach(
                 }
             }
 
+            // `UC-03` Cloze & `UC-04` Scramble dedicated prompt bubbles with V2 dashed Word Placeholder slots
+            when (val stageCard = lessonStage?.card) {
+                is LessonCardUi.ClozeCard -> if (stageCard.template.isNotBlank()) {
+                    item(key = "cloze_prompt_card") {
+                        ZunoClozePromptBubble(
+                            template = stageCard.template,
+                            translation = stageCard.translation,
+                            filledValue = draftText.trim(),
+                        )
+                    }
+                }
+                is LessonCardUi.WordOrderCard -> {
+                    item(key = "scramble_prompt_card") {
+                        val tokens = draftText.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+                        ZunoScramblePromptBubble(
+                            template = stageCard.template,
+                            tilesCount = stageCard.tiles.size,
+                            assembledTokens = tokens,
+                        )
+                    }
+                }
+                else -> Unit
+            }
+
             if (rescuePayload != null && rescuePayload.text.isNotBlank() && rescuePayload.action != "translate") {
                 item(key = "rescue_pill") {
                     ZunoFeedbackPill(text = rescuePayload.text, fillWidth = true)
@@ -1830,11 +1855,38 @@ private fun LessonConversationAndCoach(
             }
         }
 
+        val effectiveLessonPillState = when {
+            turnPillState == TurnPillState.Error || turnPillState == TurnPillState.Loading || turnPillState == TurnPillState.Speaking || turnPillState == TurnPillState.Thinking -> turnPillState
+            stageKind in setOf(LessonStageKind.Dictation, LessonStageKind.ListeningCheck, LessonStageKind.LockIn, LessonStageKind.RegisterRewrite) ||
+                lessonStage?.card is LessonCardUi.WordOrderCard ||
+                (isQuietMode && composerOpen) -> TurnPillState.Write
+            else -> turnPillState
+        }
+        val (pillPrimaryOverride, pillSecondaryOverride) = when {
+            effectiveLessonPillState == TurnPillState.Write && lessonStage?.card is LessonCardUi.WordOrderCard ->
+                "Build sentence" to "· Tap tiles or type"
+            effectiveLessonPillState == TurnPillState.Write && stageKind == LessonStageKind.Dictation ->
+                "Write mode" to if (draftText.isNotBlank()) "· Ready to send" else "· Type what you heard"
+            effectiveLessonPillState == TurnPillState.Write && stageKind == LessonStageKind.ListeningCheck ->
+                "Write answer" to "· 1 short phrase"
+            effectiveLessonPillState == TurnPillState.Write && stageKind == LessonStageKind.LockIn ->
+                "Write word" to "· Lock in spelling"
+            effectiveLessonPillState == TurnPillState.Write && stageKind == LessonStageKind.RegisterRewrite ->
+                "Rewrite politely" to "· Formal register"
+            effectiveLessonPillState == TurnPillState.Write && isQuietMode ->
+                "Quiet mode" to "· Type anytime"
+            effectiveLessonPillState == TurnPillState.Listening && lessonStage?.card is LessonCardUi.ClozeCard ->
+                "Your choice" to "· Speak or tap/type"
+            else -> null to null
+        }
+
         ZunoTurnPillRow(
-            state = turnPillState,
+            state = effectiveLessonPillState,
             speakerName = tutorName,
             audioLevel = audioLevel,
             userAudioLevel = userAudioLevel,
+            primaryTextOverride = pillPrimaryOverride,
+            secondaryTextOverride = pillSecondaryOverride,
             onClick = {
                 when (turnPillState) {
                     TurnPillState.Speaking -> onInterrupt()

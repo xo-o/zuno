@@ -546,7 +546,7 @@ export const conversationRoutes = new Hono<AuthEnv>()
     const hasUntranslatedAssistant = recentVoiceRows.some((m) => m.role === "assistant" && !m.translation);
 
     const tutorNameForNotes = aiFriend ? tutor.name : "Zuno";
-    let coachingTips: string[] = [];
+    let coachingTips: Array<{ segments: Array<{ text: string; highlight: boolean }>; explanation: string }> = [];
     let phrases: Array<{ phrase: string; translation: string }> = [];
     let practiceBridge: Array<{ kind: "roleplay" | "topic"; label: string; seedPrompt: string }> = [];
     let updatedTitle: string | null = null;
@@ -564,7 +564,15 @@ export const conversationRoutes = new Hono<AuthEnv>()
           includeFollowUp: aiFriend,
           includePracticeBridge: !aiFriend && row.kind === "freetalk",
         });
-        coachingTips = notes.coachingTips.map((tip) => tip.trim()).filter(Boolean).slice(0, 3);
+        coachingTips = notes.coachingTips
+          .map((tip) => ({
+            segments: tip.segments
+              .map((seg) => ({ text: seg.text.trim(), highlight: Boolean(seg.highlight) }))
+              .filter((seg) => seg.text.length > 0),
+            explanation: tip.explanation.trim(),
+          }))
+          .filter((tip) => tip.segments.length > 0 && tip.explanation.length > 0)
+          .slice(0, 3);
         const seen = new Set<string>();
         for (const item of notes.phrases) {
           const clean = sanitizeExtractedPhrase(item.phrase);

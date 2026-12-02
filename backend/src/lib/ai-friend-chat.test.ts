@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  callCoachingNotesSchema,
   extractChatLearningCard,
   isAiFriendConversation,
   resolveTypingHintAnnotations,
@@ -255,5 +256,33 @@ describe("AI Friend Chat Learning UX contracts", () => {
     assert.equal(serialized.speakingScore, null);
     assert.equal(serialized.writingScore, 94);
     assert.equal(serialized.spokenTurnsCount, 0);
+  });
+
+  it("validates structured Call Notes coaching tips with highlighted phrase segments (00e / AF-10)", () => {
+    const parsed = callCoachingNotesSchema.parse({
+      coachingTips: [
+        {
+          segments: [
+            { text: "¿Me pones", highlight: false },
+            { text: "un café…", highlight: true },
+            { text: "?", highlight: false },
+          ],
+          explanation: "Natural phrasing — warmer and more idiomatic.",
+        },
+        {
+          segments: [
+            { text: "un", highlight: true },
+            { text: "café", highlight: false },
+            { text: "caliente", highlight: true },
+          ],
+          explanation: "Gender agreement — use masculine un with café.",
+        },
+      ],
+      phrases: [{ phrase: "para llevar", translation: "to go / takeaway" }],
+      title: "Pedir un café",
+    });
+    assert.equal(parsed.coachingTips.length, 2);
+    assert.equal(parsed.coachingTips[0].segments[1].highlight, true);
+    assert.equal(parsed.coachingTips[1].explanation, "Gender agreement — use masculine un with café.");
   });
 });

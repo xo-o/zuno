@@ -142,6 +142,16 @@ class AiFriendModelsTest {
                 "durationSec": 138,
                 "isVideo": false,
                 "isFreeTalk": true,
+                "coachingTips": [
+                  {
+                    "segments": [
+                      {"text": "¿Me pones", "highlight": false},
+                      {"text": "un café…", "highlight": true},
+                      {"text": "?", "highlight": false}
+                    ],
+                    "explanation": "Natural phrasing — warmer and more idiomatic."
+                  }
+                ],
                 "phrases": [
                   {"phrase": "la cuenta", "translation": "the check / bill"}
                 ],
@@ -155,10 +165,31 @@ class AiFriendModelsTest {
         ).toMessage()
 
         assertTrue(summary.callIsFreeTalk)
+        assertEquals(1, summary.callCoachingTips.size)
+        assertEquals("un café…", summary.callCoachingTips[0].segments[1].text)
+        assertTrue(summary.callCoachingTips[0].segments[1].highlight)
+        assertEquals("Natural phrasing — warmer and more idiomatic.", summary.callCoachingTips[0].explanation)
         assertEquals(1, summary.callPhrases.size)
         assertEquals(2, summary.practiceBridge.size)
         assertEquals("topic", summary.practiceBridge[0].kind)
         assertEquals("Start Café Roleplay", summary.practiceBridge[1].label)
+
+        val discoverTopic = JSONObject(
+            """
+            {
+              "id": "topic-comm-1",
+              "title": "Café y tapas en Madrid",
+              "translation": "Ordering coffee & tapas naturally",
+              "alreadySaved": true,
+              "savedTopicId": "saved-1",
+              "lessons": [
+                {"position": 1, "title": "Pedir un café con leche", "translation": "Order a latte", "objective": "Order coffee", "estimatedMinutes": 4}
+              ]
+            }
+            """.trimIndent(),
+        ).toDiscoverTopic()
+        assertTrue(discoverTopic.alreadySaved)
+        assertEquals(4, discoverTopic.lessons[0].estimatedMinutes)
 
         val hintResult = JSONObject(
             """

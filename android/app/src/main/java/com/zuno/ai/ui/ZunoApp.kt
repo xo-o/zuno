@@ -2650,11 +2650,22 @@ fun ZunoApp(
                         onRetry = { zunoViewModel.loadDiscoverTopic(screen.idOrToken) },
                         onAddOrOpen = { item ->
                             if (item.alreadySaved && item.savedTopicId != null) {
-                                replace(ZunoRoute.Topic(item.savedTopicId))
+                                val firstLessonId = topicDetails[item.savedTopicId]?.lessons?.firstOrNull()?.id
+                                if (firstLessonId != null) {
+                                    startLessonVoice(item.savedTopicId, firstLessonId)
+                                } else {
+                                    replace(ZunoRoute.Topic(item.savedTopicId))
+                                }
                             } else {
                                 zunoViewModel.saveDiscoverTopic(item.id) { saved ->
-                                    toasts.show(ToastEvent(str(R.string.topic_saved_toast), ToastIcon.Check))
-                                    replace(ZunoRoute.Topic(saved.summary.id))
+                                    toasts.show(
+                                        ToastEvent(
+                                            message = str(R.string.topic_saved_toast),
+                                            icon = ToastIcon.Check,
+                                            actionLabel = str(R.string.common_undo),
+                                            onAction = { zunoViewModel.deleteTopic(saved.summary.id) },
+                                        ),
+                                    )
                                 }
                             }
                         },

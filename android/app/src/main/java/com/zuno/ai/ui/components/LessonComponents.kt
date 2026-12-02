@@ -31,7 +31,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
@@ -89,6 +94,162 @@ private fun stagePillIcon(iconKey: String): Int = when (iconKey) {
     "rotate-ccw" -> R.drawable.zuno_ic_rotate_ccw
     "users" -> R.drawable.zuno_ic_users
     else -> R.drawable.zuno_ic_book_open
+}
+
+/**
+ * `Word Placeholder` (`11308:2336`) — V2 dashed drop-zone slot (`State=Empty`) and filled pill (`State=Filled`)
+ * used across Cloze (`UC-03`), Scramble (`UC-04`), Pattern Swap (`03c`), and Active Recall (`03d`).
+ */
+@Composable
+fun ZunoWordPlaceholder(
+    text: String? = null,
+    minWidth: Dp = 72.dp,
+    modifier: Modifier = Modifier,
+) {
+    val filled = !text.isNullOrBlank()
+    val shape = RoundedCornerShape(ZunoRadius.sm)
+    val dashColor = ZunoColors.BorderStrong
+    Box(
+        modifier = modifier
+            .then(if (!filled) Modifier.width(minWidth) else Modifier)
+            .height(28.dp)
+            .clip(shape)
+            .background(if (filled) ZunoColors.SurfaceStronger else ZunoColors.SurfaceSubtle)
+            .then(
+                if (filled) {
+                    Modifier.border(1.dp, ZunoColors.BorderStrong, shape)
+                } else {
+                    Modifier.drawBehind {
+                        val stroke = 1.dp.toPx()
+                        val r = ZunoRadius.sm.toPx()
+                        drawRoundRect(
+                            color = dashColor,
+                            cornerRadius = CornerRadius(r, r),
+                            style = Stroke(
+                                width = stroke,
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 3.dp.toPx()), 0f),
+                            ),
+                        )
+                    }
+                },
+            )
+            .padding(horizontal = ZunoSpace.s10),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (filled) {
+            Text(
+                text = text.orEmpty(),
+                style = ZunoType.BodySmall.copy(fontWeight = FontWeight.Medium),
+                color = ZunoColors.TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * `UC-03` (`11179:2088`) & `UC-04` (`11179:2453`) — Dedicated exercise prompt bubble rendered in the
+ * conversation stream with inline V2 dashed [ZunoWordPlaceholder] slots.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ZunoClozePromptBubble(
+    template: String,
+    translation: String,
+    filledValue: String,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(ZunoRadius.xxl)
+    val parts = remember(template) {
+        template.split(Regex("_{2,}|\\[\\s*\\]"))
+    }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .zunoGlassSubtle(shape, fillColor = ZunoColors.SurfaceDefault, borderBrush = SolidColor(ZunoColors.BorderDefault))
+            .padding(ZunoSpace.s16),
+        verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
+    ) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
+            verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
+        ) {
+            parts.forEachIndexed { idx, part ->
+                val clean = part.trim()
+                if (clean.isNotEmpty()) {
+                    Text(
+                        text = clean,
+                        style = ZunoType.Headline,
+                        color = ZunoColors.TextPrimary,
+                        modifier = Modifier.align(Alignment.CenterVertically),
+                    )
+                }
+                if (idx < parts.lastIndex) {
+                    ZunoWordPlaceholder(
+                        text = filledValue.takeIf { it.isNotBlank() },
+                        minWidth = 84.dp,
+                        modifier = Modifier.align(Alignment.CenterVertically),
+                    )
+                }
+            }
+        }
+        if (translation.isNotBlank()) {
+            Text(
+                text = translation,
+                style = ZunoType.BodySmall,
+                color = ZunoColors.TextSecondary,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ZunoScramblePromptBubble(
+    template: String,
+    tilesCount: Int,
+    assembledTokens: List<String>,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(ZunoRadius.xxl)
+    val slotCount = tilesCount.coerceIn(2, 6)
+    val stem = remember(template) {
+        template.replace(Regex("_{2,}|\\[\\s*\\]"), "").trim()
+    }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .zunoGlassSubtle(shape, fillColor = ZunoColors.SurfaceDefault, borderBrush = SolidColor(ZunoColors.BorderDefault))
+            .padding(ZunoSpace.s16),
+        verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
+    ) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
+            verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
+        ) {
+            if (stem.isNotEmpty()) {
+                Text(
+                    text = stem,
+                    style = ZunoType.Headline,
+                    color = ZunoColors.TextPrimary,
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                )
+            }
+            repeat(slotCount) { idx ->
+                ZunoWordPlaceholder(
+                    text = assembledTokens.getOrNull(idx),
+                    minWidth = if (idx % 2 == 0) 56.dp else 88.dp,
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                )
+            }
+        }
+        Text(
+            text = "Your sentence",
+            style = ZunoType.FootnoteRegular,
+            color = ZunoColors.TextSecondary,
+        )
+    }
 }
 
 /**
@@ -600,9 +761,10 @@ fun ZunoLessonCoachCard(
             return@Column
         }
 
-        // UC-16 · 2 & 3 · Diacritic-tolerant diff card + one-time OS keyboard tip
+        // UC-16 · 2 & 3 · Diacritic-tolerant diff card → clean transition to one-time OS keyboard tip
         val diffEval = writingEval?.takeIf { eval -> eval.diffs.any { it.status != "ok" } }
-        if (diffEval != null) {
+        var showKeyboardTipStep by remember(writingEval) { mutableStateOf(false) }
+        if (diffEval != null && !showKeyboardTipStep) {
             val statusRight = if (diffEval.passed) "${diffEval.score}% · Passed" else "${diffEval.score}%"
             val headerLeft = if (diffEval.diacriticOnly) "Writing diff · Diacritics" else "Writing diff · Review"
             CoachStageHeader(left = headerLeft, right = statusRight)
@@ -645,46 +807,25 @@ fun ZunoLessonCoachCard(
                     color = ZunoColors.TextSecondary,
                 )
             }
-            if (diffEval.showKeyboardTip) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(ZunoRadius.md))
-                        .background(ZunoColors.SurfaceSubtle)
-                        .border(1.dp, ZunoColors.BorderSubtle, RoundedCornerShape(ZunoRadius.md))
-                        .padding(horizontal = ZunoSpace.s10, vertical = ZunoSpace.s8),
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6)) {
-                        CoachStageHeader(left = "Tip · Faster typing", right = "One-time tip")
-                        Text(
-                            text = "Add the $languageName keyboard in your phone settings for faster accents.",
-                            style = ZunoType.FootnoteRegular,
-                            color = ZunoColors.TextSecondary,
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6)) {
-                            ZunoChip(label = "Got it", selected = true, onClick = onDismissKeyboardTip)
-                            ZunoChip(label = "How to add", onClick = {
-                                onDismissKeyboardTip()
-                                onOpenKeyboardSettings()
-                            })
+            Row(horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6)) {
+                ZunoChip(
+                    label = stringResource(R.string.voice_chip_listen),
+                    leadingIcon = R.drawable.zuno_ic_t_volume,
+                    onClick = {
+                        onLessonAction("listen_normal", diffEval.polishedText.takeIf { it.isNotBlank() })
+                    },
+                )
+                ZunoChip(
+                    label = "Next →",
+                    selected = true,
+                    onClick = {
+                        if (diffEval.showKeyboardTip) {
+                            showKeyboardTipStep = true
+                        } else {
+                            onLessonAction("next_step", null)
                         }
-                    }
-                }
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6)) {
-                    ZunoChip(
-                        label = stringResource(R.string.voice_chip_listen),
-                        leadingIcon = R.drawable.zuno_ic_t_volume,
-                        onClick = {
-                            onLessonAction("listen_normal", diffEval.polishedText.takeIf { it.isNotBlank() })
-                        },
-                    )
-                    ZunoChip(
-                        label = "Next →",
-                        selected = true,
-                        onClick = { onLessonAction("next_step", null) },
-                    )
-                }
+                    },
+                )
             }
             return@Column
         } else if (writingEval?.showKeyboardTip == true) {
@@ -695,8 +836,13 @@ fun ZunoLessonCoachCard(
                 color = ZunoColors.TextSecondary,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6)) {
-                ZunoChip(label = "Got it", selected = true, onClick = onDismissKeyboardTip)
+                ZunoChip(label = "Got it", selected = true, onClick = {
+                    showKeyboardTipStep = false
+                    onDismissKeyboardTip()
+                    onLessonAction("next_step", null)
+                })
                 ZunoChip(label = "How to add", onClick = {
+                    showKeyboardTipStep = false
                     onDismissKeyboardTip()
                     onOpenKeyboardSettings()
                 })
@@ -858,20 +1004,6 @@ fun ZunoLessonCoachCard(
 
                 when (val card = lessonStage.card) {
                     is LessonCardUi.ClozeCard -> {
-                        if (card.template.isNotBlank()) {
-                            Text(
-                                text = "“${card.template}”",
-                                style = ZunoType.BodySmall,
-                                color = ZunoColors.TextPrimary,
-                            )
-                        }
-                        if (card.translation.isNotBlank()) {
-                            Text(
-                                text = card.translation,
-                                style = ZunoType.FootnoteRegular,
-                                color = ZunoColors.TextSecondary,
-                            )
-                        }
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
@@ -889,13 +1021,6 @@ fun ZunoLessonCoachCard(
 
                     is LessonCardUi.WordOrderCard -> {
                         val selectedTiles = remember(card.tiles) { mutableStateListOf<String>() }
-                        if (card.template.isNotBlank()) {
-                            Text(
-                                text = if (selectedTiles.isNotEmpty()) selectedTiles.joinToString(" ") else card.template,
-                                style = ZunoType.BodySmall,
-                                color = ZunoColors.TextPrimary,
-                            )
-                        }
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
@@ -1531,25 +1656,8 @@ internal fun ZunoCoachTilePill(
 
 @Composable
 internal fun ZunoBlankCueTile(wordLength: Int) {
-    val shape = RoundedCornerShape(ZunoRadius.md)
-    val dashes = List(wordLength.coerceIn(2, 7)) { "_" }.joinToString(" ")
-    Box(
-        modifier = Modifier
-            .zunoGlassSubtle(
-                shape = shape,
-                fillColor = ZunoColors.SurfaceDefault,
-                borderBrush = SolidColor(ZunoColors.BorderDefault),
-            )
-            .padding(horizontal = ZunoSpace.s10, vertical = ZunoSpace.s4),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = dashes,
-            style = ZunoType.FootnoteStrong,
-            color = ZunoColors.TextTertiary,
-            maxLines = 1,
-        )
-    }
+    val slotWidth = (wordLength.coerceIn(2, 7) * 10 + 28).dp
+    ZunoWordPlaceholder(text = null, minWidth = slotWidth)
 }
 
 internal fun parseSyllables(raw: String): List<Pair<String, Boolean>> {

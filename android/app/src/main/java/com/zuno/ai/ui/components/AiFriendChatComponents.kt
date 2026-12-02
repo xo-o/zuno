@@ -22,10 +22,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -730,7 +733,19 @@ fun AiFriendExplainSheet(
     onListenSlow: (String) -> Unit,
     onSavePhrase: (phrase: String, meaning: String) -> Unit,
     onDismiss: () -> Unit,
+    tutorName: String = "Zuno",
+    contextSubtitle: String = "",
 ) {
+    var loadingStep by remember(loaded, sourceText) { mutableIntStateOf(0) }
+    LaunchedEffect(loaded, sourceText) {
+        if (!loaded) {
+            loadingStep = 0
+            delay(550L)
+            loadingStep = 1
+            delay(950L)
+            loadingStep = 2
+        }
+    }
     ZunoSheet(
         onDismiss = onDismiss,
         title = "",
@@ -743,7 +758,7 @@ fun AiFriendExplainSheet(
                 .padding(horizontal = ZunoSpace.s16),
             verticalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
         ) {
-            // Header: "How it works" + 0.75× + Listen + X
+            // Header: "How it works" + optional audio controls (when loaded) + X
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
@@ -761,16 +776,18 @@ fun AiFriendExplainSheet(
                     horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ZunoChip(
-                        label = stringResource(R.string.voice_chip_speed_slow),
-                        leadingIcon = R.drawable.zuno_ic_rotate_ccw_secondary,
-                        onClick = { onListenSlow(sourceText) },
-                    )
-                    ZunoChip(
-                        label = stringResource(R.string.chat_action_listen),
-                        leadingIcon = R.drawable.zuno_ic_volume,
-                        onClick = { onListen(sourceText) },
-                    )
+                    if (loaded) {
+                        ZunoChip(
+                            label = stringResource(R.string.voice_chip_speed_slow),
+                            leadingIcon = R.drawable.zuno_ic_rotate_ccw_secondary,
+                            onClick = { onListenSlow(sourceText) },
+                        )
+                        ZunoChip(
+                            label = stringResource(R.string.chat_action_listen),
+                            leadingIcon = R.drawable.zuno_ic_volume,
+                            onClick = { onListen(sourceText) },
+                        )
+                    }
                     ZunoIconButton(
                         icon = R.drawable.zuno_ic_t_x,
                         onClick = onDismiss,
@@ -783,7 +800,18 @@ fun AiFriendExplainSheet(
             }
 
             if (!loaded) {
-                Box(
+                // `AF-03 · 2. Explain Sheet Loading` (`11203:3413`, `11260:4526`) — 3-step analysis stepper
+                Text(
+                    text = "Analyzing $tutorName’s message…",
+                    style = ZunoType.FootnoteRegular,
+                    color = ZunoColors.TextSecondary,
+                )
+                val steps = listOf(
+                    "Reading sentence context" to contextSubtitle.ifBlank { "Checking phrasing & tone" },
+                    "Identifying key phrases" to "Picking reusable chunks to save",
+                    "Mapping grammar patterns" to "Breaking down how it’s built",
+                )
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .zunoGlassSubtle(
@@ -791,13 +819,60 @@ fun AiFriendExplainSheet(
                             fillColor = ZunoColors.SurfaceDefault,
                             borderBrush = SolidColor(ZunoColors.BorderSubtle),
                         )
-                        .padding(ZunoSpace.s16),
+                        .padding(horizontal = ZunoSpace.s14, vertical = ZunoSpace.s12),
+                    verticalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
                 ) {
-                    Text(
-                        text = stringResource(R.string.explain_thinking),
-                        style = ZunoType.BodySmall,
-                        color = ZunoColors.TextSecondary,
-                    )
+                    steps.forEachIndexed { idx, (title, sub) ->
+                        if (idx > 0) ZunoGlassHairline()
+                        val isDone = idx < loadingStep
+                        val isActive = idx == loadingStep
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            when {
+                                isDone -> Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(ZunoColors.SurfaceStrong)
+                                        .border(1.dp, ZunoColors.BorderDefault, CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    ZunoIcon(
+                                        icon = R.drawable.zuno_ic_t_check,
+                                        size = 12.dp,
+                                        tint = ZunoColors.IconPrimary,
+                                    )
+                                }
+                                isActive -> ZunoSpinner(size = 22.dp, color = ZunoColors.TextPrimary)
+                                else -> Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .border(1.dp, ZunoColors.BorderDefault, CircleShape),
+                                )
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = title,
+                                    style = ZunoType.FootnoteStrong,
+                                    color = if (isDone || isActive) ZunoColors.TextPrimary else ZunoColors.TextTertiary,
+                                )
+                                if (isDone || isActive) {
+                                    Text(
+                                        text = sub,
+                                        style = ZunoType.Micro,
+                                        color = ZunoColors.TextSecondary,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             } else if (structured != null) {
                 // Annotated sentence card

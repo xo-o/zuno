@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,6 +32,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -249,13 +254,22 @@ fun PostCallKeyPhrasesCard(
                     .fillMaxWidth()
                     .clickable(role = Role.Button) { onListen(item.phrase) }
                     .padding(vertical = ZunoSpace.s4),
-                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s10),
+                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                ZunoIcon(
+                    icon = R.drawable.zuno_ic_t_volume,
+                    size = 15.dp,
+                    tint = ZunoColors.IconSecondary,
+                )
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
                         text = item.phrase,
-                        style = ZunoType.BodyMediumStrong,
+                        style = ZunoType.FootnoteStrong,
                         color = ZunoColors.TextPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -267,12 +281,13 @@ fun PostCallKeyPhrasesCard(
                             color = ZunoColors.TextSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
                     }
                 }
                 ZunoChip(
-                    label = if (saved) stringResource(R.string.aifriend_saved) else stringResource(R.string.chat_glossary_save),
-                    leadingIcon = if (saved) R.drawable.zuno_ic_t_check_circle else R.drawable.zuno_ic_bookmark,
+                    label = if (saved) stringResource(R.string.aifriend_saved) else stringResource(R.string.aifriend_save_short),
+                    leadingIcon = if (saved) R.drawable.zuno_ic_t_check else R.drawable.zuno_ic_plus,
                     selected = saved,
                     onClick = { onToggleSave(item.phrase, item.translation) },
                 )
@@ -282,10 +297,11 @@ fun PostCallKeyPhrasesCard(
 }
 
 /**
- * `AF-07 · 2` (`11203:4122`) — Pre-loaded tabs + skeleton rows Ideas loading card (zero layout jump).
+ * `AF-07 · 2` (`11203:4122`, `11301:19337`) — Pre-loaded tabs with icons + close button + spinner + skeleton rows (zero layout jump).
  */
 @Composable
 fun TabbedIdeasLoadingCard(
+    onDismiss: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(ZunoRadius.xxxl)
@@ -298,6 +314,11 @@ fun TabbedIdeasLoadingCard(
             repeatMode = RepeatMode.Reverse,
         ),
         label = "ideas-skeleton-alpha",
+    )
+    val tabs = listOf(
+        Triple("Answers", R.drawable.zuno_ic_t_message_circle, true),
+        Triple("Follow-ups", R.drawable.zuno_ic_sparkles_secondary, false),
+        Triple("Questions", R.drawable.zuno_ic_plus, false),
     )
 
     Column(
@@ -314,36 +335,59 @@ fun TabbedIdeasLoadingCard(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            listOf("Answers", "Follow-ups", "Questions").forEachIndexed { idx, label ->
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(if (idx == 0) ZunoColors.SurfaceStrong else ZunoColors.SurfaceSubtle)
-                        .border(
-                            1.dp,
-                            if (idx == 0) ZunoColors.BorderDefault else ZunoColors.BorderSubtle,
-                            CircleShape,
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                tabs.forEach { (label, icon, active) ->
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (active) ZunoColors.SurfaceStrong else ZunoColors.SurfaceSubtle)
+                            .border(
+                                1.dp,
+                                if (active) ZunoColors.BorderStrong else ZunoColors.BorderSubtle,
+                                CircleShape,
+                            )
+                            .padding(horizontal = ZunoSpace.s10, vertical = ZunoSpace.s6),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ZunoIcon(
+                            icon = icon,
+                            size = 13.dp,
+                            tint = if (active) ZunoColors.IconPrimary else ZunoColors.IconSecondary,
                         )
-                        .padding(horizontal = ZunoSpace.s10, vertical = ZunoSpace.s4),
-                ) {
-                    Text(
-                        text = label,
-                        style = ZunoType.FootnoteStrong,
-                        color = if (idx == 0) ZunoColors.TextPrimary else ZunoColors.TextTertiary,
-                    )
+                        Text(
+                            text = label,
+                            style = ZunoType.FootnoteStrong,
+                            color = if (active) ZunoColors.TextPrimary else ZunoColors.TextSecondary,
+                            maxLines = 1,
+                        )
+                    }
                 }
+            }
+            if (onDismiss != null) {
+                ZunoIconButton(
+                    icon = R.drawable.zuno_ic_t_x,
+                    onClick = onDismiss,
+                    style = ZunoIconButtonStyle.Ghost,
+                    size = ZunoIconButtonSize.Small,
+                    tint = ZunoColors.IconSecondary,
+                    contentDescription = stringResource(R.string.common_clear),
+                )
             }
         }
         Row(
-            horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
+            horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ZunoIcon(
-                icon = R.drawable.zuno_ic_sparkles_secondary,
-                size = 14.dp,
-                tint = ZunoColors.IconSecondary,
-            )
+            ZunoSpinner(size = 14.dp, color = ZunoColors.TextSecondary)
             Text(
                 text = stringResource(R.string.aifriend_ideas_loading),
                 style = ZunoType.FootnoteRegular,
@@ -357,21 +401,22 @@ fun TabbedIdeasLoadingCard(
                     .alpha(alpha)
                     .clip(RoundedCornerShape(ZunoRadius.lg))
                     .background(ZunoColors.SurfaceSubtle)
+                    .border(1.dp, ZunoColors.BorderSubtle, RoundedCornerShape(ZunoRadius.lg))
                     .padding(horizontal = ZunoSpace.s12, vertical = ZunoSpace.s10),
                 verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(if (idx == 0) 0.78f else 0.62f)
-                        .height(12.dp)
-                        .clip(RoundedCornerShape(ZunoRadius.sm))
+                        .height(10.dp)
+                        .clip(CircleShape)
                         .background(ZunoColors.SurfaceStrong),
                 )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(if (idx == 0) 0.48f else 0.42f)
-                        .height(10.dp)
-                        .clip(RoundedCornerShape(ZunoRadius.sm))
+                        .height(8.dp)
+                        .clip(CircleShape)
                         .background(ZunoColors.SurfaceStrong),
                 )
             }
@@ -380,8 +425,8 @@ fun TabbedIdeasLoadingCard(
 }
 
 /**
- * `AF-04 · 1b / 1c` (`11275:5029`, `11275:5069`) — Compact anchored popover for a tapped inline
- * composer typing mark (`Quiero · needs an i`, `café caliente · adjective goes after noun`).
+ * `AF-04 · 1b / 1c` (`11275:5029`, `11275:5069`, `11301:19279`) — Compact floating `Word Hint Popover`
+ * (`[ Quiero ]  needs an i`) with downward pointer triangle anchored above the composer.
  */
 @Composable
 fun TypingHintMarkPopover(
@@ -391,61 +436,178 @@ fun TypingHintMarkPopover(
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(ZunoRadius.xl)
-    Row(
+    val bg = ZunoColors.BgElevated
+    val border = ZunoColors.BorderStrong
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.Start,
+    ) {
+        Row(
+            modifier = Modifier
+                .zunoGlassElevated(
+                    shape = shape,
+                    fillColor = bg,
+                    borderBrush = SolidColor(border),
+                )
+                .clickable(role = Role.Button, onClick = onApply)
+                .padding(horizontal = ZunoSpace.s10, vertical = ZunoSpace.s8),
+            horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(ZunoRadius.sm))
+                    .background(ZunoColors.SurfaceStronger)
+                    .border(1.dp, ZunoColors.BorderStrong, RoundedCornerShape(ZunoRadius.sm))
+                    .padding(horizontal = ZunoSpace.s10, vertical = ZunoSpace.s4),
+            ) {
+                Text(
+                    text = annotation.suggestion,
+                    style = ZunoType.FootnoteStrong,
+                    color = ZunoColors.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (annotation.explanation.isNotBlank()) {
+                Text(
+                    text = annotation.explanation,
+                    style = ZunoType.FootnoteRegular,
+                    color = ZunoColors.TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        // Subtle downward pointer triangle matching Figma `Word Hint Popover` (`11301:19276`)
+        Canvas(
+            modifier = Modifier
+                .padding(start = ZunoSpace.s24)
+                .size(width = 12.dp, height = 6.dp),
+        ) {
+            val path = Path().apply {
+                moveTo(0f, 0f)
+                lineTo(size.width, 0f)
+                lineTo(size.width / 2f, size.height)
+                close()
+            }
+            drawPath(path, color = bg)
+        }
+    }
+}
+
+/**
+ * `AF-08 · 2a / 2b` (`11192:14107`, `11289:6429`, `11301:19193`) — In-composer Hold-to-Speak recorder.
+ * Shows quiet baseline dots at `0:00` (`Standby`) transitioning to a right-to-left scrolling amplitude
+ * waveform (`Live`) as the learner speaks, with `✕` cancel, `Listening · M:SS`, and inverse waveform send.
+ */
+@Composable
+fun InComposerVoiceRecorder(
+    elapsedSec: Int,
+    liveBars: List<Float>,
+    onCancel: () -> Unit,
+    onSend: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(ZunoRadius.xxl)
+    val timeText = "%d:%02d".format(elapsedSec / 60, elapsedSec % 60)
+    val totalSlots = 36
+    val barValues = liveBars.takeLast(totalSlots)
+    val dotCount = (totalSlots - barValues.size).coerceAtLeast(0)
+
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .zunoGlassElevated(
                 shape = shape,
-                fillColor = ZunoColors.BgElevated,
-                borderBrush = SolidColor(ZunoColors.BorderStrong),
+                fillColor = ZunoColors.SurfaceStrong,
+                borderBrush = SolidColor(ZunoColors.BorderDefault),
             )
-            .clickable(role = Role.Button, onClick = onApply)
-            .padding(horizontal = ZunoSpace.s12, vertical = ZunoSpace.s10),
-        horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s10),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = ZunoSpace.s12, vertical = ZunoSpace.s12),
+        verticalArrangement = Arrangement.spacedBy(ZunoSpace.s14),
     ) {
-        ZunoIcon(
-            icon = R.drawable.zuno_ic_t_sparkles,
-            size = 16.dp,
-            tint = ZunoColors.IconPrimary,
-        )
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(30.dp)
+                .padding(horizontal = ZunoSpace.s4),
+        ) {
+            val slotW = size.width / totalSlots
+            val barW = (slotW * 0.44f).coerceIn(2.dp.toPx(), 3.dp.toPx())
+            val midY = size.height / 2f
+            val dotRadius = 1.6.dp.toPx()
+
+            // Quiet baseline dots on the left (Standby / unrecorded history)
+            for (i in 0 until dotCount) {
+                val cx = i * slotW + slotW / 2f
+                drawCircle(
+                    color = ZunoColors.BorderStrong,
+                    radius = dotRadius,
+                    center = Offset(cx, midY),
+                )
+            }
+            // Live amplitude bars entering from right → left
+            barValues.forEachIndexed { idx, amp ->
+                val slotIdx = dotCount + idx
+                val cx = slotIdx * slotW + slotW / 2f
+                val h = (amp.coerceIn(0.12f, 1f) * size.height * 0.92f).coerceAtLeast(3.dp.toPx())
+                drawRoundRect(
+                    color = ZunoColors.TextPrimary,
+                    topLeft = Offset(cx - barW / 2f, midY - h / 2f),
+                    size = Size(barW, h),
+                    cornerRadius = CornerRadius(barW / 2f, barW / 2f),
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ZunoIconButton(
+                icon = R.drawable.zuno_ic_t_x,
+                onClick = onCancel,
+                style = ZunoIconButtonStyle.Subtle,
+                size = ZunoIconButtonSize.Medium,
+                tint = ZunoColors.IconPrimary,
+                contentDescription = stringResource(R.string.common_cancel),
+            )
             Row(
                 horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = annotation.suggestion,
-                    style = ZunoType.BodyMediumStrong,
-                    color = ZunoColors.TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    text = stringResource(R.string.voice_pill_listening),
+                    style = ZunoType.FootnoteRegular,
+                    color = ZunoColors.TextSecondary,
                 )
-                if (annotation.explanation.isNotBlank()) {
-                    Text(
-                        text = "· ${annotation.explanation}",
-                        style = ZunoType.FootnoteRegular,
-                        color = ZunoColors.TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                Text(
+                    text = "·",
+                    style = ZunoType.FootnoteRegular,
+                    color = ZunoColors.TextTertiary,
+                )
+                Text(
+                    text = timeText,
+                    style = ZunoType.FootnoteStrong,
+                    color = ZunoColors.TextPrimary,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(ZunoColors.SurfaceInverse)
+                    .clickable(role = Role.Button, onClick = onSend),
+                contentAlignment = Alignment.Center,
+            ) {
+                ZunoIcon(
+                    icon = R.drawable.zuno_ic_t_audio_lines,
+                    size = 20.dp,
+                    tint = ZunoColors.IconOnInverse,
+                    contentDescription = "Send voice note",
+                )
             }
         }
-        ZunoIconButton(
-            icon = R.drawable.zuno_ic_t_check,
-            onClick = onApply,
-            style = ZunoIconButtonStyle.Strong,
-            size = ZunoIconButtonSize.Small,
-            contentDescription = "Apply suggestion",
-        )
-        ZunoIconButton(
-            icon = R.drawable.zuno_ic_t_x,
-            onClick = onDismiss,
-            style = ZunoIconButtonStyle.Ghost,
-            size = ZunoIconButtonSize.Small,
-            tint = ZunoColors.IconSecondary,
-            contentDescription = stringResource(R.string.common_clear),
-        )
     }
 }
