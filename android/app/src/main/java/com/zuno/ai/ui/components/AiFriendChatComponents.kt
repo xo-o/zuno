@@ -36,7 +36,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.zuno.ai.R
-import com.zuno.ai.data.AiFriendLearningCard
+import com.zuno.ai.data.ChatLearningCard
 import com.zuno.ai.data.StructuredExplanation
 import com.zuno.ai.data.VoiceNoteUi
 import com.zuno.ai.data.WordLookupResult
@@ -145,7 +145,7 @@ fun AiFriendGlossaryCard(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AiFriendRescueCard(
-    card: AiFriendLearningCard.Rescue,
+    card: ChatLearningCard.Rescue,
     fallbackLanguageName: String,
     isSaved: Boolean,
     onListen: () -> Unit,
@@ -211,7 +211,7 @@ fun AiFriendRescueCard(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AiFriendClarificationCard(
-    card: AiFriendLearningCard.Clarification,
+    card: ChatLearningCard.Clarification,
     isSaved: Boolean,
     onListenExample: () -> Unit,
     onSave: () -> Unit,
@@ -273,7 +273,7 @@ fun AiFriendClarificationCard(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AiFriendPronunciationCard(
-    card: AiFriendLearningCard.Pronunciation,
+    card: ChatLearningCard.Pronunciation,
     onListen: () -> Unit,
     onListenSlow: () -> Unit,
     onTrySayingIt: () -> Unit,

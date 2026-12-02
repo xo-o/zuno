@@ -192,9 +192,10 @@ test("tutor: AI Friend personas adapt across CEFR levels and any target language
   assert.doesNotMatch(mateoItB2, /Reply in English by default/i);
   assert.doesNotMatch(mateoItB2, /Madrid/i);
 
-  // Strict scoping: without tutorIdOverride (Home Free Talk), user-language bilingual coach stays active with no Chats Persona override
+  // Strict scoping: without tutorIdOverride (Home Free Talk), user-language bilingual coach identifies as Zuno with no AI Friend Persona override
   const defaultFreeTalk = tutorSystem({ kind: "freetalk" }, itB2);
-  assert.match(defaultFreeTalk, /You are Sofía/i);
+  assert.match(defaultFreeTalk, /You are Zuno/i);
+  assert.doesNotMatch(defaultFreeTalk, /Sofía/i);
   assert.match(defaultFreeTalk, /Reply in English by default/i);
   assert.doesNotMatch(defaultFreeTalk, /Persona \(/);
 

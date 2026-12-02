@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { and, desc, eq, exists, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, exists, isNotNull, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -28,6 +28,7 @@ import {
   explainMessageStructured,
   generateCallCoachingNotes,
   generateTypingHint,
+  sanitizePracticeBridge,
   translateMessageText,
 } from "../lib/tutor.js";
 import { resolveTutor, TUTOR_IDS } from "../lib/voices.js";
@@ -147,10 +148,12 @@ export const conversationRoutes = new Hono<AuthEnv>()
     const { targetLanguage } = await getProfile(userId);
     const [freeTalks, topics, roleplays, pinnedChildren] = await Promise.all([
       db.query.conversation.findMany({
-        // Skip Free Talk threads that were opened but never used.
+        // Home Free Talk threads only (tutorId IS NULL) that have at least 1 message.
+        // AI Friend social threads live strictly in Chats (`GET /api/chats/overview`).
         where: and(
           eq(conversation.userId, userId),
           eq(conversation.kind, "freetalk"),
+          isNull(conversation.tutorId),
           eq(conversation.language, targetLanguage),
           exists(db.select({ id: message.id }).from(message).where(eq(message.conversationId, conversation.id))),
         ),
@@ -259,14 +262,15 @@ export const conversationRoutes = new Hono<AuthEnv>()
     if (row.unreadCount > 0) {
       await db.update(conversation).set({ unreadCount: 0, lastReadAt: new Date() }).where(eq(conversation.id, row.id));
     }
+    const includeSavedPhrases = row.kind === "freetalk";
     const [messages, savedNormalizedPhrases] = await Promise.all([
       listMessages(row.id),
-      isAiFriendRow(row) ? listSavedNormalizedPhrases(userId, row.language) : Promise.resolve([] as string[]),
+      includeSavedPhrases ? listSavedNormalizedPhrases(userId, row.language) : Promise.resolve([] as string[]),
     ]);
     return c.json({
       conversation: serializeConversation(row),
       messages: await serializeMessages(messages),
-      ...(isAiFriendRow(row) ? { savedNormalizedPhrases } : {}),
+      ...(includeSavedPhrases ? { savedNormalizedPhrases } : {}),
     });
   })
   /** Rename and/or pin. A rename stops the tutor from auto-titling the chat. */
@@ -409,8 +413,8 @@ export const conversationRoutes = new Hono<AuthEnv>()
   .post("/:id/voice-note", voiceNoteLimit, async (c) => {
     const userId = c.get("user").id;
     const row = await requireConversation(userId, c.req.param("id"));
-    if (!isAiFriendRow(row)) {
-      throw new HTTPException(400, { message: "Voice note pronunciation practice is only available in AI Friend chats." });
+    if (row.kind !== "freetalk") {
+      throw new HTTPException(400, { message: "Voice note pronunciation practice is only available in Free Talk and AI Friend chats." });
     }
 
     const form = await c.req.formData().catch(() => {
@@ -541,8 +545,10 @@ export const conversationRoutes = new Hono<AuthEnv>()
     const needsTitle = row.kind === "freetalk" && !row.titleEdited && row.title === DEFAULT_FREE_TALK_TITLE;
     const hasUntranslatedAssistant = recentVoiceRows.some((m) => m.role === "assistant" && !m.translation);
 
+    const tutorNameForNotes = aiFriend ? tutor.name : "Zuno";
     let coachingTips: string[] = [];
     let phrases: Array<{ phrase: string; translation: string }> = [];
+    let practiceBridge: Array<{ kind: "roleplay" | "topic"; label: string; seedPrompt: string }> = [];
     let updatedTitle: string | null = null;
     let followUpReply = "";
     let followUpTranslation = "";
@@ -552,10 +558,11 @@ export const conversationRoutes = new Hono<AuthEnv>()
         const notes = await generateCallCoachingNotes({
           turns: turnsForNotes.slice(-30),
           profile: effectiveProfile,
-          tutorName: tutor.name,
+          tutorName: tutorNameForNotes,
           needsTitle,
           backfillTranslations: hasUntranslatedAssistant,
           includeFollowUp: aiFriend,
+          includePracticeBridge: !aiFriend && row.kind === "freetalk",
         });
         coachingTips = notes.coachingTips.map((tip) => tip.trim()).filter(Boolean).slice(0, 3);
         const seen = new Set<string>();
@@ -572,6 +579,7 @@ export const conversationRoutes = new Hono<AuthEnv>()
         }
         followUpReply = notes.followUpReply.trim();
         followUpTranslation = notes.followUpTranslation.trim();
+        practiceBridge = sanitizePracticeBridge(notes.practiceBridge ?? []);
         if (recentVoiceRows.length > 0 && notes.assistantTranslations.length > 0) {
           const sliceOffset = Math.max(0, recentVoiceRows.length - 30);
           await Promise.all(
@@ -601,9 +609,11 @@ export const conversationRoutes = new Hono<AuthEnv>()
         metadata: {
           durationSec: body.durationSec,
           isVideo: body.isVideo,
+          isFreeTalk: !aiFriend && row.kind === "freetalk",
           tipsCount: coachingTips.length,
           coachingTips,
           phrases,
+          ...(practiceBridge.length > 0 ? { practiceBridge } : {}),
         },
       })
       .returning();
@@ -758,7 +768,8 @@ export const tutorRoutes = new Hono<AuthEnv>()
     const { text, lastMessage, isAiFriend } = await parseBody(c, hintSchema);
     const profile = await getProfile(userId);
     // "Suggest a reply" off: no live tips while typing.
-    if (!profile.suggestReplies) return c.json({ hint: null });
-    return c.json({ hint: await generateTypingHint(text, profile, lastMessage, { isAiFriend }) });
+    if (!profile.suggestReplies) return c.json({ hint: null, annotations: [] });
+    const result = await generateTypingHint(text, profile, lastMessage, { isAiFriend });
+    return c.json({ hint: result.hint, annotations: result.annotations });
   });
 

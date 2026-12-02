@@ -21,12 +21,12 @@
     <string name="drawer_upgrade_banner">Haal meer uit Zuno Pro</string>
     <string name="drawer_upgrade_action">Upgraden</string>
     <string name="drawer_settings">Instellingen</string>
-    <string name="drawer_new_chat">Nieuwe chat</string>
+    <string name="drawer_new_chat">Nieuwe vrije chat</string>
 
     <!-- Home -->
     <string name="home_type_instead">Typ in plaats daarvan</string>
-    <string name="home_greeting_named">Hoi %1$s, wat gaan we vandaag oefenen?</string>
-    <string name="home_greeting_unnamed">Hoi, wat gaan we vandaag oefenen?</string>
+    <string name="home_greeting_named">Hoi %1$s, vraag of oefen alles</string>
+    <string name="home_greeting_unnamed">Vraag of oefen alles</string>
 
     <!-- Settings · 1 & 2 · Overview / Scrolled -->
     <string name="settings_title">Instellingen</string>

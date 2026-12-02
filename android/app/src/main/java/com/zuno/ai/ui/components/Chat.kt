@@ -44,12 +44,18 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.zuno.ai.R
+import com.zuno.ai.data.TypingHintAnnotation
 import com.zuno.ai.ui.theme.ZunoColors
 import com.zuno.ai.ui.theme.ZunoGlassHairline
 import com.zuno.ai.ui.theme.ZunoGlassHairlineBrush
@@ -358,8 +364,48 @@ fun ZunoComposer(
     leadingToolbarContent: (@Composable RowScope.() -> Unit)? = null,
     keepVoiceButtonWithSend: Boolean = false,
     inverseSendButton: Boolean = false,
+    typingAnnotations: List<TypingHintAnnotation> = emptyList(),
+    activeAnnotation: TypingHintAnnotation? = null,
+    onAnnotationSelected: ((TypingHintAnnotation?) -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(ZunoRadius.xxl)
+    var fieldValue by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    if (fieldValue.text != value) {
+        val clampedCursor = fieldValue.selection.end.coerceIn(0, value.length)
+        fieldValue = fieldValue.copy(text = value, selection = TextRange(clampedCursor))
+    }
+
+    val markBg = ZunoColors.SurfaceStronger
+    val activeBg = ZunoColors.BorderStrong
+    val markColor = ZunoColors.TextPrimary
+    val visualTransformation = remember(typingAnnotations, activeAnnotation, markBg, activeBg, markColor) {
+        if (typingAnnotations.isEmpty()) {
+            VisualTransformation.None
+        } else {
+            VisualTransformation { text ->
+                val raw = text.text
+                val styled = buildAnnotatedString {
+                    append(raw)
+                    typingAnnotations.forEach { ann ->
+                        if (ann.start >= 0 && ann.end <= raw.length && ann.start < ann.end) {
+                            val isSelected = activeAnnotation == ann
+                            addStyle(
+                                style = SpanStyle(
+                                    color = markColor,
+                                    background = if (isSelected) activeBg else markBg.copy(alpha = 0.55f),
+                                    textDecoration = TextDecoration.Underline,
+                                ),
+                                start = ann.start,
+                                end = ann.end,
+                            )
+                        }
+                    }
+                }
+                TransformedText(styled, OffsetMapping.Identity)
+            }
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -387,12 +433,24 @@ fun ZunoComposer(
             )
         }
         BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
+            value = fieldValue,
+            onValueChange = { next ->
+                val textChanged = next.text != fieldValue.text
+                fieldValue = next
+                if (textChanged) {
+                    onValueChange(next.text)
+                }
+                if (onAnnotationSelected != null && typingAnnotations.isNotEmpty() && !textChanged) {
+                    val cursor = next.selection.start
+                    val hit = typingAnnotations.firstOrNull { cursor in it.start..it.end }
+                    onAnnotationSelected(hit)
+                }
+            },
             enabled = enabled,
             maxLines = 6,
             textStyle = ZunoType.BodyLarge.copy(color = ZunoColors.TextPrimary),
             cursorBrush = SolidColor(ZunoColors.TextPrimary),
+            visualTransformation = visualTransformation,
             keyboardOptions = LearnerKeyboard,
             keyboardActions = KeyboardActions(onSend = { onSend() }),
             modifier = Modifier

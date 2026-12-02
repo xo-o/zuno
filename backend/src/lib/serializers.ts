@@ -148,6 +148,17 @@ export function serializeLessonEvaluation(
   totalLessons: number,
   nextLessonId: string | null,
 ) {
+  const spokenTurnsCount = row.spokenTurnsCount ?? 0;
+  const writingScore = row.writingScore ?? null;
+  // Preserve `speakingScore: null` for Quiet Mode completions (`spokenTurnsCount == 0` with a writing score)
+  // so clients render `—` instead of echoing the writing-based pronunciationScore fallback.
+  const speakingScore =
+    row.speakingScore !== null && row.speakingScore !== undefined
+      ? row.speakingScore
+      : spokenTurnsCount > 0 || writingScore === null
+        ? row.pronunciationScore
+        : null;
+
   return {
     id: row.id,
     lessonId: lesson.id,
@@ -158,9 +169,9 @@ export function serializeLessonEvaluation(
     lessonTranslation: lesson.translation,
     durationSec: row.durationSec,
     pronunciationScore: row.pronunciationScore,
-    speakingScore: row.speakingScore ?? row.pronunciationScore,
-    writingScore: row.writingScore ?? null,
-    spokenTurnsCount: row.spokenTurnsCount ?? 0,
+    speakingScore,
+    writingScore,
+    spokenTurnsCount,
     writtenTurnsCount: row.writtenTurnsCount ?? 0,
     partial: row.partial ?? false,
     goalsCompleted: row.goalsCompleted,

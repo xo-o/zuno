@@ -310,7 +310,7 @@
     <string name="topics_search_placeholder">Buscar en mis temas…</string>
     <string name="topics_add_sheet_title">Añadir tema</string>
     <string name="topics_add_create_title">Crear un tema nuevo</string>
-    <string name="topics_add_create_sub">Habla con Sofía y sube apuntes o PDF</string>
+    <string name="topics_add_create_sub">Habla con Zuno y sube apuntes o PDF</string>
     <string name="topics_add_find_title">Buscar temas de la comunidad</string>
     <string name="topics_add_find_sub">Explora por categoría y añade rutas</string>
     <string name="topics_explore_title">Explorar temas</string>
@@ -320,7 +320,7 @@
     <string name="topics_official_badge">Zuno Oficial</string>
     <string name="topics_learners_count">%1$d estudiantes</string>
     <string name="topics_browse_empty_title">Sin temas para “%1$s”</string>
-    <string name="topics_browse_empty_body">Crea un tema a medida sobre esto con Sofía.</string>
+    <string name="topics_browse_empty_body">Crea un tema a medida sobre esto con Zuno.</string>
     <string name="topics_create_query_cta">Crear “%1$s”</string>
     <string name="topics_cat_all">Todo</string>
     <string name="topics_cat_travel">Viajes</string>
@@ -336,7 +336,7 @@
     <string name="topics_preview_syllabus">Temario · %1$d lecciones</string>
     <string name="topics_preview_row_badge">Vista previa</string>
     <string name="topics_builder_title">Nuevo tema</string>
-    <string name="topics_builder_sender">Sofía · Creadora de temas</string>
+    <string name="topics_builder_sender">Zuno · Creador de temas</string>
     <string name="topics_builder_greeting">¡Hola! ¿Sobre qué quieres tu nuevo tema? Puedes adjuntar notas o PDF cuando quieras.</string>
     <string name="topics_builder_greeting_named">¡Hola, %1$s! ¿Sobre qué quieres tu nuevo tema? Puedes adjuntar notas o PDF cuando quieras.</string>
     <string name="topics_builder_placeholder">Describe tu tema o adjunta notas…</string>
@@ -379,7 +379,7 @@
     <string name="roleplays_community_header">ESCENARIOS DE LA COMUNIDAD</string>
     <string name="roleplays_practiced_count">%1$d prácticas</string>
     <string name="roleplays_browse_empty_title">Sin escenarios para “%1$s”</string>
-    <string name="roleplays_browse_empty_body">Diseña esta escena exacta con Sofía en segundos.</string>
+    <string name="roleplays_browse_empty_body">Diseña esta escena exacta con Zuno en segundos.</string>
     <string name="roleplays_cat_housing">Vivienda</string>
     <string name="roleplays_cat_health">Salud</string>
     <string name="roleplays_cat_social">Social</string>
@@ -388,18 +388,18 @@
     <string name="roleplays_preview_created_by_zuno">Creado por Zuno · %1$s</string>
     <string name="roleplays_preview_scenario_label">ESCENARIO</string>
     <string name="roleplays_preview_your_role">Tu rol</string>
-    <string name="roleplays_preview_sofia_role">Rol de Sofía</string>
+    <string name="roleplays_preview_sofia_role">Rol de Zuno</string>
     <string name="roleplays_preview_start_cta">Empezar roleplay en vivo</string>
     <string name="roleplays_preview_save_cta">Guardar</string>
     <string name="roleplays_preview_saved_cta">Guardado</string>
     <string name="roleplays_builder_title">Nuevo roleplay</string>
-    <string name="roleplays_builder_sender">Sofía · Creadora de roleplays</string>
+    <string name="roleplays_builder_sender">Zuno · Creador de roleplays</string>
     <string name="roleplays_builder_greeting">¡Hola! ¿Qué escena quieres practicar? Puedes adjuntar una oferta, menú o notas cuando quieras.</string>
     <string name="roleplays_builder_greeting_named">¡Hola, %1$s! ¿Qué escena quieres practicar? Puedes adjuntar una oferta, menú o notas cuando quieras.</string>
     <string name="roleplays_builder_placeholder">Describe la escena o los roles…</string>
     <string name="roleplays_builder_refine_placeholder">Ajusta roles, tono o adjunta contexto…</string>
     <string name="roleplays_draft_eyebrow">BORRADOR DE ROLEPLAY</string>
-    <string name="roleplays_draft_roles_line">Tú: %1$s · Sofía: %2$s</string>
+    <string name="roleplays_draft_roles_line">Tú: %1$s · Zuno: %2$s</string>
     <string name="roleplays_draft_create">Crear roleplay</string>
     <string name="roleplays_chip_interview">Entrevista en startup</string>
     <string name="roleplays_chip_flat">Alquilar un piso</string>
@@ -659,5 +659,26 @@
     <string name="aifriend_voice_note_recording">Grabando…</string>
     <string name="aifriend_voice_note_evaluating">Escuchando tu pronunciación…</string>
     <string name="aifriend_voice_note_too_short">Graba un poco más de tiempo</string>
-    <string name="aifriend_ideas_loading">Cargando ideas…</string>
+    <string name="aifriend_ideas_loading">Pensando respuestas naturales…</string>
+
+    <!-- Home Free Talk (`02 · Home` 4a, 4b, 4c, 7a, 7b) -->
+    <string name="free_talk_empty_title">Pregunta lo que quieras o practica %1$s</string>
+    <string name="free_talk_empty_sub">Habla en tu idioma o en %1$s — Zuno se adapta, traduce y te guía al instante.</string>
+    <string name="free_talk_starter_how_to_say">¿Cómo se dice…?</string>
+    <string name="free_talk_starter_how_to_say_seed">¿Cómo se dice </string>
+    <string name="free_talk_starter_pronounce">Pronunciar una palabra</string>
+    <string name="free_talk_starter_pronounce_seed">¿Cómo se pronuncia </string>
+    <string name="free_talk_starter_check">Revisar mi frase</string>
+    <string name="free_talk_starter_check_seed">¿Suena natural en %1$s? </string>
+    <string name="free_talk_starter_photo">Foto de menú / imagen</string>
+    <string name="free_talk_starter_chat">Charlar en %1$s</string>
+    <string name="free_talk_starter_chat_seed">¡Charlemos en %1$s sobre mi día!</string>
+    <string name="free_talk_quiet_placeholder">Escribe una pregunta o responde en %1$s…</string>
+    <string name="free_talk_call_recap">Resumen</string>
+    <string name="free_talk_key_phrases">Frases clave</string>
+    <string name="free_talk_save_all">Guardar todo</string>
+    <string name="free_talk_all_saved">Todo guardado</string>
+    <string name="free_talk_saved_to">Guardado en Charla libre</string>
+    <string name="free_talk_saved_to_phrases">Guardado en Charla libre · %1$d frases</string>
+    <string name="free_talk_save_word">Guardar “%1$s”</string>
 </resources>

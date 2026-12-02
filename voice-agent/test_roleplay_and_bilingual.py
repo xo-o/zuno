@@ -382,6 +382,54 @@ class ElevenLabsAndRoleplayTest(unittest.TestCase):
         )
         self.assertIn("IMMERSION RULE: Stay 100% in French", c1_friend.instructions)
 
+    def test_home_free_talk_zuno_identity_and_mid_call_text_turn(self):
+        from agent import ConversationalAgent
+
+        events = []
+
+        async def _broadcast(payload):
+            events.append(payload)
+
+        class _FakeSession:
+            def __init__(self):
+                self.interrupted = False
+                self.reply_inputs = []
+
+            def interrupt(self):
+                self.interrupted = True
+
+            def generate_reply(self, user_input=None, instructions=None):
+                self.reply_inputs.append(user_input)
+
+        agent = ConversationalAgent(
+            language="es",
+            target_language_name="Spanish",
+            native_language="en",
+            native_language_name="English",
+            level="B1",
+            conversation_kind="freetalk",
+            is_ai_friend=False,
+            teach_in_target=False,
+            tutor_id="sofia",
+            tutor_name="Sofía",
+            broadcast=_broadcast,
+        )
+        self.assertIn("You are Zuno,", agent.instructions)
+        self.assertNotIn("You are Sofía", agent.instructions)
+
+        fake_session = _FakeSession()
+        agent._activity = type("_Act", (), {"session": fake_session})()
+        # LiveKit Agent.session property reads from _activity.session
+        asyncio.run(agent.set_input_mode(mode="quiet", mic_muted=True))
+        self.assertTrue(agent.quiet_mode)
+        asyncio.run(agent.handle_text_turn("How do I ask for the check?"))
+        self.assertTrue(fake_session.interrupted)
+        self.assertEqual(fake_session.reply_inputs, ["How do I ask for the check?"])
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["speaker"], "user")
+        self.assertEqual(events[0]["modality"], "written")
+        self.assertEqual(events[0]["text"], "How do I ask for the check?")
+
 
 if __name__ == "__main__":
     unittest.main()

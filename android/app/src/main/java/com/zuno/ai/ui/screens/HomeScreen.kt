@@ -81,15 +81,25 @@ data class HomeCopy(
     val placeholder: String,
     val fullGreeting: String = shortGreeting,
     val speechTag: String = "es-419",
+    val firstName: String = "",
 ) {
     companion object {
-        fun forLanguage(language: LearningLanguage, firstName: String, accent: String? = null): HomeCopy = HomeCopy(
-            shortGreeting = language.shortGreeting(firstName),
-            languageName = language.englishName,
-            placeholder = language.placeholder,
-            fullGreeting = language.greeting(firstName),
-            speechTag = language.speechTag(accent),
-        )
+        fun forLanguage(language: LearningLanguage, firstName: String, accent: String? = null): HomeCopy {
+            val cleanName = firstName.trim()
+            val nativePrompt = if (cleanName.isNotEmpty()) {
+                "Hey $cleanName, ask or practice anything"
+            } else {
+                "Ask or practice anything"
+            }
+            return HomeCopy(
+                shortGreeting = language.shortGreeting(firstName),
+                languageName = language.englishName,
+                placeholder = language.placeholder,
+                fullGreeting = nativePrompt,
+                speechTag = language.speechTag(accent),
+                firstName = cleanName,
+            )
+        }
     }
 }
 
@@ -432,8 +442,13 @@ fun HomeScreen(
                             maxLines = 2,
                         )
                     }
+                    val localizedGreeting = if (copy.firstName.isNotBlank()) {
+                        stringResource(R.string.home_greeting_named, copy.firstName)
+                    } else {
+                        stringResource(R.string.home_greeting_unnamed)
+                    }
                     Text(
-                        text = copy.fullGreeting,
+                        text = localizedGreeting,
                         style = ZunoType.Display,
                         color = ZunoColors.TextPrimary,
                         textAlign = TextAlign.Center,

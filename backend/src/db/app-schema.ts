@@ -508,7 +508,7 @@ export type StructuredExplanation = {
   }>;
 };
 
-export type AiFriendLearningCard =
+export type ChatLearningCard =
   | {
       type: "rescue";
       targetLanguageLabel?: string;
@@ -529,6 +529,21 @@ export type AiFriendLearningCard =
       syllables: Array<{ text: string; stressed: boolean }>;
       cue: string;
     };
+
+export type PracticeBridgeAction = {
+  kind: "roleplay" | "topic";
+  label: string;
+  seedPrompt: string;
+};
+
+export type TypingHintAnnotation = {
+  start: number;
+  end: number;
+  original: string;
+  suggestion: string;
+  kind: "spelling" | "grammar" | "order";
+  explanation: string;
+};
 
 export type VoiceNoteMetadata = {
   storageKey: string;

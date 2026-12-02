@@ -489,7 +489,7 @@ class LessonOrchestrator:
         if self.stage == "roleplay":
             ai_role = self.roleplay_cfg.get("aiRole") or self.tutor_name
             base_label = f"{ai_role} · {self.tutor_name}" if self.tutor_name.lower() not in ai_role.lower() else ai_role
-            actions = ["listen_normal", "translate", "listen_slow"]
+            actions = ["listen_normal", "translate"]
             translation = None
         else:
             base_label = self.tutor_name

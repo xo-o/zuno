@@ -152,17 +152,19 @@ export async function sendUserMessage(
     tutorId: row.tutorId,
   });
 
-  const isAiFriend = row.kind === "freetalk" && Boolean(row.tutorId && row.tutorId.trim());
   const userMetadata: Record<string, unknown> | null =
-    isAiFriend && reply.feedbackKind !== "none"
+    reply.feedbackKind !== "none"
       ? { feedbackKind: reply.feedbackKind }
       : null;
   const assistantMetadata: Record<string, unknown> = {};
   if (reply.suggestedReplies.length > 0) {
     assistantMetadata.suggestedReplies = reply.suggestedReplies;
   }
-  if (isAiFriend && reply.learningCard) {
+  if (reply.learningCard) {
     assistantMetadata.learningCard = reply.learningCard;
+  }
+  if (reply.practiceBridge.length > 0) {
+    assistantMetadata.practiceBridge = reply.practiceBridge;
   }
 
   const { userMessage, assistantMessage, linked } = await db.transaction(async (tx) => {

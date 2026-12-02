@@ -22,12 +22,12 @@
     <string name="drawer_upgrade_banner">Get more with Zuno Pro</string>
     <string name="drawer_upgrade_action">Upgrade</string>
     <string name="drawer_settings">Settings</string>
-    <string name="drawer_new_chat">New chat</string>
+    <string name="drawer_new_chat">New Free Talk</string>
 
     <!-- Home -->
     <string name="home_type_instead">Type instead</string>
-    <string name="home_greeting_named">Hi %1$s, what shall we practice today?</string>
-    <string name="home_greeting_unnamed">Hi, what shall we practice today?</string>
+    <string name="home_greeting_named">Hey %1$s, ask or practice anything</string>
+    <string name="home_greeting_unnamed">Ask or practice anything</string>
 
     <!-- Settings · 1 & 2 · Overview / Scrolled -->
     <string name="settings_title">Settings</string>

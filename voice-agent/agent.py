@@ -326,6 +326,7 @@ class ConversationalAgent(Agent):
         self.opening = opening
         self.silent_enter = silent_enter
         self.last_tutor_line: str = ""
+        self.quiet_mode: bool = False
         self._genai_client: genai.Client | None = None
 
         native_base = (native_language or "en").lower().split("-")[0]
@@ -350,9 +351,10 @@ class ConversationalAgent(Agent):
             level=self.level,
             multi_stt_active=multi_stt_active,
         )
+        coach_identity = "Zuno" if (conversation_kind == "freetalk" and not is_ai_friend) else self.tutor_name
         base_intro = (
-            f"You are {self.tutor_name} (Zuno's AI language coach), a warm, knowledgeable personal {target_language_name} coach and conversation partner "
-            "speaking live with the learner over a real-time voice call."
+            f"You are {coach_identity}, a warm, knowledgeable personal {target_language_name} language coach and conversation partner "
+            "speaking live with the learner over a real-time audio call."
         )
         instructions = (
             f"{tutor_instructions}\n\n{guardrails}"
@@ -545,6 +547,29 @@ class ConversationalAgent(Agent):
                     await self.broadcast(event_payload)
             except Exception as e:
                 logger.warning("Conversational translate fallback error: %s", e)
+
+    async def handle_text_turn(self, text: str) -> None:
+        """Handles a mid-call quiet/typed message from the learner (Home · 7a & AI Friend Calls)."""
+        clean = (text or "").strip()
+        if not clean or not self.session:
+            return
+        try:
+            self.session.interrupt()
+        except Exception:
+            pass
+        if self.broadcast:
+            await self.broadcast({
+                "type": "transcript",
+                "speaker": "user",
+                "text": clean,
+                "modality": "written",
+                "is_final": True,
+            })
+        self.session.generate_reply(user_input=clean)
+
+    async def set_input_mode(self, mode: str, mic_muted: bool) -> None:
+        self.quiet_mode = mode == "quiet" or mic_muted
+        logger.info("Conversational input mode updated: mode=%s mic_muted=%s", mode, mic_muted)
 
 
 class LiveCaptionTextOutput(voice_io.TextOutput):
@@ -1170,30 +1195,38 @@ async def entrypoint(ctx: JobContext) -> None:
                     pass
                 return
 
-            if msg_type == "lesson_text_turn" and lesson_orchestrator is not None:
+            if msg_type in ("lesson_text_turn", "text_turn"):
                 client_turn_id = str(data.get("clientTurnId") or "")
                 turn_text = str(data.get("text") or "")
                 source = str(data.get("source") or "typed")
-                asyncio.create_task(
-                    lesson_orchestrator.handle_text_turn(
-                        client_turn_id=client_turn_id,
-                        text=turn_text,
-                        source=source,
+                if lesson_orchestrator is not None:
+                    asyncio.create_task(
+                        lesson_orchestrator.handle_text_turn(
+                            client_turn_id=client_turn_id,
+                            text=turn_text,
+                            source=source,
+                        )
                     )
-                )
+                elif conversational_agent is not None:
+                    asyncio.create_task(conversational_agent.handle_text_turn(turn_text))
                 return
 
-            if msg_type == "set_input_mode" and lesson_orchestrator is not None:
+            if msg_type == "set_input_mode":
                 input_mode = str(data.get("mode") or "hybrid")
                 mic_muted = bool(data.get("micMuted", False))
                 speaker_muted = data.get("speakerMuted")
-                asyncio.create_task(
-                    lesson_orchestrator.set_input_mode(
-                        mode=input_mode,
-                        mic_muted=mic_muted,
-                        speaker_muted=bool(speaker_muted) if speaker_muted is not None else None,
+                if lesson_orchestrator is not None:
+                    asyncio.create_task(
+                        lesson_orchestrator.set_input_mode(
+                            mode=input_mode,
+                            mic_muted=mic_muted,
+                            speaker_muted=bool(speaker_muted) if speaker_muted is not None else None,
+                        )
                     )
-                )
+                elif conversational_agent is not None:
+                    asyncio.create_task(
+                        conversational_agent.set_input_mode(mode=input_mode, mic_muted=mic_muted)
+                    )
                 return
 
             if msg_type == "sync_state" and lesson_orchestrator is not None:

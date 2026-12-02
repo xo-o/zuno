@@ -528,6 +528,7 @@ fun ZunoApp(
     var postCallCapture by remember { mutableStateOf<Pair<String, List<Triple<String, String, String>>>?>(null) }
     val busy by zunoViewModel.busy.collectAsStateWithLifecycle()
     val typingHint by zunoViewModel.typingHint.collectAsStateWithLifecycle()
+    val typingHintAnnotations by zunoViewModel.typingHintAnnotations.collectAsStateWithLifecycle()
     val drafts by zunoViewModel.drafts.collectAsStateWithLifecycle()
     val materialAnalysis by zunoViewModel.materialAnalysis.collectAsStateWithLifecycle()
     val languages by zunoViewModel.languages.collectAsStateWithLifecycle()
@@ -936,11 +937,18 @@ fun ZunoApp(
             agentState == AgentState.LISTENING -> localizedContext.getString(R.string.ongoing_call_status_listening)
             else -> null
         }
+        val voiceConv = voiceConversationId?.let { chats[it]?.conversation }
+        val isHomeFreeTalkCall = voiceConversationId != null && (
+            voiceFromHome == voiceConversationId ||
+                (route as? ZunoRoute.Voice)?.isAudioOnly == true ||
+                (voiceConv?.kind == ConversationKind.FreeTalk && voiceConv.tutorId.isNullOrBlank())
+            )
         val voiceTutor = resolveVoiceTutor(voiceConversationId, (route as? ZunoRoute.Voice)?.tutorId)
         val activePeerPartner = (route as? ZunoRoute.PeerCall)?.let { peerChats[it.peerConversationId]?.partner }
         val baseTitle = when {
             activeLiveRoomId != null -> activeLiveRoom?.title ?: "Live Room"
             activePeerCallId != null -> activePeerPartner?.name ?: "1:1 practice call"
+            isHomeFreeTalkCall -> "Zuno · Free Talk"
             else -> "${voiceTutor.displayName} · Zuno Tutor"
         }
         val baseSubtitle = when {
@@ -1349,7 +1357,7 @@ fun ZunoApp(
         fun launchNextOrDetail(detail: TopicDetail) {
             val next = detail.nextLesson
             if (next != null) {
-                startLessonVoice(topicId, next.id, onMicDeclined = { navigate(ZunoRoute.Topic(topicId)) })
+                startLessonVoice(topicId, next.id)
             } else {
                 navigate(ZunoRoute.Topic(topicId))
             }
@@ -2854,6 +2862,7 @@ fun ZunoApp(
                         chat = chats[screen.conversationId],
                         drafts = drafts[screen.conversationId].orEmpty(),
                         typingHint = typingHint,
+                        typingHintAnnotations = typingHintAnnotations,
                         menu = conversationMenu(screen.conversationId),
                         zunoViewModel = zunoViewModel,
                         tts = tts,
@@ -2866,13 +2875,21 @@ fun ZunoApp(
                         activeTutor = activeTutor,
                         sessionLabelOf = { conv -> sessionLabel(localizedContext, conv) },
                         withMicrophone = ::withMicrophone,
-                        onStartVoice = { initialCaptionsOn, tutorId ->
+                        onStartVoice = { initialCaptionsOn, isAudioOnly, tutorId ->
+                            if (isAudioOnly) voiceFromHome = screen.conversationId
                             startVoice(
                                 screen.conversationId,
                                 initialCaptionsOn = initialCaptionsOn,
-                                isAudioOnly = false,
+                                isAudioOnly = isAudioOnly,
                                 tutorId = tutorId,
                             )
+                        },
+                        onSelectPracticeBridge = { action ->
+                            if (action.kind == "topic") {
+                                openNewTopic(action.seedPrompt)
+                            } else {
+                                openNewRoleplay(action.seedPrompt)
+                            }
                         },
                         onBack = ::pop,
                         onLegacyExplain = ::explain,
@@ -2938,7 +2955,41 @@ fun ZunoApp(
                         lessonTurns = lessonTurns,
                         pronunciationEval = pronunciationEval,
                         rescuePayload = rescuePayload,
+                        savedVocabPhrases = savedVocabPhrases,
+                        targetLanguageName = language.displayName(appLanguage),
                         onLessonAction = { action, payload -> viewModel.sendLessonAction(action, payload) },
+                        onSendTextTurn = { text, source -> viewModel.sendTextTurn(text, source) },
+                        onToggleQuietMode = { quiet -> viewModel.setQuietMode(quiet) },
+                        onLookupWord = { word, sentence ->
+                            zunoViewModel.lookupWordInSession(word, sentence, language.code)
+                        },
+                        onSaveLookupWord = { word, translation ->
+                            val sourceLabel = if (isHomeAudioCall) "Zuno · Free Talk" else callTutor.displayName
+                            val added = zunoViewModel.toggleSavedVocabularyPhrase(
+                                phrase = word,
+                                source = sourceLabel,
+                                translation = translation,
+                            )
+                            if (added) {
+                                toasts.show(
+                                    ToastEvent(
+                                        localizedContext.getString(R.string.chat_glossary_saved_toast, word),
+                                        ToastIcon.Check,
+                                    ),
+                                )
+                            }
+                        },
+                        onPlayLocalSample = { sample, slow ->
+                            viewModel.setMicPausedForAudioPreview(true)
+                            tts.speak(
+                                text = sample,
+                                language = language.code,
+                                nativeLanguage = appLanguage.code,
+                                voiceKey = callTutor.id,
+                                slow = slow,
+                                onFinished = { viewModel.setMicPausedForAudioPreview(false) },
+                            )
+                        },
                         sessionKindLabel = sessionKindLabel,
                         languageLevelLabel = langLevelLabel,
                         learnerLevel = profile?.level ?: "B1",

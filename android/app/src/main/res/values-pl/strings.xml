@@ -21,12 +21,12 @@
     <string name="drawer_upgrade_banner">Zyskaj więcej z Zuno Pro</string>
     <string name="drawer_upgrade_action">Ulepsz</string>
     <string name="drawer_settings">Ustawienia</string>
-    <string name="drawer_new_chat">Nowy czat</string>
+    <string name="drawer_new_chat">Nowa rozmowa</string>
 
     <!-- Home -->
     <string name="home_type_instead">Napisz zamiast tego</string>
-    <string name="home_greeting_named">Cześć %1$s, co dziś poćwiczymy?</string>
-    <string name="home_greeting_unnamed">Cześć, co dziś poćwiczymy?</string>
+    <string name="home_greeting_named">Cześć %1$s, zapytaj lub poćwicz cokolwiek</string>
+    <string name="home_greeting_unnamed">Zapytaj lub poćwicz cokolwiek</string>
 
     <!-- Settings · 1 & 2 · Overview / Scrolled -->
     <string name="settings_title">Ustawienia</string>

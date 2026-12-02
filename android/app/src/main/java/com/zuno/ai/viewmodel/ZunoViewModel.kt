@@ -38,6 +38,7 @@ import com.zuno.ai.data.ProgressOverview
 import com.zuno.ai.data.RoleplayDraft
 import com.zuno.ai.data.RoleplaySessionTicket
 import com.zuno.ai.data.RoleplayShareResult
+import com.zuno.ai.data.TypingHintAnnotation
 import com.zuno.ai.data.SavedDraftAttachment
 import com.zuno.ai.data.StartPeerCallResult
 import com.zuno.ai.data.SystemNotificationItem
@@ -288,6 +289,8 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _typingHint = MutableStateFlow<String?>(null)
     val typingHint: StateFlow<String?> = _typingHint.asStateFlow()
+    private val _typingHintAnnotations = MutableStateFlow<List<TypingHintAnnotation>>(emptyList())
+    val typingHintAnnotations: StateFlow<List<TypingHintAnnotation>> = _typingHintAnnotations.asStateFlow()
     private var hintJob: Job? = null
 
     /** Composer attachments per conversation id (or [HOME_DRAFT_KEY]). */
@@ -597,6 +600,8 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         _leagueOverview.value = Loadable()
         _privacySettings.value = null
         _typingHint.value = null
+        _typingHintAnnotations.value = emptyList()
+        _savedVocabPhrases.value = emptySet()
         uploadJobs.values.forEach { it.cancel() }
         uploadJobs.clear()
         _drafts.value.values.flatten().forEach { it.file?.file?.delete() }
@@ -637,7 +642,10 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 setLoadedProfile(api.updateProfile(fields))
-                if (appLanguage != null) _typingHint.value = null
+                if (appLanguage != null) {
+                    _typingHint.value = null
+                    _typingHintAnnotations.value = emptyList()
+                }
             } catch (e: ApiException) {
                 handleAuth(e)
                 if (previous != null) setLoadedProfile(previous)
@@ -685,6 +693,8 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         val profile = api.updateProfile(mapOf("targetLanguage" to code))
         setLoadedProfile(profile)
         _typingHint.value = null
+        _typingHintAnnotations.value = emptyList()
+        _savedVocabPhrases.value = emptySet()
         _topics.value = Loadable()
         _roleplays.value = Loadable()
         _discoverTopics.value = Loadable()
@@ -1050,32 +1060,40 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleSavedVocabularyPhrase(phrase: String, source: String = "Topic session", translation: String? = null): Boolean {
-        val normalized = phrase.trim()
-        if (normalized.isEmpty()) return false
+        val rawClean = phrase.trim()
+        val key = normalizeVocabPhraseKey(rawClean)
+        if (rawClean.isEmpty() || key.isEmpty()) return false
         var added = false
         _savedVocabPhrases.update { current ->
-            if (normalized in current) {
+            if (key in current) {
                 added = false
-                current - normalized
+                current - key
             } else {
                 added = true
-                current + normalized
+                current + key
+            }
+        }
+        _chats.update { map ->
+            map.mapValues { (_, state) ->
+                state.copy(
+                    savedNormalizedPhrases = if (added) state.savedNormalizedPhrases + key else state.savedNormalizedPhrases - key,
+                )
             }
         }
         viewModelScope.launch {
             if (added) {
                 runCatching {
-                    api.captureVocabPhrases(listOf(Triple(normalized, translation, source)))
-                    loadVocabulary()
+                    api.captureVocabPhrases(listOf(Triple(rawClean, translation, source)))
+                    loadVocabulary(silent = true)
                 }
             } else {
                 val existingId = _vocabLibrary.value.items?.phrases?.firstOrNull {
-                    it.phrase.trim().equals(normalized, ignoreCase = true)
+                    normalizeVocabPhraseKey(it.phrase) == key
                 }?.id
                 if (existingId != null) {
                     runCatching {
                         api.deleteVocabPhrase(existingId)
-                        loadVocabulary()
+                        loadVocabulary(silent = true)
                     }
                 }
             }
@@ -1087,18 +1105,30 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         val clean = phrases.map { it.trim() }.filter { it.isNotEmpty() }
         if (clean.isEmpty()) return 0
         val toCapture = mutableListOf<String>()
+        val newKeys = mutableSetOf<String>()
         _savedVocabPhrases.update { current ->
             val next = current.toMutableSet()
             clean.forEach { p ->
-                if (next.add(p)) toCapture.add(p)
+                val key = normalizeVocabPhraseKey(p)
+                if (key.isNotEmpty() && next.add(key)) {
+                    toCapture.add(p)
+                    newKeys.add(key)
+                }
             }
             next
+        }
+        if (newKeys.isNotEmpty()) {
+            _chats.update { map ->
+                map.mapValues { (_, state) ->
+                    state.copy(savedNormalizedPhrases = state.savedNormalizedPhrases + newKeys)
+                }
+            }
         }
         if (toCapture.isNotEmpty()) {
             viewModelScope.launch {
                 runCatching {
                     api.captureVocabPhrases(toCapture.map { Triple(it, null, source) })
-                    loadVocabulary()
+                    loadVocabulary(silent = true)
                 }
             }
         }
@@ -1106,16 +1136,21 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun removeSavedVocabularyPhrases(phrases: List<String>) {
-        val clean = phrases.map { it.trim() }.toSet()
-        _savedVocabPhrases.update { it - clean }
+        val keys = phrases.map(::normalizeVocabPhraseKey).filter { it.isNotEmpty() }.toSet()
+        _savedVocabPhrases.update { it - keys }
+        _chats.update { map ->
+            map.mapValues { (_, state) ->
+                state.copy(savedNormalizedPhrases = state.savedNormalizedPhrases - keys)
+            }
+        }
         viewModelScope.launch {
             val library = _vocabLibrary.value.items?.phrases.orEmpty()
-            clean.forEach { p ->
-                library.firstOrNull { it.phrase.trim().equals(p, ignoreCase = true) }?.id?.let { id ->
+            keys.forEach { key ->
+                library.firstOrNull { normalizeVocabPhraseKey(it.phrase) == key }?.id?.let { id ->
                     runCatching { api.deleteVocabPhrase(id) }
                 }
             }
-            runCatching { loadVocabulary() }
+            runCatching { loadVocabulary(silent = true) }
         }
     }
 
@@ -1600,6 +1635,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         _drafts.update { it - conversationId }
         updateChat(conversationId) { it.copy(pendingText = text, pendingAttachments = attachments, error = null) }
         _typingHint.value = null
+        _typingHintAnnotations.value = emptyList()
         viewModelScope.launch {
             try {
                 val result = api.sendMessage(conversationId, text, viaVoice, attachments.mapNotNull { it.serverId })
@@ -2274,18 +2310,28 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         Result.failure(e)
     }
 
-    /** Debounced live tip for the composer; clears when the draft is too short. */
+    /** Debounced live tip & inline span annotations for the composer; clears when the draft is too short. */
     fun onDraftChanged(draft: String, lastMessage: String? = null, isAiFriend: Boolean = false) {
         hintJob?.cancel()
         val text = draft.trim()
         if (text.length < 4) {
             _typingHint.value = null
+            _typingHintAnnotations.value = emptyList()
             return
+        }
+        // Drop stale annotations immediately if they no longer match the current draft text
+        _typingHintAnnotations.update { prev ->
+            prev.filter { ann ->
+                ann.start >= 0 && ann.end <= draft.length &&
+                    draft.substring(ann.start, ann.end).equals(ann.original, ignoreCase = true)
+            }
         }
         hintJob = viewModelScope.launch {
             delay(HINT_DEBOUNCE_MS)
             try {
-                _typingHint.value = api.typingHint(text, lastMessage, isAiFriend = isAiFriend)
+                val res = api.typingHint(draft, lastMessage, isAiFriend = isAiFriend)
+                _typingHint.value = res.hint
+                _typingHintAnnotations.value = res.annotations
             } catch (e: ApiException) {
                 handleAuth(e)
             }
@@ -2295,6 +2341,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
     fun clearHint() {
         hintJob?.cancel()
         _typingHint.value = null
+        _typingHintAnnotations.value = emptyList()
     }
 
     // ── Account: Remove Photo, Privacy & Data Export ────────────────────────
@@ -2362,7 +2409,13 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         if (!silent) _vocabLibrary.update { it.copy(loading = true, error = null) }
         viewModelScope.launch {
             try {
-                _vocabLibrary.value = Loadable(api.vocabulary())
+                val lib = api.vocabulary()
+                _vocabLibrary.value = Loadable(lib)
+                val normalized = lib.phrases
+                    .map { normalizeVocabPhraseKey(it.phrase) }
+                    .filter { it.isNotEmpty() }
+                    .toSet()
+                _savedVocabPhrases.value = normalized
             } catch (e: ApiException) {
                 handleAuth(e)
                 if (!silent) _vocabLibrary.update { it.copy(loading = false, error = e.message) }
@@ -2384,7 +2437,10 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         onAdded: (VocabPhrase) -> Unit = {},
     ) = runBusy {
         val created = api.addVocabPhrase(phrase, translation, source, contextNote)
-        _savedVocabPhrases.update { it + created.phrase }
+        val key = normalizeVocabPhraseKey(created.phrase)
+        if (key.isNotEmpty()) {
+            _savedVocabPhrases.update { it + key }
+        }
         loadVocabulary(silent = true)
         onAdded(created)
     }
@@ -2423,7 +2479,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
             .map(::normalizeVocabPhraseKey)
             .filter { it.isNotEmpty() }
             .toSet()
-        _savedVocabPhrases.update { it + saved.map { p -> p.phrase } }
+        _savedVocabPhrases.update { it + normNew }
         if (normNew.isNotEmpty()) {
             _chats.update { map ->
                 map.mapValues { (_, state) ->

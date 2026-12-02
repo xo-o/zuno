@@ -759,13 +759,11 @@ class ZunoApi(
         text: String,
         lastMessage: String? = null,
         isAiFriend: Boolean = false,
-    ): String? {
+    ): TypingHintResult {
         val body = JSONObject().put("text", text)
         lastMessage?.takeIf { it.isNotBlank() }?.let { body.put("lastMessage", it) }
         if (isAiFriend) body.put("isAiFriend", true)
-        return send("POST", "/tutor/hint", body).let {
-            if (it.isNull("hint")) null else it.optString("hint").takeIf(String::isNotBlank)
-        }
+        return send("POST", "/tutor/hint", body).toTypingHintResult()
     }
 
     // Account Privacy, Avatar Removal & Data Export

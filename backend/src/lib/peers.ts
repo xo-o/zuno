@@ -245,10 +245,16 @@ export async function getChatsOverview(userId: string) {
   const openSpeakers = serializedLearners.filter((l) => l.openToSpeak && l.online);
   const partners = serializedLearners.filter((l) => l.isPartner);
 
-  // AI Tutor conversations for current targetLanguage
+  // AI Friend conversations only (scoped strictly to Chats: kind === "freetalk" AND tutorId IS NOT NULL).
+  // Home Free Talk (`tutorId IS NULL`), Topics (`lesson`), and Roleplays stay in Home / Sidebar Recent Sessions.
   const [aiConvs, peerConvs] = await Promise.all([
     db.query.conversation.findMany({
-      where: and(eq(conversation.userId, userId), eq(conversation.language, profile.targetLanguage)),
+      where: and(
+        eq(conversation.userId, userId),
+        eq(conversation.language, profile.targetLanguage),
+        eq(conversation.kind, "freetalk"),
+        isNotNull(conversation.tutorId),
+      ),
       orderBy: [desc(conversation.updatedAt)],
       limit: 30,
       with: {

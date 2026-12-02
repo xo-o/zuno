@@ -530,7 +530,7 @@ fun ZunoLessonCoachCard(
     onDismissKeyboardTip: () -> Unit = {},
     onOpenKeyboardSettings: () -> Unit = {},
     languageName: String = "target",
-    tutorName: String = "Sofía",
+    tutorName: String = "Zuno",
 ) {
     val cardShape = RoundedCornerShape(ZunoRadius.xxxl)
     val shouldShowComposer = composerOpen ||
@@ -600,8 +600,94 @@ fun ZunoLessonCoachCard(
             return@Column
         }
 
-        // UC-05 · One-time OS keyboard tip after diacritic-tolerant pass
-        if (writingEval?.showKeyboardTip == true) {
+        // UC-16 · 2 & 3 · Diacritic-tolerant diff card + one-time OS keyboard tip
+        val diffEval = writingEval?.takeIf { eval -> eval.diffs.any { it.status != "ok" } }
+        if (diffEval != null) {
+            val statusRight = if (diffEval.passed) "${diffEval.score}% · Passed" else "${diffEval.score}%"
+            val headerLeft = if (diffEval.diacriticOnly) "Writing diff · Diacritics" else "Writing diff · Review"
+            CoachStageHeader(left = headerLeft, right = statusRight)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s4),
+                verticalArrangement = Arrangement.spacedBy(ZunoSpace.s4),
+            ) {
+                diffEval.diffs.forEach { diff ->
+                    val highlighted = diff.status != "ok"
+                    val displayToken = diff.text
+                    if (highlighted) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(ZunoRadius.sm))
+                                .background(ZunoColors.SurfaceStrong)
+                                .border(1.dp, ZunoColors.BorderStrong, RoundedCornerShape(ZunoRadius.sm))
+                                .padding(horizontal = ZunoSpace.s6, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = displayToken,
+                                style = ZunoType.FootnoteStrong,
+                                color = ZunoColors.TextPrimary,
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = displayToken,
+                            style = ZunoType.FootnoteRegular,
+                            color = ZunoColors.TextSecondary,
+                            modifier = Modifier.padding(vertical = 2.dp),
+                        )
+                    }
+                }
+            }
+            if (diffEval.feedbackText.isNotBlank()) {
+                Text(
+                    text = diffEval.feedbackText,
+                    style = ZunoType.FootnoteRegular,
+                    color = ZunoColors.TextSecondary,
+                )
+            }
+            if (diffEval.showKeyboardTip) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(ZunoRadius.md))
+                        .background(ZunoColors.SurfaceSubtle)
+                        .border(1.dp, ZunoColors.BorderSubtle, RoundedCornerShape(ZunoRadius.md))
+                        .padding(horizontal = ZunoSpace.s10, vertical = ZunoSpace.s8),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6)) {
+                        CoachStageHeader(left = "Tip · Faster typing", right = "One-time tip")
+                        Text(
+                            text = "Add the $languageName keyboard in your phone settings for faster accents.",
+                            style = ZunoType.FootnoteRegular,
+                            color = ZunoColors.TextSecondary,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6)) {
+                            ZunoChip(label = "Got it", selected = true, onClick = onDismissKeyboardTip)
+                            ZunoChip(label = "How to add", onClick = {
+                                onDismissKeyboardTip()
+                                onOpenKeyboardSettings()
+                            })
+                        }
+                    }
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6)) {
+                    ZunoChip(
+                        label = stringResource(R.string.voice_chip_listen),
+                        leadingIcon = R.drawable.zuno_ic_t_volume,
+                        onClick = {
+                            onLessonAction("listen_normal", diffEval.polishedText.takeIf { it.isNotBlank() })
+                        },
+                    )
+                    ZunoChip(
+                        label = "Next →",
+                        selected = true,
+                        onClick = { onLessonAction("next_step", null) },
+                    )
+                }
+            }
+            return@Column
+        } else if (writingEval?.showKeyboardTip == true) {
             CoachStageHeader(left = "Tip · Faster typing", right = "One-time tip")
             Text(
                 text = "Add the $languageName keyboard in your phone settings for faster accents.",

@@ -154,6 +154,7 @@ fun ZunoCallTopBar(
     avatars: List<CallAvatarItem>,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    useZunoBrandBadge: Boolean = false,
     trailing: @Composable () -> Unit = {},
 ) {
     Row(
@@ -169,36 +170,40 @@ fun ZunoCallTopBar(
             modifier = Modifier.weight(1f),
             contentAlignment = Alignment.Center,
         ) {
-            if (showAvatars && avatars.isNotEmpty()) {
+            if (showAvatars && (useZunoBrandBadge || avatars.isNotEmpty())) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy((-6).dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        avatars.take(4).forEach { item ->
-                            Box(
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clip(CircleShape)
-                                    .border(1.dp, ZunoColors.BorderDefault, CircleShape),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (item.tutor != null) {
-                                    TutorStaticAvatar(
-                                        tutor = item.tutor,
-                                        size = 24.dp,
-                                        contentDescription = null,
-                                    )
-                                } else {
-                                    ZunoAvatar(
-                                        initial = item.initial.take(1).uppercase(),
-                                        imageUrl = item.imageUrl,
-                                        size = 24.dp,
-                                        textStyle = ZunoType.Micro,
-                                    )
+                    if (useZunoBrandBadge) {
+                        ZunoBrandBadge(size = 24.dp, markSize = 14.dp)
+                    } else {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy((-6).dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            avatars.take(4).forEach { item ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .border(1.dp, ZunoColors.BorderDefault, CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (item.tutor != null) {
+                                        TutorStaticAvatar(
+                                            tutor = item.tutor,
+                                            size = 24.dp,
+                                            contentDescription = null,
+                                        )
+                                    } else {
+                                        ZunoAvatar(
+                                            initial = item.initial.take(1).uppercase(),
+                                            imageUrl = item.imageUrl,
+                                            size = 24.dp,
+                                            textStyle = ZunoType.Micro,
+                                        )
+                                    }
                                 }
                             }
                         }

@@ -706,12 +706,12 @@ data class PronunciationSyllable(
     val stressed: Boolean = false,
 )
 
-sealed interface AiFriendLearningCard {
+sealed interface ChatLearningCard {
     data class Rescue(
         val targetLanguageLabel: String,
         val phrase: String,
         val translation: String,
-    ) : AiFriendLearningCard
+    ) : ChatLearningCard
 
     data class Clarification(
         val term: String,
@@ -719,14 +719,34 @@ sealed interface AiFriendLearningCard {
         val usageNote: String,
         val example: String,
         val exampleTranslation: String = "",
-    ) : AiFriendLearningCard
+    ) : ChatLearningCard
 
     data class Pronunciation(
         val targetWord: String,
         val syllables: List<PronunciationSyllable>,
         val cue: String,
-    ) : AiFriendLearningCard
+    ) : ChatLearningCard
 }
+
+data class PracticeBridgeAction(
+    val kind: String, // "roleplay" | "topic"
+    val label: String,
+    val seedPrompt: String,
+)
+
+data class TypingHintAnnotation(
+    val start: Int,
+    val end: Int,
+    val original: String,
+    val suggestion: String,
+    val kind: String, // "spelling" | "grammar" | "order"
+    val explanation: String,
+)
+
+data class TypingHintResult(
+    val hint: String? = null,
+    val annotations: List<TypingHintAnnotation> = emptyList(),
+)
 
 data class VoiceNoteUi(
     val audioUrl: String?,
@@ -803,16 +823,19 @@ data class Message(
     val kind: String = "text",
     val callDurationSec: Int? = null,
     val callIsVideo: Boolean = false,
+    val callIsFreeTalk: Boolean = false,
     val callTipsCount: Int = 0,
     val callCoachingTips: List<String> = emptyList(),
     val callPhrases: List<CallNotePhrase> = emptyList(),
     val suggestedReplies: List<SuggestedReply> = emptyList(),
-    /** AI Friend Chat only: "praise" | "correction" | "none". */
+    /** "praise" | "correction" | "none". */
     val feedbackKind: String = "none",
-    /** AI Friend Chat only: optional structured learning card under assistant reply. */
-    val learningCard: AiFriendLearningCard? = null,
-    /** AI Friend Chat only: recorded learner pronunciation voice note. */
+    /** Structured learning card under assistant reply (Pronunciation, Rescue, Clarification). */
+    val learningCard: ChatLearningCard? = null,
+    /** Recorded learner pronunciation voice note. */
     val voiceNote: VoiceNoteUi? = null,
+    /** Free Talk Smart Hub escalation actions (Start Roleplay / Turn into Topic). */
+    val practiceBridge: List<PracticeBridgeAction> = emptyList(),
 )
 
 /** A presigned R2 upload for a newly created attachment. */
@@ -1303,13 +1326,13 @@ internal fun JSONObject.toUploadTicket() = UploadTicket(
     uploadUrl = getString("uploadUrl"),
 )
 
-internal fun JSONObject.toAiFriendLearningCard(): AiFriendLearningCard? {
+internal fun JSONObject.toChatLearningCard(): ChatLearningCard? {
     val type = optString("type").trim()
     return when (type) {
         "rescue" -> {
             val phrase = optString("phrase").trim()
             if (phrase.isBlank()) null
-            else AiFriendLearningCard.Rescue(
+            else ChatLearningCard.Rescue(
                 targetLanguageLabel = optString("targetLanguageLabel").trim(),
                 phrase = phrase,
                 translation = optString("translation").trim(),
@@ -1319,7 +1342,7 @@ internal fun JSONObject.toAiFriendLearningCard(): AiFriendLearningCard? {
             val term = optString("term").trim()
             val meaning = optString("meaning").trim()
             if (term.isBlank() || meaning.isBlank()) null
-            else AiFriendLearningCard.Clarification(
+            else ChatLearningCard.Clarification(
                 term = term,
                 meaning = meaning,
                 usageNote = optString("usageNote").trim(),
@@ -1335,7 +1358,7 @@ internal fun JSONObject.toAiFriendLearningCard(): AiFriendLearningCard? {
             }.orEmpty()
             val cue = optString("cue").trim()
             if (word.isBlank() && syllables.isEmpty()) null
-            else AiFriendLearningCard.Pronunciation(
+            else ChatLearningCard.Pronunciation(
                 targetWord = word,
                 syllables = syllables,
                 cue = cue,
@@ -1343,6 +1366,26 @@ internal fun JSONObject.toAiFriendLearningCard(): AiFriendLearningCard? {
         }
         else -> null
     }
+}
+
+internal fun JSONObject.toTypingHintResult(): TypingHintResult {
+    val hint = if (isNull("hint")) null else optString("hint").takeIf(String::isNotBlank)
+    val annotations = optJSONArray("annotations")?.objects()?.mapNotNull { obj ->
+        val start = obj.optInt("start", -1)
+        val end = obj.optInt("end", -1)
+        val original = obj.optString("original").trim()
+        val suggestion = obj.optString("suggestion").trim()
+        if (start < 0 || end <= start || original.isBlank() || suggestion.isBlank()) null
+        else TypingHintAnnotation(
+            start = start,
+            end = end,
+            original = original,
+            suggestion = suggestion,
+            kind = obj.optString("kind", "spelling").trim().ifBlank { "spelling" },
+            explanation = obj.optString("explanation").trim(),
+        )
+    }.orEmpty()
+    return TypingHintResult(hint = hint, annotations = annotations)
 }
 
 internal fun JSONObject.toVoiceNoteUi(): VoiceNoteUi? {
@@ -1407,8 +1450,16 @@ internal fun JSONObject.toMessage(): Message {
     }.orEmpty()
     val feedbackKind = meta?.optString("feedbackKind")?.takeIf { it.isNotBlank() }
         ?: if (!optStringOrNull("feedback").isNullOrBlank()) "praise" else "none"
-    val learningCard = meta?.optJSONObject("learningCard")?.toAiFriendLearningCard()
+    val learningCard = meta?.optJSONObject("learningCard")?.toChatLearningCard()
     val voiceNote = meta?.optJSONObject("voiceNote")?.toVoiceNoteUi()
+    val practiceBridge = meta?.optJSONArray("practiceBridge")?.objects()?.mapNotNull { obj ->
+        val kind = obj.optString("kind").trim()
+        val label = obj.optString("label").trim()
+        val seedPrompt = obj.optString("seedPrompt").trim()
+        if ((kind == "roleplay" || kind == "topic") && label.isNotBlank() && seedPrompt.isNotBlank()) {
+            PracticeBridgeAction(kind = kind, label = label, seedPrompt = seedPrompt)
+        } else null
+    }.orEmpty()
     return Message(
         id = getString("id"),
         isUser = optString("role") == "user",
@@ -1421,6 +1472,7 @@ internal fun JSONObject.toMessage(): Message {
         kind = optString("kind", "text"),
         callDurationSec = meta?.let { if (it.has("durationSec")) it.optInt("durationSec") else null },
         callIsVideo = meta?.optBoolean("isVideo", false) ?: false,
+        callIsFreeTalk = meta?.optBoolean("isFreeTalk", false) ?: false,
         callTipsCount = meta?.optInt("tipsCount", coachingTips.size) ?: coachingTips.size,
         callCoachingTips = coachingTips,
         callPhrases = callPhrases,
@@ -1428,6 +1480,7 @@ internal fun JSONObject.toMessage(): Message {
         feedbackKind = feedbackKind,
         learningCard = learningCard,
         voiceNote = voiceNote,
+        practiceBridge = practiceBridge,
     )
 }
 
@@ -1639,7 +1692,7 @@ internal fun JSONObject.toLessonTurnUi(): LessonTurnUi {
     return LessonTurnUi(
         id = optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
         isUser = speakerStr == "user",
-        senderLabel = optString("senderLabel").ifBlank { if (speakerStr == "user") "You" else "Sofía" },
+        senderLabel = optString("senderLabel").ifBlank { if (speakerStr == "user") "You" else "Zuno" },
         text = optString("text"),
         translation = optStringOrNull("translation"),
         actions = actions,

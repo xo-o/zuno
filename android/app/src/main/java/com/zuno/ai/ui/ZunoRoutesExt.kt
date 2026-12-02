@@ -33,11 +33,13 @@ import com.zuno.ai.data.ConversationKind
 import com.zuno.ai.data.LearningLanguage
 import com.zuno.ai.data.LearningLanguages
 import com.zuno.ai.data.Message
+import com.zuno.ai.data.PracticeBridgeAction
 import com.zuno.ai.data.Preferences
 import com.zuno.ai.data.Profile
 import com.zuno.ai.data.StructuredExplanation
 import com.zuno.ai.data.SystemNotificationItem
 import com.zuno.ai.data.SystemNotificationKind
+import com.zuno.ai.data.TypingHintAnnotation
 import com.zuno.ai.data.VoiceNoteRecorder
 import com.zuno.ai.model.AgentState
 import com.zuno.ai.model.ChatMessage
@@ -1013,8 +1015,8 @@ internal fun VoiceLessonRouteHost(
                 nativeLanguage = appLanguage.code,
                 voiceKey = activeTutor.id,
                 slow = slow,
+                onFinished = { viewModel.setMicPausedForAudioPreview(false) },
             )
-            viewModel.setMicPausedForAudioPreview(false)
         },
         onDismissKeyboardTip = {
             viewModel.dismissKeyboardTipInSession()
@@ -1060,6 +1062,7 @@ internal fun LessonEvaluationRouteHost(
     LaunchedEffect(screen.topicId, screen.lessonId) {
         if (topicDetail == null) zunoViewModel.loadTopic(screen.topicId)
         if (evaluation == null) zunoViewModel.loadLessonEvaluation(screen.lessonId)
+        zunoViewModel.loadVocabulary(silent = true)
     }
 
     LessonEvaluationScreen(
@@ -1137,6 +1140,7 @@ internal fun ChatRouteHost(
     chat: ChatState?,
     drafts: List<DraftAttachment>,
     typingHint: String?,
+    typingHintAnnotations: List<TypingHintAnnotation>,
     menu: List<ZunoMenuAction>,
     zunoViewModel: ZunoViewModel,
     tts: CartesiaAudioPlayer,
@@ -1149,7 +1153,8 @@ internal fun ChatRouteHost(
     activeTutor: TutorAvatarProfile,
     sessionLabelOf: (Conversation) -> String,
     withMicrophone: (() -> Unit) -> Unit,
-    onStartVoice: (initialCaptionsOn: Boolean, tutorId: String) -> Unit,
+    onStartVoice: (initialCaptionsOn: Boolean, isAudioOnly: Boolean, tutorId: String?) -> Unit,
+    onSelectPracticeBridge: (PracticeBridgeAction) -> Unit,
     onBack: () -> Unit,
     onLegacyExplain: (Message) -> Unit,
     onAttach: () -> Unit,
@@ -1161,10 +1166,8 @@ internal fun ChatRouteHost(
     val conversation = chat?.conversation
     val chatTutor = conversation?.tutorId?.let { TutorAvatarCatalog.resolve(it) } ?: activeTutor
     val isAiFriendChat = conversation?.kind == ConversationKind.FreeTalk && !conversation.tutorId.isNullOrBlank()
-    val isBilingualFreeTalk = conversation?.kind == ConversationKind.FreeTalk &&
-        !isAiFriendChat &&
-        !conversation.levelCheck &&
-        preferences?.teachInTarget != true
+    val isHomeFreeTalk = conversation?.kind == ConversationKind.FreeTalk && !isAiFriendChat && !conversation.levelCheck
+    val isBilingualFreeTalk = isHomeFreeTalk && preferences?.teachInTarget != true
     val targetLanguageName = language.displayName(appLanguage)
     val composerPlaceholder = if (isBilingualFreeTalk) {
         stringResource(R.string.free_talk_composer_placeholder, targetLanguageName)
@@ -1240,10 +1243,11 @@ internal fun ChatRouteHost(
             slow = true,
         )
     }
+    val vocabSourceLabel = if (isHomeFreeTalk) "Zuno · Free Talk" else chatTutor.displayName
     val savePhrase: (String, String) -> Unit = { phrase, translation ->
         if (phrase.isNotBlank()) {
             zunoViewModel.captureVocabPhrases(
-                listOf(Triple(phrase, translation.takeIf { it.isNotBlank() }, chatTutor.displayName)),
+                listOf(Triple(phrase, translation.takeIf { it.isNotBlank() }, vocabSourceLabel)),
             ) {
                 toasts.show(
                     ToastEvent(
@@ -1265,6 +1269,7 @@ internal fun ChatRouteHost(
         error = chat?.error,
         placeholder = composerPlaceholder,
         typingHint = typingHint,
+        typingHintAnnotations = typingHintAnnotations,
         menu = menu,
         onBack = {
             voiceNoteRecorder.cancel()
@@ -1289,8 +1294,9 @@ internal fun ChatRouteHost(
                 withMicrophone {
                     val kind = chat?.conversation?.kind
                     onStartVoice(
-                        kind == ConversationKind.Lesson || kind == ConversationKind.Roleplay,
-                        chatTutor.id,
+                        kind == ConversationKind.Lesson || kind == ConversationKind.Roleplay || isHomeFreeTalk,
+                        isHomeFreeTalk,
+                        if (isHomeFreeTalk) null else chatTutor.id,
                     )
                 }
             } else {
@@ -1306,6 +1312,20 @@ internal fun ChatRouteHost(
             savePhrase(phrase, translation)
         },
         onSaveVocabPhrase = savePhrase,
+        onSaveAllCallPhrases = { phrases ->
+            val items = phrases.map { Triple(it.phrase, it.translation.takeIf { tr -> tr.isNotBlank() }, vocabSourceLabel) }
+            if (items.isNotEmpty()) {
+                zunoViewModel.captureVocabPhrases(items) {
+                    toasts.show(
+                        ToastEvent(
+                            "Saved ${items.size} phrases to your vocabulary",
+                            ToastIcon.Check,
+                        ),
+                    )
+                }
+            }
+        },
+        onSelectPracticeBridge = onSelectPracticeBridge,
         onExplain = { message ->
             if (isAiFriendChat) {
                 explainSheet = AiFriendExplainUiState(message = message, loaded = false)
@@ -1335,6 +1355,7 @@ internal fun ChatRouteHost(
         targetLanguageName = targetLanguageName,
         tutor = chatTutor,
         isAiFriendChat = isAiFriendChat,
+        isHomeFreeTalk = isHomeFreeTalk,
         savedNormalizedPhrases = chat?.savedNormalizedPhrases.orEmpty(),
         pendingVoiceNote = chat?.pendingVoiceNote,
         activeWordLookup = wordLookup,

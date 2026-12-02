@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import type { AiFriendLearningCard, RecommendedTopic, StructuredExplanation } from "../db/app-schema.js";
+import type {
+  ChatLearningCard,
+  PracticeBridgeAction,
+  RecommendedTopic,
+  StructuredExplanation,
+  TypingHintAnnotation,
+} from "../db/app-schema.js";
 import { t } from "./copy.js";
 import { generateJson, type GeminiFile, type GeminiTurn } from "./gemini.js";
 import { accentLabel, languageInfo, languageName } from "./languages.js";
@@ -856,13 +862,13 @@ export function tutorSystem(
 
   if (isUserLanguageFreeTalk(context, profile, tutorIdOverride)) {
     return [
-      `You are ${tutor.name} (Zuno's AI language coach), a warm, knowledgeable personal ${target} coach and conversation partner (${tutor.tagline.toLowerCase()}).`,
+      `You are Zuno, a warm, knowledgeable personal ${target} language coach and conversation partner.`,
       learnerLine(profile),
       ...(levelGuide ? [levelGuide] : []),
       contextInstructions(context, profile, tutorIdOverride),
       `Reply in ${native} by default (1–3 concise, natural sentences), putting any ${variety(profile)} words or example phrases in double quotes so spoken audio voices them in authentic ${target}. Keep all ${target} examples and suggested practice topics strictly calibrated to CEFR ${profile.level}.`,
       `If the learner writes in ${target} or asks to practice in ${target}, reply in ${target} suited to CEFR ${profile.level} — and switch smoothly back to ${native} whenever they write in ${native} or ask a question.`,
-      `When the learner asks how to pronounce a ${target} word or phrase: include the exact ${target} word in double quotes, add 1 short sound, tone, pitch, or stress cue suited to ${target} phonology in ${native}, and invite them to tap Listen to hear the exact pronunciation.`,
+      `When the learner asks how to pronounce a ${target} word or phrase: include the exact ${target} word in double quotes, add 1 short sound, tone, pitch, or stress cue suited to ${target} phonology in ${native}, and invite them to tap Listen or Try saying it.`,
       ...[scriptLine(profile)].filter((line) => line !== null),
       profile.showTranslations
         ? `"translation": if your reply is written primarily in ${target}, provide its natural ${native} translation; if your reply is already primarily in ${native}, return "" (empty string).`
@@ -947,6 +953,12 @@ const replySchema = z.object({
   assessedLevel: z.enum(["", "A1", "A2", "B1", "B2", "C1", "C2"]),
 });
 
+const practiceBridgeSchema = z.object({
+  kind: z.enum(["roleplay", "topic"]),
+  label: z.string().trim().min(1).max(40),
+  seedPrompt: z.string().trim().min(1).max(200),
+});
+
 const aiFriendReplySchema = replySchema.extend({
   feedbackKind: z.enum(["none", "praise", "correction"]).default("none"),
   learningCardType: z.enum(["none", "rescue", "clarification", "pronunciation"]).default("none"),
@@ -965,36 +977,67 @@ const aiFriendReplySchema = replySchema.extend({
   pronunciationCue: z.string().max(180).default(""),
 });
 
+const freeTalkReplySchema = replySchema.extend({
+  feedbackKind: z.enum(["none", "praise", "correction"]).default("none"),
+  learningCardType: z.enum(["none", "pronunciation"]).default("none"),
+  pronunciationWord: z.string().max(120).default(""),
+  pronunciationSyllables: z
+    .array(z.object({ text: z.string().min(1).max(24), stressed: z.boolean() }))
+    .max(10)
+    .default([]),
+  pronunciationCue: z.string().max(180).default(""),
+  practiceBridge: z.array(practiceBridgeSchema).max(2).default([]),
+});
+
 export type FeedbackKind = "none" | "praise" | "correction";
 
 export type TutorReply = z.infer<typeof replySchema> & {
   feedbackKind: FeedbackKind;
-  learningCard: AiFriendLearningCard | null;
+  learningCard: ChatLearningCard | null;
+  practiceBridge: PracticeBridgeAction[];
 };
 
-export function extractAiFriendLearningCard(
-  raw: z.infer<typeof aiFriendReplySchema>,
+export function extractChatLearningCard(
+  raw: Pick<
+    z.infer<typeof aiFriendReplySchema>,
+    | "learningCardType"
+    | "pronunciationWord"
+    | "pronunciationSyllables"
+    | "pronunciationCue"
+  > &
+    Partial<
+      Pick<
+        z.infer<typeof aiFriendReplySchema>,
+        | "rescuePhrase"
+        | "rescueTranslation"
+        | "clarificationTerm"
+        | "clarificationMeaning"
+        | "clarificationUsageNote"
+        | "clarificationExample"
+        | "clarificationExampleTranslation"
+      >
+    >,
   targetLanguageLabel: string,
-): AiFriendLearningCard | null {
+): ChatLearningCard | null {
   switch (raw.learningCardType) {
     case "rescue": {
-      const phrase = raw.rescuePhrase.trim();
-      const translation = raw.rescueTranslation.trim();
+      const phrase = (raw.rescuePhrase ?? "").trim();
+      const translation = (raw.rescueTranslation ?? "").trim();
       if (!phrase) return null;
       return { type: "rescue", targetLanguageLabel, phrase, translation };
     }
     case "clarification": {
-      const term = raw.clarificationTerm.trim();
-      const meaning = raw.clarificationMeaning.trim();
+      const term = (raw.clarificationTerm ?? "").trim();
+      const meaning = (raw.clarificationMeaning ?? "").trim();
       if (!term || !meaning) return null;
       return {
         type: "clarification",
         term,
         meaning,
-        usageNote: raw.clarificationUsageNote.trim(),
-        example: raw.clarificationExample.trim(),
-        ...(raw.clarificationExampleTranslation.trim()
-          ? { exampleTranslation: raw.clarificationExampleTranslation.trim() }
+        usageNote: (raw.clarificationUsageNote ?? "").trim(),
+        example: (raw.clarificationExample ?? "").trim(),
+        ...((raw.clarificationExampleTranslation ?? "").trim()
+          ? { exampleTranslation: (raw.clarificationExampleTranslation ?? "").trim() }
           : {}),
       };
     }
@@ -1012,6 +1055,20 @@ export function extractAiFriendLearningCard(
   }
 }
 
+export function sanitizePracticeBridge(items: PracticeBridgeAction[]): PracticeBridgeAction[] {
+  const seenKinds = new Set<string>();
+  const clean: PracticeBridgeAction[] = [];
+  for (const item of items) {
+    const label = item.label.trim();
+    const seedPrompt = item.seedPrompt.trim();
+    if (!label || !seedPrompt || seenKinds.has(item.kind)) continue;
+    seenKinds.add(item.kind);
+    clean.push({ kind: item.kind, label, seedPrompt });
+    if (clean.length >= 2) break;
+  }
+  return clean;
+}
+
 export async function generateReply(options: {
   context: ConversationContext;
   profile: LearnerProfile;
@@ -1026,10 +1083,13 @@ export async function generateReply(options: {
   const explain = explanationLanguage(options.profile);
   const bilingualFreeTalk = isUserLanguageFreeTalk(options.context, options.profile, options.tutorId);
   const isAiFriend = isAiFriendConversation(options.context, options.tutorId);
+  const isHomeFreeTalk = options.context.kind === "freetalk" && !isAiFriend;
   const feedbackRule = bilingualFreeTalk
     ? [
-        `"feedback": ONLY populate if the learner wrote or attempted ${target} in their LAST message — one short line (max ~70 chars, in ${explain}, quoting the exact ${target} word/phrase).`,
-        `  If the learner wrote purely in ${native} (e.g. chatting about a topic or asking how to say/pronounce something), return "" (empty string). Never invent mistakes.`,
+        `"feedback" & "feedbackKind": ONLY populate if the learner wrote or attempted ${target} in their LAST message:`,
+        `  - If natural & accurate in ${target}: set "feedbackKind": "praise" and "feedback" to 1 short affirming line in ${explain} (max ~70 chars, e.g. 'Natural ${target} · Warm, polite phrasing').`,
+        `  - If there is a clear slip in ${target}: set "feedbackKind": "correction" and "feedback" to 1 concise fix in ${explain} (max ~70 chars, quoting the exact ${target} word/phrase).`,
+        `  - If the learner wrote purely in ${native} (e.g. chatting, uploading a photo, or asking how to say/pronounce something), set "feedbackKind": "none" and "feedback": "" (empty string). Never invent mistakes.`,
       ].join("\n")
     : isAiFriend
       ? [
@@ -1058,7 +1118,17 @@ export async function generateReply(options: {
         `  4. "none" — normal conversation turn (praise, gentle correction, or attachment discussion). Use "glossary" (0–1 really useful ${target} expression from your reply formatted as "<phrase> — <meaning>") when helpful.`,
         `For "translation": ALWAYS provide the natural ${native} translation of your ${target} "reply" (the app hides it behind the Translate button until tapped).`,
       ]
-    : [];
+    : isHomeFreeTalk
+      ? [
+          `Free Talk Pronunciation Card ("learningCardType"):`,
+          `  - Set "learningCardType": "pronunciation" ONLY when the learner asks how to pronounce a ${target} word or phrase:`,
+          `    • Set "pronunciationWord" (exact ${target} word/phrase), "pronunciationSyllables" (array of { "text": syllable/mora/chunk, "stressed": true ONLY on the stressed/accented syllable in ALL CAPS when Latin script }), and "pronunciationCue" (1 crisp mouth/sound/tone/stress tip in ${explain}; never faux-phonetic respellings). Leave "glossary": [].`,
+          `  - Otherwise set "learningCardType": "none" and leave pronunciation fields empty.`,
+          `Smart Practice Bridge ("practiceBridge"):`,
+          `  - Return 0–2 concise escalation chips ONLY when the learner shares a real-world photo/menu/document OR explores a concrete reusable scenario (e.g., ordering at a café, hotel check-in, job interview, medical visit). Return [] for simple quick questions.`,
+          `  - Each item: { "kind": "roleplay" | "topic", "label": short 2–4 word button text in ${native} (e.g. "Start Café Roleplay", "Turn into Topic"), "seedPrompt": 1 concise sentence in ${native} describing the scenario to seed the Roleplay or Topic builder }.`,
+        ]
+      : [];
 
   const suggestRule = options.profile.suggestReplies && options.context.kind !== "levelcheck"
     ? `"suggestedReplies": 2 short, natural ${target} ways the learner could reply next at CEFR ${options.profile.level}, each with a concise ${native} "translation".`
@@ -1102,7 +1172,7 @@ export async function generateReply(options: {
       thinking: "low",
       timeoutMs: options.withAttachments ? 90_000 : 45_000,
     });
-    const learningCard = extractAiFriendLearningCard(raw, target);
+    const learningCard = extractChatLearningCard(raw, target);
     const feedbackKind: FeedbackKind =
       !raw.feedback.trim()
         ? "none"
@@ -1121,6 +1191,38 @@ export async function generateReply(options: {
       assessedLevel: raw.assessedLevel,
       feedbackKind,
       learningCard,
+      practiceBridge: [],
+    };
+  }
+
+  if (isHomeFreeTalk) {
+    const raw = await generateJson({
+      system: systemPrompt,
+      contents: options.history,
+      schema: freeTalkReplySchema,
+      thinking: "low",
+      timeoutMs: options.withAttachments ? 90_000 : 45_000,
+    });
+    const learningCard = extractChatLearningCard(raw, target);
+    const feedbackKind: FeedbackKind =
+      !raw.feedback.trim()
+        ? "none"
+        : raw.feedbackKind === "none"
+          ? "praise"
+          : raw.feedbackKind;
+    return {
+      feedback: raw.feedback,
+      reply: raw.reply,
+      translation: raw.translation,
+      glossary: learningCard ? [] : raw.glossary,
+      suggestedReplies: raw.suggestedReplies,
+      objectiveMet: raw.objectiveMet,
+      title: raw.title,
+      contextNote: raw.contextNote,
+      assessedLevel: raw.assessedLevel,
+      feedbackKind,
+      learningCard,
+      practiceBridge: sanitizePracticeBridge(raw.practiceBridge),
     };
   }
 
@@ -1134,6 +1236,7 @@ export async function generateReply(options: {
     ...raw,
     feedbackKind: raw.feedback.trim() ? "praise" : "none",
     learningCard: null,
+    practiceBridge: [],
   };
 }
 
@@ -1197,14 +1300,68 @@ export function digestAttachment(
 
 // ── Typing help ─────────────────────────────────────────────────────────────
 
-const hintSchema = z.object({ hint: z.string().max(100).nullable() });
+const rawHintAnnotationSchema = z.object({
+  original: z.string().trim().min(1).max(80),
+  suggestion: z.string().trim().min(1).max(80),
+  kind: z.enum(["spelling", "grammar", "order"]).default("spelling"),
+  explanation: z.string().trim().min(1).max(80),
+});
+
+const hintSchema = z.object({
+  hint: z.string().max(100).nullable(),
+  annotations: z.array(rawHintAnnotationSchema).max(3).default([]),
+});
+
+export type TypingHintResult = {
+  hint: string | null;
+  annotations: TypingHintAnnotation[];
+};
+
+/**
+ * Resolves model-returned substring corrections to non-overlapping `[start, end)` indices inside `draft`.
+ * Ensures inline composer marks never crash or misalign on case/whitespace differences.
+ */
+export function resolveTypingHintAnnotations(
+  draft: string,
+  rawItems: Array<z.infer<typeof rawHintAnnotationSchema>>,
+): TypingHintAnnotation[] {
+  if (!draft.trim() || rawItems.length === 0) return [];
+  const lowerDraft = draft.toLowerCase();
+  const resolved: TypingHintAnnotation[] = [];
+
+  for (const item of rawItems) {
+    const orig = item.original.trim();
+    const sugg = item.suggestion.trim();
+    if (!orig || !sugg || orig.toLowerCase() === sugg.toLowerCase()) continue;
+
+    let idx = draft.indexOf(orig);
+    if (idx < 0) idx = lowerDraft.indexOf(orig.toLowerCase());
+    if (idx < 0) continue;
+
+    const end = idx + orig.length;
+    const overlaps = resolved.some((existing) => idx < existing.end && end > existing.start);
+    if (overlaps) continue;
+
+    resolved.push({
+      start: idx,
+      end,
+      original: draft.slice(idx, end),
+      suggestion: sugg,
+      kind: item.kind,
+      explanation: item.explanation.trim(),
+    });
+    if (resolved.length >= 3) break;
+  }
+
+  return resolved.sort((a, b) => a.start - b.start);
+}
 
 export async function generateTypingHint(
   draft: string,
   profile: LearnerProfile,
   lastAssistantMessage?: string | null,
   options?: { isAiFriend?: boolean },
-): Promise<string | null> {
+): Promise<TypingHintResult> {
   const { target, native } = names(profile);
   const explain = explanationLanguage(profile);
   const isAiFriend = Boolean(options?.isAiFriend);
@@ -1213,13 +1370,13 @@ export async function generateTypingHint(
       `You help a learner while they type a reply in ${target}.`,
       learnerLine(profile),
       isAiFriend
-        ? `Return 1 concise, immediately actionable inline tip about the draft (max ~72 characters), written in ${explain}. If there are 1–2 clear spelling, diacritic/accent, or grammar slips in ${target}, join them with " · " (e.g. '“quiero” needs an i · “café” has an accent on é').`
-        : `Return the single most useful, very short tip about the draft (max ~45 characters, lowercase start is fine), written in ${explain}.`,
-      `Focus on spelling, diacritics/script, or one clear grammar/phrasing slip in ${target}.`,
-      `Return null if the draft looks natural, is written in ${native} as a help question, or is too short to judge.`,
+        ? `Return inline span annotations ("annotations") for 1–3 clear spelling, diacritic/accent, grammar, or word-order slips found verbatim inside the learner's draft, plus a concise summary "hint" (max ~72 chars) in ${explain}.`
+        : `Return inline span annotations ("annotations") for 0–2 clear spelling, diacritic, or word-order slips in ${target} if present, plus a very short "hint" (max ~45 chars) in ${explain}.`,
+      `Each annotation must have: "original" (EXACT substring from the draft, e.g. "Quero" or "caliente café"), "suggestion" (corrected ${target} replacement, e.g. "Quiero" or "café caliente"), "kind" ("spelling" | "grammar" | "order"), and "explanation" (very short reason in ${explain}, 2–6 words, e.g. "needs an i" or "adjective goes after noun").`,
+      `Return { "hint": null, "annotations": [] } if the draft looks natural, is written in ${native} as a help question, or is too short to judge.`,
     ].join("\n"),
     contents: [
-      lastAssistantMessage?.trim() ? `AI Friend just said: "${lastAssistantMessage.trim()}"` : "",
+      lastAssistantMessage?.trim() ? `Last message: "${lastAssistantMessage.trim()}"` : "",
       `Draft: ${draft}`,
     ]
       .filter(Boolean)
@@ -1227,7 +1384,11 @@ export async function generateTypingHint(
     schema: hintSchema,
     temperature: 0.2,
   });
-  return result.hint?.trim() || null;
+  const annotations = resolveTypingHintAnnotations(draft, result.annotations ?? []);
+  return {
+    hint: result.hint?.trim() || null,
+    annotations,
+  };
 }
 
 const explanationSchema = z.object({ explanation: z.string().min(1).max(1200) });
@@ -1430,13 +1591,15 @@ const callCoachingNotesSchema = z.object({
     .default([]),
   followUpReply: z.string().max(260).default(""),
   followUpTranslation: z.string().max(300).default(""),
+  practiceBridge: z.array(practiceBridgeSchema).max(2).default([]),
 });
 
 export type CallCoachingNotes = z.infer<typeof callCoachingNotesSchema>;
 
 /**
  * Language-agnostic post-call coaching notes, key vocabulary phrases, auto-title,
- * assistant-turn translations, and optional AI Friend text continuity follow-up turn.
+ * assistant-turn translations, optional AI Friend text continuity follow-up turn,
+ * and optional Free Talk Topic/Roleplay practice bridges.
  */
 export async function generateCallCoachingNotes(options: {
   turns: Array<{ role: "user" | "assistant"; text: string }>;
@@ -1445,6 +1608,7 @@ export async function generateCallCoachingNotes(options: {
   needsTitle: boolean;
   backfillTranslations: boolean;
   includeFollowUp?: boolean;
+  includePracticeBridge?: boolean;
 }): Promise<CallCoachingNotes> {
   const { target, native } = names(options.profile);
   const explain = explanationLanguage(options.profile);
@@ -1480,6 +1644,11 @@ export async function generateCallCoachingNotes(options: {
         options.includeFollowUp
           ? `natural ${native} translation of "followUpReply".`
           : '"" (empty string).'
+      }`,
+      `"practiceBridge": ${
+        options.includePracticeBridge
+          ? `0 to 2 concise follow-up escalation actions ({ "kind": "topic" | "roleplay", "label": short 2–4 word button label in ${native} like "Turn into Topic" or "Practice in Roleplay", "seedPrompt": 1 sentence in ${native} summarizing what to practice next }) if the call centered on a reusable real-world situation or skill.`
+          : "[] (empty array)."
       }`,
     ].join("\n"),
     contents: `Call transcript:\n${indexedTranscript}`,
@@ -1532,7 +1701,7 @@ export function voiceInstructions(
 
   if (isUserLanguageFreeTalk(context, profile, tutorIdOverride)) {
     return [
-      `You are ${tutor.name}, a ${tutor.tagline.toLowerCase()} personal ${target} coach and conversation partner speaking live with the learner over a voice call.`,
+      `You are Zuno, a warm, knowledgeable personal ${target} language coach and conversation partner speaking live with the learner over an audio call.`,
       learnerLine(profile),
       ...(levelGuide ? [levelGuide] : []),
       contextInstructions(context, profile, tutorIdOverride),

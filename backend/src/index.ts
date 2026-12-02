@@ -426,6 +426,7 @@ app.post("/api/livekit/token", async (c) => {
     ? `${voiceInstructions(context, effectiveProfile, thread?.tutorId)}\n\nConversation so far (continue naturally from here):\n${transcript}`
     : voiceInstructions(context, effectiveProfile, thread?.tutorId);
 
+  const isHomeFreeTalk = context.kind === "freetalk" && !isAiFriend;
   const token = new AccessToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, {
     identity: user.id,
     name: user.name || user.email,
@@ -437,8 +438,8 @@ app.post("/api/livekit/token", async (c) => {
       levelChecked: effectiveProfile.levelChecked,
       provider: "elevenlabs",
       voice: effectiveVoice,
-      tutorId: effectiveTutor.id,
-      tutorName: effectiveTutor.name,
+      tutorId: isHomeFreeTalk ? "zuno" : effectiveTutor.id,
+      tutorName: isHomeFreeTalk ? "Zuno" : effectiveTutor.name,
       speakingPace: effectiveTutor.pace,
       language: targetLanguage,
       targetLanguage,

@@ -1,11 +1,16 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
-  extractAiFriendLearningCard,
+  extractChatLearningCard,
   isAiFriendConversation,
+  resolveTypingHintAnnotations,
+  sanitizePracticeBridge,
   structuredExplanationSchema,
+  tutorSystem,
+  voiceInstructions,
   voiceNoteEvalSchema,
 } from "./tutor.js";
+import { serializeLessonEvaluation } from "./serializers.js";
 import { normalizeVocabPhrase } from "../routes/vocabulary.js";
 
 describe("AI Friend Chat Learning UX contracts", () => {
@@ -47,7 +52,7 @@ describe("AI Friend Chat Learning UX contracts", () => {
       pronunciationCue: "",
     };
 
-    const rescue = extractAiFriendLearningCard(
+    const rescue = extractChatLearningCard(
       {
         ...base,
         learningCardType: "rescue",
@@ -63,7 +68,7 @@ describe("AI Friend Chat Learning UX contracts", () => {
       translation: "I'm running 10 minutes late because of traffic.",
     });
 
-    const clarification = extractAiFriendLearningCard(
+    const clarification = extractChatLearningCard(
       {
         ...base,
         learningCardType: "clarification",
@@ -77,7 +82,7 @@ describe("AI Friend Chat Learning UX contracts", () => {
     assert.equal(clarification?.type, "clarification");
     assert.equal(clarification?.type === "clarification" ? clarification.term : "", "echar de menos");
 
-    const pronunciation = extractAiFriendLearningCard(
+    const pronunciation = extractChatLearningCard(
       {
         ...base,
         learningCardType: "pronunciation",
@@ -98,7 +103,7 @@ describe("AI Friend Chat Learning UX contracts", () => {
       "RRIL",
     );
 
-    const none = extractAiFriendLearningCard({ ...base, learningCardType: "none" }, "Spanish");
+    const none = extractChatLearningCard({ ...base, learningCardType: "none" }, "Spanish");
     assert.equal(none, null);
   });
 
@@ -144,5 +149,111 @@ describe("AI Friend Chat Learning UX contracts", () => {
     assert.equal(evalRes.passed, true);
     assert.equal(evalRes.feedbackKind, "praise");
     assert.equal(normalizeVocabPhrase("“un café tranquilo”"), "un café tranquilo");
+  });
+
+  it("resolves non-overlapping inline typing hint annotations cleanly (AF-04)", () => {
+    const draft = "Quero una caliente café";
+    const annotations = resolveTypingHintAnnotations(draft, [
+      { original: "caliente café", suggestion: "café caliente", kind: "order", explanation: "adjective goes after noun" },
+      { original: "Quero", suggestion: "Quiero", kind: "spelling", explanation: "needs an i" },
+      { original: "caliente", suggestion: "caliente", kind: "spelling", explanation: "no-op ignored" },
+    ]);
+    assert.equal(annotations.length, 2);
+    assert.deepEqual(annotations[0], {
+      start: 0,
+      end: 5,
+      original: "Quero",
+      suggestion: "Quiero",
+      kind: "spelling",
+      explanation: "needs an i",
+    });
+    assert.deepEqual(annotations[1], {
+      start: 10,
+      end: 23,
+      original: "caliente café",
+      suggestion: "café caliente",
+      kind: "order",
+      explanation: "adjective goes after noun",
+    });
+  });
+
+  it("uses Zuno identity (never Sofía) for Home Free Talk and deduplicates practiceBridge actions", () => {
+    const profile = {
+      targetLanguage: "es" as const,
+      nativeLanguage: "en" as const,
+      level: "B1" as const,
+      accent: "es-ES",
+      tutorId: "sofia" as const,
+      tutorVoice: "warm" as const,
+      teachingStyle: "balanced" as const,
+      strictMode: false,
+      handsFree: true,
+      suggestReplies: true,
+      showTranslations: true,
+      teachInTarget: false,
+      dailyGoalMin: 15,
+      focus: "travel" as const,
+      interests: [],
+      goalNote: null,
+      levelChecked: true,
+      onboardingCompleted: true,
+      onboardingCompletedAt: null,
+      keyboardTipDismissed: false,
+      recommendedTopics: [],
+      plan: "free" as const,
+      planExpiresAt: null,
+    };
+    const textSys = tutorSystem({ kind: "freetalk" }, profile, null);
+    const voiceSys = voiceInstructions({ kind: "freetalk" }, profile, null);
+    assert.match(textSys, /You are Zuno/);
+    assert.doesNotMatch(textSys, /Sofía/);
+    assert.match(voiceSys, /You are Zuno/);
+    assert.doesNotMatch(voiceSys, /Sofía/);
+
+    const bridge = sanitizePracticeBridge([
+      { kind: "roleplay", label: "Start Café Roleplay", seedPrompt: "Order breakfast at a café in Madrid." },
+      { kind: "roleplay", label: "Duplicate Roleplay", seedPrompt: "Ignored duplicate kind." },
+      { kind: "topic", label: "Turn into Topic", seedPrompt: "Ordering food & dietary preferences in Spain." },
+    ]);
+    assert.equal(bridge.length, 2);
+    assert.equal(bridge[0].kind, "roleplay");
+    assert.equal(bridge[1].kind, "topic");
+  });
+
+  it("preserves null speakingScore on Quiet Mode lesson evaluations (UC-15)", () => {
+    const serialized = serializeLessonEvaluation(
+      {
+        id: "eval-1",
+        userId: "user-1",
+        lessonId: "lesson-1",
+        conversationId: null,
+        sessionId: "sess-1",
+        durationSec: 240,
+        pronunciationScore: 94,
+        speakingScore: null,
+        writingScore: 94,
+        spokenTurnsCount: 0,
+        writtenTurnsCount: 6,
+        partial: false,
+        goalsCompleted: 4,
+        goalsTotal: 4,
+        fluencyLabel: "Natural",
+        coachNotes: [],
+        phraseResults: [],
+        createdAt: new Date("2026-12-01T10:00:00Z"),
+      },
+      {
+        id: "lesson-1",
+        topicId: "topic-1",
+        position: 3,
+        title: "Elige el autobús adecuado",
+        translation: "Choose the right bus",
+      },
+      5,
+      "lesson-2",
+    );
+    assert.equal(serialized.speakingScore, null);
+    assert.equal(serialized.writingScore, 94);
+    assert.equal(serialized.spokenTurnsCount, 0);
   });
 });

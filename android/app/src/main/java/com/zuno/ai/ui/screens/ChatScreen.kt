@@ -45,11 +45,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.zuno.ai.R
-import com.zuno.ai.data.AiFriendLearningCard
 import com.zuno.ai.data.Attachment
+import com.zuno.ai.data.CallNotePhrase
+import com.zuno.ai.data.ChatLearningCard
 import com.zuno.ai.data.CoachPrompts
 import com.zuno.ai.data.Message
+import com.zuno.ai.data.PracticeBridgeAction
 import com.zuno.ai.data.SuggestedReply
+import com.zuno.ai.data.TypingHintAnnotation
 import com.zuno.ai.data.VoiceNoteUi
 import com.zuno.ai.data.WordLookupResult
 import com.zuno.ai.data.normalizeVocabPhraseKey
@@ -63,8 +66,14 @@ import com.zuno.ai.ui.components.AiFriendRescueCard
 import com.zuno.ai.ui.components.AiFriendVoiceNoteBubble
 import com.zuno.ai.ui.components.AiFriendVoiceRecorderBar
 import com.zuno.ai.ui.components.AiFriendWordLookupCard
+import com.zuno.ai.ui.components.FreeTalkEmptyStarters
+import com.zuno.ai.ui.components.PostCallKeyPhrasesCard
+import com.zuno.ai.ui.components.PracticeBridgeRow
+import com.zuno.ai.ui.components.TabbedIdeasLoadingCard
+import com.zuno.ai.ui.components.TypingHintMarkPopover
 import com.zuno.ai.ui.components.ZunoAiTutorAvatar
 import com.zuno.ai.ui.components.ZunoAssistantBubble
+import com.zuno.ai.ui.components.ZunoBrandBadge
 import com.zuno.ai.ui.components.ZunoButton
 import com.zuno.ai.ui.components.ZunoButtonSize
 import com.zuno.ai.ui.components.ZunoButtonVariant
@@ -144,6 +153,9 @@ fun ChatScreen(
     tutor: TutorAvatarProfile = LocalActiveTutor.current,
     /** Strictly enables `05b · AI Friend Chat — All Cases & Learning UX` for AI Friends Chat ONLY. */
     isAiFriendChat: Boolean = false,
+    /** Enables `02 · Home` Zuno Free Talk branding, 4a empty starters, 4b bridge, 4c pronunciation, and 7b inline recap. */
+    isHomeFreeTalk: Boolean = false,
+    typingHintAnnotations: List<TypingHintAnnotation> = emptyList(),
     savedNormalizedPhrases: Set<String> = emptySet(),
     pendingVoiceNote: VoiceNoteUi? = null,
     activeWordLookup: ActiveWordLookupUi? = null,
@@ -158,6 +170,8 @@ fun ChatScreen(
     onListenSlow: ((String) -> Unit)? = null,
     onSaveGlossary: ((String) -> Unit)? = null,
     onSaveVocabPhrase: ((String, String) -> Unit)? = null,
+    onSaveAllCallPhrases: ((List<CallNotePhrase>) -> Unit)? = null,
+    onSelectPracticeBridge: ((PracticeBridgeAction) -> Unit)? = null,
     onRequestTranslation: ((Message) -> Unit)? = null,
     onWordTapLookup: ((messageId: String, word: String, range: IntRange, sentence: String) -> Unit)? = null,
     onDismissWordLookup: (() -> Unit)? = null,
@@ -174,6 +188,8 @@ fun ChatScreen(
     var revealedTranslations by remember { mutableStateOf<Set<String>>(emptySet()) }
     var composerDraft by rememberSaveable { mutableStateOf(savedDraft()) }
     val composerFocusRequester = remember { FocusRequester() }
+    val displaySenderName = if (isHomeFreeTalk) "Zuno" else tutor.displayName
+    val supportsVoiceNotes = isAiFriendChat || isHomeFreeTalk
 
     val latestSuggestedReplies = remember(messages, suggestRepliesEnabled, isAiFriendChat) {
         if (!suggestRepliesEnabled || isAiFriendChat) {
@@ -215,9 +231,16 @@ fun ChatScreen(
                 .navigationBarsPadding()
                 .imePadding(),
         ) {
+            val topBarSubtitle = when {
+                isHomeFreeTalk && (topBarTitle.isBlank() || topBarTitle.equals("Free Talk", ignoreCase = true)) ->
+                    "Free talk · $languageLevelLabel"
+                topBarTitle.isNotBlank() -> "$topBarTitle · $levelLabel"
+                else -> levelLabel
+            }
             AiTutorTopBar(
                 tutor = tutor,
-                subtitle = if (topBarTitle.isNotBlank()) "$topBarTitle · $levelLabel" else levelLabel,
+                isHomeFreeTalk = isHomeFreeTalk,
+                subtitle = topBarSubtitle,
                 onBack = onBack,
                 onStartCall = onStartVoice,
                 menu = menu,
@@ -225,6 +248,24 @@ fun ChatScreen(
             if (messages == null) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     ZunoLoadState(error = error, onRetry = onRetryLoad)
+                }
+            } else if (isHomeFreeTalk && messages.isEmpty() && pendingText == null && pendingVoiceNote == null) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    FreeTalkEmptyStarters(
+                        targetLanguageName = targetLanguageName,
+                        onSelectStarter = { starter ->
+                            if (starter.opensAttachmentPicker) {
+                                onAttach()
+                            } else if (starter.draftSeed.endsWith(" ")) {
+                                composerDraft = starter.draftSeed
+                                onDraftChanged(starter.draftSeed)
+                                onSaveDraft(starter.draftSeed)
+                                runCatching { composerFocusRequester.requestFocus() }
+                            } else {
+                                onSend(starter.draftSeed)
+                            }
+                        },
+                    )
                 }
             } else {
                 LazyColumn(
@@ -236,12 +277,41 @@ fun ChatScreen(
                     item(key = "start") { ZunoSessionStart(effectiveSessionLabel) }
                     itemsIndexed(messages, key = { _, message -> message.id }) { index, message ->
                         if (message.kind == "call_summary") {
-                            ReturnedCallSummaryCard(
-                                message = message,
-                                onNotesClick = { activeCallNotes = message },
-                            )
+                            val isFreeTalkSummary = isHomeFreeTalk || message.callIsFreeTalk
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
+                            ) {
+                                ReturnedCallSummaryCard(
+                                    message = message,
+                                    isFreeTalk = isFreeTalkSummary,
+                                    onNotesClick = { activeCallNotes = message },
+                                )
+                                if (isFreeTalkSummary && message.callPhrases.isNotEmpty()) {
+                                    PostCallKeyPhrasesCard(
+                                        phrases = message.callPhrases,
+                                        savedNormalizedPhrases = savedNormalizedPhrases,
+                                        onListen = onListen,
+                                        onToggleSave = { phrase, translation ->
+                                            onSaveVocabPhrase?.invoke(phrase, translation)
+                                        },
+                                        onSaveAll = {
+                                            onSaveAllCallPhrases?.invoke(message.callPhrases)
+                                                ?: message.callPhrases.forEach {
+                                                    onSaveVocabPhrase?.invoke(it.phrase, it.translation)
+                                                }
+                                        },
+                                    )
+                                }
+                                if (isFreeTalkSummary && message.practiceBridge.isNotEmpty() && onSelectPracticeBridge != null) {
+                                    PracticeBridgeRow(
+                                        actions = message.practiceBridge,
+                                        onSelectAction = onSelectPracticeBridge,
+                                    )
+                                }
+                            }
                         } else if (message.isUser) {
-                            if (isAiFriendChat && message.kind == "voice_note" && message.voiceNote != null) {
+                            if (supportsVoiceNotes && message.kind == "voice_note" && message.voiceNote != null) {
                                 Column(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalAlignment = Alignment.End,
@@ -260,7 +330,7 @@ fun ChatScreen(
                                         AiFriendFeedbackPill(text = fb, feedbackKind = message.feedbackKind)
                                     }
                                 }
-                            } else if (isAiFriendChat) {
+                            } else if (isAiFriendChat || isHomeFreeTalk) {
                                 Column(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalAlignment = Alignment.End,
@@ -286,7 +356,7 @@ fun ChatScreen(
                             if (isAiFriendChat) {
                                 val isTranslationRevealed = message.id in revealedTranslations
                                 val card = message.learningCard
-                                val isPronCard = card is AiFriendLearningCard.Pronunciation
+                                val isPronCard = card is ChatLearningCard.Pronunciation
                                 val showExplainChip = card == null && messages.getOrNull(index - 1)?.kind != "call_summary"
                                 val activeLookupForMsg = activeWordLookup?.takeIf { it.messageId == message.id }
 
@@ -324,7 +394,7 @@ fun ChatScreen(
                                         },
                                         belowBubbleContent = {
                                             when (card) {
-                                                is AiFriendLearningCard.Rescue -> {
+                                                is ChatLearningCard.Rescue -> {
                                                     val saved = normalizeVocabPhraseKey(card.phrase) in savedNormalizedPhrases
                                                     AiFriendRescueCard(
                                                         card = card,
@@ -335,7 +405,7 @@ fun ChatScreen(
                                                         onSave = { onSaveVocabPhrase?.invoke(card.phrase, card.translation) },
                                                     )
                                                 }
-                                                is AiFriendLearningCard.Clarification -> {
+                                                is ChatLearningCard.Clarification -> {
                                                     val saved = normalizeVocabPhraseKey(card.term) in savedNormalizedPhrases
                                                     AiFriendClarificationCard(
                                                         card = card,
@@ -344,7 +414,7 @@ fun ChatScreen(
                                                         onSave = { onSaveVocabPhrase?.invoke(card.term, card.meaning) },
                                                     )
                                                 }
-                                                is AiFriendLearningCard.Pronunciation -> {
+                                                is ChatLearningCard.Pronunciation -> {
                                                     AiFriendPronunciationCard(
                                                         card = card,
                                                         onListen = { onListen(card.targetWord) },
@@ -391,12 +461,90 @@ fun ChatScreen(
                                         )
                                     }
                                 }
+                            } else if (isHomeFreeTalk) {
+                                val card = message.learningCard
+                                val isPronCard = card is ChatLearningCard.Pronunciation
+                                val activeLookupForMsg = activeWordLookup?.takeIf { it.messageId == message.id }
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(ZunoSpace.s10),
+                                ) {
+                                    ZunoAssistantBubble(
+                                        message = message.text,
+                                        translation = message.translation.takeIf { showTranslations },
+                                        glossary = if (isPronCard) emptyList() else message.glossary,
+                                        senderLabel = "Zuno",
+                                        onListen = if (isPronCard) null else ({ onListen(message.text) }),
+                                        onListenSlow = if (isPronCard) null else onListenSlow?.let { slow -> { slow(message.text) } },
+                                        onExplain = null,
+                                        onListenGlossary = onListen,
+                                        onSaveGlossary = onSaveGlossary,
+                                        contextNote = message.contextNote,
+                                        contextNoteAboveSender = true,
+                                        onContextClick = source?.let { { onOpenAttachment(it) } },
+                                        highlightedWordRange = activeLookupForMsg?.range,
+                                        onWordTapWithRange = { word, range ->
+                                            onWordTapLookup?.invoke(message.id, word, range, message.text)
+                                        },
+                                        belowBubbleContent = {
+                                            if (card is ChatLearningCard.Pronunciation) {
+                                                Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8)) {
+                                                    AiFriendPronunciationCard(
+                                                        card = card,
+                                                        onListen = { onListen(card.targetWord) },
+                                                        onListenSlow = { (onListenSlow ?: onListen)(card.targetWord) },
+                                                        onTrySayingIt = {
+                                                            onStartPronunciationVoiceNote?.invoke(card.targetWord, card.cue)
+                                                        },
+                                                    )
+                                                    val saved = normalizeVocabPhraseKey(card.targetWord) in savedNormalizedPhrases
+                                                    ZunoChip(
+                                                        label = if (saved) {
+                                                            stringResource(R.string.aifriend_saved)
+                                                        } else {
+                                                            stringResource(R.string.free_talk_save_word, card.targetWord)
+                                                        },
+                                                        leadingIcon = if (saved) R.drawable.zuno_ic_t_check_circle else R.drawable.zuno_ic_bookmark,
+                                                        selected = saved,
+                                                        onClick = { onSaveVocabPhrase?.invoke(card.targetWord, card.cue) },
+                                                    )
+                                                }
+                                            }
+                                            if (message.practiceBridge.isNotEmpty() && onSelectPracticeBridge != null) {
+                                                PracticeBridgeRow(
+                                                    actions = message.practiceBridge,
+                                                    onSelectAction = onSelectPracticeBridge,
+                                                )
+                                            }
+                                        },
+                                    )
+                                    if (activeLookupForMsg != null) {
+                                        val lookupWord = activeLookupForMsg.result?.word?.ifBlank { null } ?: activeLookupForMsg.word
+                                        val isSaved = activeLookupForMsg.result?.alreadySaved == true ||
+                                            normalizeVocabPhraseKey(lookupWord) in savedNormalizedPhrases
+                                        AiFriendWordLookupCard(
+                                            word = activeLookupForMsg.word,
+                                            result = activeLookupForMsg.result,
+                                            loading = activeLookupForMsg.loading,
+                                            isSaved = isSaved,
+                                            onListen = onListen,
+                                            onListenSlow = onListenSlow ?: onListen,
+                                            onSave = {
+                                                val res = activeLookupForMsg.result
+                                                val phrase = res?.word?.ifBlank { null } ?: activeLookupForMsg.word
+                                                val meaning = res?.translation.orEmpty()
+                                                onSaveVocabPhrase?.invoke(phrase, meaning)
+                                            },
+                                            onDismiss = { onDismissWordLookup?.invoke() },
+                                        )
+                                    }
+                                }
                             } else {
                                 ZunoAssistantBubble(
                                     message = message.text,
                                     translation = message.translation.takeIf { showTranslations },
                                     glossary = message.glossary,
-                                    senderLabel = tutor.displayName,
+                                    senderLabel = displaySenderName,
                                     onListen = { onListen(message.text) },
                                     onListenSlow = onListenSlow?.let { slow -> { slow(message.text) } },
                                     onExplain = { onExplain(message) },
@@ -425,7 +573,7 @@ fun ChatScreen(
                                 if (pendingAttachments.isNotEmpty()) ZunoPendingAttachments(pendingAttachments)
                             }
                         }
-                        item(key = "pending-reply") { ZunoTypingBubble(senderLabel = tutor.displayName) }
+                        item(key = "pending-reply") { ZunoTypingBubble(senderLabel = displaySenderName) }
                     }
                     if (error != null && pendingText == null) {
                         item(key = "error") {
@@ -441,7 +589,7 @@ fun ChatScreen(
                 }
             }
 
-            if (isAiFriendChat && isRecordingVoiceNote) {
+            if (supportsVoiceNotes && isRecordingVoiceNote) {
                 AiFriendVoiceRecorderBar(
                     targetWord = recordingTargetWord,
                     elapsedSec = recordingElapsedSec,
@@ -467,25 +615,11 @@ fun ChatScreen(
                         modifier = Modifier.padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s6),
                     )
                 } else if (aiFriendIdeasLoading) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s6)
-                            .zunoGlassSubtle(
-                                RoundedCornerShape(ZunoRadius.xxxl),
-                                fillColor = ZunoColors.SurfaceDefault,
-                                borderBrush = SolidColor(ZunoColors.BorderDefault),
-                            )
-                            .padding(horizontal = ZunoSpace.s16, vertical = ZunoSpace.s14),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.aifriend_ideas_loading),
-                            style = ZunoType.FootnoteRegular,
-                            color = ZunoColors.TextSecondary,
-                        )
-                    }
+                    TabbedIdeasLoadingCard(
+                        modifier = Modifier.padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s6),
+                    )
                 }
-            } else if (!isAiFriendChat && latestSuggestedReplies.isNotEmpty() && pendingText == null) {
+            } else if (!isAiFriendChat && !isHomeFreeTalk && latestSuggestedReplies.isNotEmpty() && pendingText == null) {
                 ReplyIdeasStrip(
                     suggestions = latestSuggestedReplies,
                     languageLevelLabel = languageLevelLabel,
@@ -508,6 +642,7 @@ fun ChatScreen(
                 enabled = messages != null && pendingText == null && !isRecordingVoiceNote,
                 placeholder = placeholder,
                 typingHint = typingHint,
+                typingHintAnnotations = typingHintAnnotations,
                 drafts = drafts,
                 isAiFriendChat = isAiFriendChat,
                 ideasOpen = ideasCardOpen,
@@ -533,8 +668,9 @@ fun ChatScreen(
     activeCallNotes?.let { summaryMessage ->
         CallNotesSheet(
             message = summaryMessage,
-            tutor = tutor,
+            senderDisplayName = displaySenderName,
             languageLevelLabel = languageLevelLabel,
+            savedNormalizedPhrases = savedNormalizedPhrases,
             onDismiss = { activeCallNotes = null },
             onListenPhrase = onListen,
             onSavePhrase = { phrase, translation ->
@@ -547,6 +683,7 @@ fun ChatScreen(
 @Composable
 private fun AiTutorTopBar(
     tutor: TutorAvatarProfile,
+    isHomeFreeTalk: Boolean,
     subtitle: String,
     onBack: () -> Unit,
     onStartCall: () -> Unit,
@@ -572,10 +709,14 @@ private fun AiTutorTopBar(
             horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s10),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ZunoAiTutorAvatar(size = 36.dp, tutor = tutor)
+            if (isHomeFreeTalk) {
+                ZunoBrandBadge(size = 36.dp, markSize = 20.dp)
+            } else {
+                ZunoAiTutorAvatar(size = 36.dp, tutor = tutor)
+            }
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
-                    text = tutor.displayName,
+                    text = if (isHomeFreeTalk) "Zuno" else tutor.displayName,
                     style = ZunoType.BodyMediumStrong,
                     color = ZunoColors.TextPrimary,
                     maxLines = 1,
@@ -609,6 +750,7 @@ private fun AiTutorTopBar(
 @Composable
 private fun ReturnedCallSummaryCard(
     message: Message,
+    isFreeTalk: Boolean = false,
     onNotesClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(ZunoRadius.xxl)
@@ -624,10 +766,12 @@ private fun ReturnedCallSummaryCard(
         message.text
     }
     val tipsCount = message.callCoachingTips.size.takeIf { it > 0 } ?: message.callTipsCount
-    val subtitle = if (tipsCount > 0) {
-        stringResource(R.string.call_returned_summary_sub, tipsCount)
-    } else {
-        stringResource(R.string.call_summary_saved_no_tips)
+    val phrasesCount = message.callPhrases.size
+    val subtitle = when {
+        isFreeTalk && phrasesCount > 0 -> stringResource(R.string.free_talk_saved_to_phrases, phrasesCount)
+        isFreeTalk -> stringResource(R.string.free_talk_saved_to)
+        tipsCount > 0 -> stringResource(R.string.call_returned_summary_sub, tipsCount)
+        else -> stringResource(R.string.call_summary_saved_no_tips)
     }
     Row(
         modifier = Modifier
@@ -645,7 +789,11 @@ private fun ReturnedCallSummaryCard(
             contentAlignment = Alignment.Center,
         ) {
             ZunoIcon(
-                icon = if (message.callIsVideo) R.drawable.zuno_ic_t_video else R.drawable.zuno_ic_t_phone,
+                icon = when {
+                    message.callIsVideo -> R.drawable.zuno_ic_t_video
+                    isFreeTalk -> R.drawable.zuno_ic_t_audio_lines
+                    else -> R.drawable.zuno_ic_t_phone
+                },
                 size = 16.dp,
                 tint = ZunoColors.IconPrimary,
             )
@@ -666,7 +814,7 @@ private fun ReturnedCallSummaryCard(
             )
         }
         ZunoChip(
-            label = stringResource(R.string.call_returned_notes),
+            label = stringResource(if (isFreeTalk) R.string.free_talk_call_recap else R.string.call_returned_notes),
             onClick = onNotesClick,
         )
     }
@@ -790,8 +938,9 @@ private fun ReplyIdeasStrip(
 @Composable
 private fun CallNotesSheet(
     message: Message,
-    tutor: TutorAvatarProfile,
+    senderDisplayName: String,
     languageLevelLabel: String,
+    savedNormalizedPhrases: Set<String>,
     onDismiss: () -> Unit,
     onListenPhrase: (String) -> Unit,
     onSavePhrase: (String, String) -> Unit,
@@ -834,7 +983,7 @@ private fun CallNotesSheet(
                     )
                 }
                 Text(
-                    text = "$callKindTitle · ${tutor.displayName} · $languageLevelLabel",
+                    text = "$callKindTitle · $senderDisplayName · $languageLevelLabel",
                     style = ZunoType.FootnoteRegular,
                     color = ZunoColors.TextSecondary,
                 )
@@ -891,6 +1040,7 @@ private fun CallNotesSheet(
                             color = ZunoColors.TextSecondary,
                         )
                         message.callPhrases.forEach { item ->
+                            val isSaved = normalizeVocabPhraseKey(item.phrase) in savedNormalizedPhrases
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -922,7 +1072,9 @@ private fun CallNotesSheet(
                                     }
                                 }
                                 ZunoChip(
-                                    label = stringResource(R.string.chat_glossary_save),
+                                    label = if (isSaved) stringResource(R.string.aifriend_saved) else stringResource(R.string.chat_glossary_save),
+                                    leadingIcon = if (isSaved) R.drawable.zuno_ic_t_check_circle else R.drawable.zuno_ic_bookmark,
+                                    selected = isSaved,
                                     onClick = { onSavePhrase(item.phrase, item.translation) },
                                 )
                             }
@@ -965,6 +1117,7 @@ private fun ComposerFooter(
     enabled: Boolean,
     placeholder: String,
     typingHint: String?,
+    typingHintAnnotations: List<TypingHintAnnotation>,
     drafts: List<DraftAttachment>,
     isAiFriendChat: Boolean,
     ideasOpen: Boolean,
@@ -976,20 +1129,47 @@ private fun ComposerFooter(
     onVoice: () -> Unit,
 ) {
     val attachmentsReady = drafts.all { it.state == DraftUploadState.Ready }
+    var selectedAnnotation by remember(typingHintAnnotations, draft) {
+        mutableStateOf<TypingHintAnnotation?>(null)
+    }
+    val validAnnotations = remember(typingHintAnnotations, draft) {
+        typingHintAnnotations.filter { ann ->
+            ann.start >= 0 && ann.end <= draft.length && ann.start < ann.end
+        }
+    }
     Column(
         modifier = Modifier.padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s8),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
     ) {
-        AnimatedVisibility(visible = typingHint != null && draft.isNotBlank()) {
+        AnimatedVisibility(visible = selectedAnnotation != null && draft.isNotBlank()) {
+            selectedAnnotation?.let { ann ->
+                TypingHintMarkPopover(
+                    annotation = ann,
+                    onApply = {
+                        if (ann.start >= 0 && ann.end <= draft.length) {
+                            val updated = draft.substring(0, ann.start) + ann.suggestion + draft.substring(ann.end)
+                            selectedAnnotation = null
+                            onDraftValueChange(updated)
+                        }
+                    },
+                    onDismiss = { selectedAnnotation = null },
+                )
+            }
+        }
+        AnimatedVisibility(visible = selectedAnnotation == null && validAnnotations.isEmpty() && typingHint != null && draft.isNotBlank()) {
             ZunoTutorHint(text = typingHint.orEmpty(), fillWidth = isAiFriendChat)
         }
         ZunoComposer(
             value = draft,
-            onValueChange = onDraftValueChange,
+            onValueChange = { next ->
+                selectedAnnotation = null
+                onDraftValueChange(next)
+            },
             onSend = {
                 val text = draft.trim()
                 if ((text.isNotEmpty() || drafts.isNotEmpty()) && enabled && attachmentsReady) {
+                    selectedAnnotation = null
                     onSend(text)
                 }
             },
@@ -1025,6 +1205,9 @@ private fun ComposerFooter(
             },
             keepVoiceButtonWithSend = isAiFriendChat,
             inverseSendButton = isAiFriendChat,
+            typingAnnotations = validAnnotations,
+            activeAnnotation = selectedAnnotation,
+            onAnnotationSelected = { hit -> selectedAnnotation = hit },
         )
     }
 }

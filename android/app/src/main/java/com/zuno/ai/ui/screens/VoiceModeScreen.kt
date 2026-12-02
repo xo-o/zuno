@@ -87,6 +87,11 @@ import com.zuno.ai.data.LessonTurnUi
 import com.zuno.ai.data.PronunciationEvalUi
 import com.zuno.ai.data.RescuePayloadUi
 import com.zuno.ai.data.WordLookupResult
+import com.zuno.ai.data.normalizeVocabPhraseKey
+import com.zuno.ai.ui.components.AiFriendWordLookupCard
+import com.zuno.ai.ui.components.LessonInlineComposer
+import com.zuno.ai.ui.components.ZunoIconButton
+import com.zuno.ai.ui.components.ZunoIconButtonStyle
 import com.zuno.ai.data.WritingEvalUi
 import com.zuno.ai.model.ChatMessage
 import com.zuno.ai.model.Speaker
@@ -202,6 +207,7 @@ fun VoiceModeScreen(
     targetLanguageName: String = "Spanish",
     onLessonAction: (action: String, payload: String?) -> Unit = { _, _ -> },
     onSendTextTurn: (text: String, source: String) -> Unit = { _, _ -> },
+    onToggleQuietMode: ((Boolean) -> Unit)? = null,
     onPauseAndSave: (() -> Unit)? = null,
     onFinishEarly: (() -> Unit)? = null,
     onReconnect: (() -> Unit)? = null,
@@ -299,13 +305,14 @@ fun VoiceModeScreen(
             .zunoCanvasBackground()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .then(if (effectiveIsLesson) Modifier.imePadding() else Modifier),
+            .then(if (effectiveIsLesson || captionsOn) Modifier.imePadding() else Modifier),
     ) {
         ZunoCallTopBar(
             sessionLabel = topBarLabel,
             elapsed = elapsed,
             showAvatars = if (effectiveIsLesson) true else captionsOn,
             avatars = topAvatars,
+            useZunoBrandBadge = !effectiveIsLesson && effectiveAudioOnly,
             onBack = handleExitRequest,
             trailing = {
                 if (menu.isNotEmpty()) {
@@ -394,6 +401,13 @@ fun VoiceModeScreen(
                 onTranslateTurn = onTranslateTurn,
                 onSlowReplay = onSlowReplay,
                 onSwitchTopic = onSwitchTopic,
+                targetLanguageName = targetLanguageName,
+                savedVocabPhrases = savedVocabPhrases,
+                onLookupWord = onLookupWord,
+                onSaveLookupWord = onSaveLookupWord,
+                onPlayLocalSample = onPlayLocalSample,
+                onSendTextTurn = onSendTextTurn,
+                onToggleQuietMode = onToggleQuietMode,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
         }
@@ -464,9 +478,22 @@ private fun PortraitVoiceCallBody(
     onTranslateTurn: ((String, String) -> Unit)?,
     onSlowReplay: ((String) -> Unit)?,
     onSwitchTopic: (() -> Unit)?,
+    targetLanguageName: String = "Spanish",
+    savedVocabPhrases: Set<String> = emptySet(),
+    onLookupWord: (suspend (word: String, sentence: String) -> WordLookupResult?)? = null,
+    onSaveLookupWord: ((word: String, translation: String?) -> Unit)? = null,
+    onPlayLocalSample: ((text: String, slow: Boolean) -> Unit)? = null,
+    onSendTextTurn: (text: String, source: String) -> Unit = { _, _ -> },
+    onToggleQuietMode: ((Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val scope = rememberCoroutineScope()
     val tutorSpeaking = status == VoiceCallStatus.Speaking
+    val displaySpeakerName = if (isAudioOnly) "Zuno" else tutor.displayName
+    var quietInputOpen by rememberSaveable { mutableStateOf(false) }
+    var quietDraft by rememberSaveable { mutableStateOf("") }
+    var activeWordLookup by remember { mutableStateOf<ActiveWordLookupUi?>(null) }
+
     val displayTurns = remember(turns, tutorLine, userLine) {
         if (turns.isNotEmpty()) {
             turns.filter { it.text.isNotBlank() }
@@ -523,7 +550,7 @@ private fun PortraitVoiceCallBody(
                 modifier = Modifier.fillMaxSize(),
             ) { showCaptions ->
                 when {
-                    // `Chats · 13 · AI Friend — Video Call (Both Cameras)` (`2847:15551`) & `Home · 7 · Speaking — Captions` (`2738:13222`)
+                    // `Chats · 13 · AI Friend — Video Call` (`2847:15551`) & `Home · 7 / 7a · Free Talk — Captions, Tap Word & Quiet Mode` (`2738:13222`, `13008:13529`)
                     showCaptions -> {
                         Column(
                             modifier = Modifier
@@ -544,23 +571,64 @@ private fun PortraitVoiceCallBody(
                                     val turnMod = if (isOlder) Modifier.alpha(0.78f) else Modifier
                                     when (turn.speaker) {
                                         Speaker.AGENT -> {
-                                            val baseLabel = if (!isAudioOnly) tutor.displayName else "${tutor.displayName} · $sessionKindLabel"
+                                            val baseLabel = if (!isAudioOnly) tutor.displayName else "Zuno · $sessionKindLabel"
                                             val liveLabel = if (turn.isFinal) baseLabel else "$baseLabel · ${stringResource(R.string.voice_status_dot_speaking)}"
-                                            ZunoAssistantBubble(
-                                                message = turn.text,
-                                                translation = turn.translation,
-                                                senderLabel = liveLabel,
-                                                onListen = {
-                                                    onTranslateTurn?.invoke(turn.id, turn.text)
-                                                        ?: onTranslate?.invoke(turn.text)
-                                                },
-                                                listenLabel = stringResource(R.string.voice_chip_translate),
-                                                listenIcon = R.drawable.zuno_ic_languages,
-                                                onExplain = { onSlowReplay?.invoke(turn.text) },
-                                                explainLabel = stringResource(R.string.voice_chip_speed_slow),
-                                                explainIcon = R.drawable.zuno_ic_rotate_ccw_secondary,
-                                                modifier = turnMod,
-                                            )
+                                            val activeLookupForTurn = activeWordLookup?.takeIf { it.messageId == turn.id }
+                                            Column(
+                                                modifier = turnMod.fillMaxWidth(),
+                                                verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
+                                            ) {
+                                                ZunoAssistantBubble(
+                                                    message = turn.text,
+                                                    translation = turn.translation,
+                                                    senderLabel = liveLabel,
+                                                    onListen = {
+                                                        onTranslateTurn?.invoke(turn.id, turn.text)
+                                                            ?: onTranslate?.invoke(turn.text)
+                                                    },
+                                                    listenLabel = stringResource(R.string.voice_chip_translate),
+                                                    listenIcon = R.drawable.zuno_ic_languages,
+                                                    onExplain = { onSlowReplay?.invoke(turn.text) },
+                                                    explainLabel = stringResource(R.string.voice_chip_speed_slow),
+                                                    explainIcon = R.drawable.zuno_ic_rotate_ccw_secondary,
+                                                    highlightedWordRange = activeLookupForTurn?.range,
+                                                    onWordTapWithRange = if (onLookupWord != null && turn.isFinal) {
+                                                        { word, range ->
+                                                            activeWordLookup = ActiveWordLookupUi(
+                                                                messageId = turn.id,
+                                                                word = word,
+                                                                range = range,
+                                                                loading = true,
+                                                            )
+                                                            scope.launch {
+                                                                val res = onLookupWord(word, turn.text)
+                                                                if (activeWordLookup?.messageId == turn.id && activeWordLookup?.word == word) {
+                                                                    activeWordLookup = activeWordLookup?.copy(loading = false, result = res)
+                                                                }
+                                                            }
+                                                        }
+                                                    } else null,
+                                                )
+                                                if (activeLookupForTurn != null) {
+                                                    val lookupWord = activeLookupForTurn.result?.word?.ifBlank { null } ?: activeLookupForTurn.word
+                                                    val isSaved = activeLookupForTurn.result?.alreadySaved == true ||
+                                                        normalizeVocabPhraseKey(lookupWord) in savedVocabPhrases
+                                                    AiFriendWordLookupCard(
+                                                        word = activeLookupForTurn.word,
+                                                        result = activeLookupForTurn.result,
+                                                        loading = activeLookupForTurn.loading,
+                                                        isSaved = isSaved,
+                                                        onListen = { phrase -> onPlayLocalSample?.invoke(phrase, false) ?: onSpeakCoachPhrase(phrase) },
+                                                        onListenSlow = { phrase -> onPlayLocalSample?.invoke(phrase, true) ?: onSlowReplay?.invoke(phrase) },
+                                                        onSave = {
+                                                            val res = activeLookupForTurn.result
+                                                            val phrase = res?.word?.ifBlank { null } ?: activeLookupForTurn.word
+                                                            onSaveLookupWord?.invoke(phrase, res?.translation)
+                                                        },
+                                                        onDismiss = { activeWordLookup = null },
+                                                    )
+                                                }
+                                            }
                                         }
                                         Speaker.USER -> {
                                             ZunoUserBubble(
@@ -579,21 +647,59 @@ private fun PortraitVoiceCallBody(
                                 }
                             }
 
-                            ZunoTurnPillRow(
-                                state = turnPillState,
-                                speakerName = tutor.displayName,
-                                audioLevel = level,
-                                userAudioLevel = userAudioLevel,
-                                onClick = {
-                                    when (turnPillState) {
-                                        TurnPillState.Speaking -> onInterrupt()
-                                        TurnPillState.Muted -> onToggleMute()
-                                        else -> Unit
-                                    }
-                                },
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                    ZunoTurnPillRow(
+                                        state = if (quietInputOpen) TurnPillState.Muted else turnPillState,
+                                        speakerName = displaySpeakerName,
+                                        audioLevel = level,
+                                        userAudioLevel = userAudioLevel,
+                                        onClick = {
+                                            if (quietInputOpen) {
+                                                quietInputOpen = false
+                                                onToggleQuietMode?.invoke(false)
+                                            } else {
+                                                when (turnPillState) {
+                                                    TurnPillState.Speaking -> onInterrupt()
+                                                    TurnPillState.Muted -> onToggleMute()
+                                                    else -> Unit
+                                                }
+                                            }
+                                        },
+                                    )
+                                }
+                                ZunoIconButton(
+                                    icon = R.drawable.zuno_ic_keyboard,
+                                    onClick = {
+                                        val next = !quietInputOpen
+                                        quietInputOpen = next
+                                        onToggleQuietMode?.invoke(next)
+                                    },
+                                    style = if (quietInputOpen) ZunoIconButtonStyle.Strong else ZunoIconButtonStyle.Subtle,
+                                    size = ZunoIconButtonSize.Small,
+                                    contentDescription = "Type reply",
+                                )
+                            }
 
-                            if (!isAudioOnly) {
+                            if (quietInputOpen) {
+                                LessonInlineComposer(
+                                    value = quietDraft,
+                                    onValueChange = { quietDraft = it },
+                                    placeholder = stringResource(R.string.free_talk_quiet_placeholder, targetLanguageName),
+                                    autoFocus = true,
+                                    onSend = {
+                                        val clean = quietDraft.trim()
+                                        if (clean.isNotEmpty()) {
+                                            onSendTextTurn(clean, "quiet")
+                                            quietDraft = ""
+                                        }
+                                    },
+                                )
+                            } else if (!isAudioOnly) {
                                 ZunoTabbedCoachCard(
                                     prompts = coachPrompts,
                                     onSpeakPhrase = onSpeakCoachPhrase,

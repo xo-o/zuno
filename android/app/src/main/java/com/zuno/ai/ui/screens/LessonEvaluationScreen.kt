@@ -32,6 +32,7 @@ import com.zuno.ai.R
 import com.zuno.ai.data.CoachNote
 import com.zuno.ai.data.LessonEvaluation
 import com.zuno.ai.data.PhraseResult
+import com.zuno.ai.data.normalizeVocabPhraseKey
 import com.zuno.ai.ui.components.LessonSentenceStyle
 import com.zuno.ai.ui.components.ZunoButton
 import com.zuno.ai.ui.components.ZunoButtonSize
@@ -129,11 +130,14 @@ fun LessonEvaluationScreen(
             // Summary + 3x Eval Stat cards
             Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s14)) {
                 Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6)) {
+                    val isQuietComplete = !evaluation.partial &&
+                        evaluation.spokenTurnsCount == 0 &&
+                        evaluation.writingScore != null
                     Text(
-                        text = if (evaluation.partial) {
-                            "Partial summary · $minutes min · Progress saved"
-                        } else {
-                            "Lesson complete · $minutes min"
+                        text = when {
+                            evaluation.partial -> "Partial summary · $minutes min · Progress saved"
+                            isQuietComplete -> "Lesson complete · $minutes min · Quiet mode"
+                            else -> "Lesson complete · $minutes min"
                         },
                         style = ZunoType.FootnoteStrong,
                         color = ZunoColors.TextTertiary,
@@ -189,7 +193,7 @@ fun LessonEvaluationScreen(
 
             // Practiced phrases
             if (evaluation.phraseResults.isNotEmpty()) {
-                val allSaved = evaluation.phraseResults.all { it.phrase.trim() in savedPhrases }
+                val allSaved = evaluation.phraseResults.all { normalizeVocabPhraseKey(it.phrase) in savedPhrases }
                 Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -212,7 +216,7 @@ fun LessonEvaluationScreen(
                     ZunoListGroup {
                         evaluation.phraseResults.forEachIndexed { index, item ->
                             if (index > 0) ZunoGlassHairline()
-                            val isSaved = item.phrase.trim() in savedPhrases
+                            val isSaved = normalizeVocabPhraseKey(item.phrase) in savedPhrases
                             PhraseRow(
                                 item = item,
                                 saved = isSaved,

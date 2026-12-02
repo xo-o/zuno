@@ -111,9 +111,9 @@ class UpdatedDesignsModelsTest {
     }
 
     @Test
-    fun homeCopy_usesFullLanguageGreeting() {
+    fun homeCopy_usesNativeFirstFreeTalkGreeting() {
         val copy = HomeCopy.forLanguage(LearningLanguages.Spanish, "Noah", "latam")
-        assertEquals("Hola Noah, ¿qué practicamos hoy?", copy.fullGreeting)
+        assertEquals("Hey Noah, ask or practice anything", copy.fullGreeting)
         assertEquals("Hola, Noah", copy.shortGreeting)
         assertEquals("es-419", copy.speechTag)
     }

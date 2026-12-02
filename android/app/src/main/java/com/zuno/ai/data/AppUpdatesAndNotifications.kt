@@ -325,18 +325,18 @@ fun buildSystemNotificationItems(
             )
         }
 
-    // 6. Earlier product announcement (Sofía / Tutor voices)
+    // 6. Earlier product announcement (Zuno natural voice)
     addItem(
         SystemNotificationItem(
-            id = "announcement:sofia_2_0",
+            id = "announcement:zuno_2_0",
             kind = SystemNotificationKind.Announcement,
             filter = NotificationFilter.Announcements,
-            title = "Meet Sofía 2.0 natural voice",
+            title = "Meet Zuno 2.0 natural voice",
             preview = "Richer accents & real-time pronunciation feedback across 35 languages.",
             meta = "Announcement · v${BuildConfig.VERSION_NAME}",
             isToday = false,
             unread = false,
-            badgeText = "Sofía 2.0",
+            badgeText = "Zuno 2.0",
         ),
     )
 

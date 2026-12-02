@@ -36,7 +36,7 @@ class AiFriendModelsTest {
             """.trimIndent(),
         ).toMessage()
 
-        val card = msg.learningCard as? AiFriendLearningCard.Pronunciation
+        val card = msg.learningCard as? ChatLearningCard.Pronunciation
         assertNotNull(card)
         assertEquals("ferrocarril", card!!.targetWord)
         assertEquals(4, card.syllables.size)
@@ -127,5 +127,53 @@ class AiFriendModelsTest {
         val hit = extractWordWithRangeAtOffset("¿Prefieres un café tranquilo o salir?", 22)
         assertEquals("tranquilo", hit?.first)
         assertEquals(19..27, hit?.second)
+    }
+
+    @Test
+    fun parsesFreeTalkPracticeBridgeCallSummaryAndTypingHintAnnotations() {
+        val summary = JSONObject(
+            """
+            {
+              "id": "m-call-1",
+              "role": "assistant",
+              "kind": "call_summary",
+              "text": "Voice call · 02:18 · Ended",
+              "metadata": {
+                "durationSec": 138,
+                "isVideo": false,
+                "isFreeTalk": true,
+                "phrases": [
+                  {"phrase": "la cuenta", "translation": "the check / bill"}
+                ],
+                "practiceBridge": [
+                  {"kind": "topic", "label": "Turn into Topic", "seedPrompt": "Ordering food and asking for the check in Spain"},
+                  {"kind": "roleplay", "label": "Start Café Roleplay", "seedPrompt": "Order breakfast at a café in Madrid"}
+                ]
+              }
+            }
+            """.trimIndent(),
+        ).toMessage()
+
+        assertTrue(summary.callIsFreeTalk)
+        assertEquals(1, summary.callPhrases.size)
+        assertEquals(2, summary.practiceBridge.size)
+        assertEquals("topic", summary.practiceBridge[0].kind)
+        assertEquals("Start Café Roleplay", summary.practiceBridge[1].label)
+
+        val hintResult = JSONObject(
+            """
+            {
+              "hint": "“Quiero” needs an i · “café caliente”",
+              "annotations": [
+                {"start": 0, "end": 5, "original": "Quero", "suggestion": "Quiero", "kind": "spelling", "explanation": "needs an i"},
+                {"start": 10, "end": 23, "original": "caliente café", "suggestion": "café caliente", "kind": "order", "explanation": "adjective goes after noun"}
+              ]
+            }
+            """.trimIndent(),
+        ).toTypingHintResult()
+
+        assertEquals(2, hintResult.annotations.size)
+        assertEquals("Quiero", hintResult.annotations[0].suggestion)
+        assertEquals("order", hintResult.annotations[1].kind)
     }
 }

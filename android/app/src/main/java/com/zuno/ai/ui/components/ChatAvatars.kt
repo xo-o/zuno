@@ -325,7 +325,8 @@ fun ZunoCallControlsBar(
                 active = cameraAvailable && isCameraOn,
                 activeSubtle = true,
                 disabled = !cameraAvailable,
-                onClick = if (cameraAvailable) onToggleCamera else ({}),
+                allowDisabledClick = !cameraAvailable,
+                onClick = onToggleCamera,
                 contentDescription = stringResource(R.string.call_toggle_camera),
             )
         }
@@ -365,6 +366,7 @@ private fun RoundCallControlButton(
     contentDescription: String,
     activeSubtle: Boolean = false,
     disabled: Boolean = false,
+    allowDisabledClick: Boolean = false,
 ) {
     val surfaceModifier = when {
         disabled -> Modifier.clip(CircleShape).background(ZunoColors.SurfaceDefault)
@@ -378,7 +380,7 @@ private fun RoundCallControlButton(
             .size(44.dp)
             .alpha(if (disabled) 0.25f else 1f)
             .then(surfaceModifier)
-            .clickable(enabled = !disabled, role = Role.Button, onClick = onClick)
+            .clickable(enabled = !disabled || allowDisabledClick, role = Role.Button, onClick = onClick)
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
