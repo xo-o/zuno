@@ -875,6 +875,7 @@ internal fun VoiceLessonRouteHost(
     val isQuietMode by viewModel.isQuietMode.collectAsStateWithLifecycle()
     val isReconnecting by viewModel.isReconnecting.collectAsStateWithLifecycle()
     val hasConnectionLost by viewModel.hasConnectionLost.collectAsStateWithLifecycle()
+    val reconnectedBanner by viewModel.reconnectedBanner.collectAsStateWithLifecycle()
     val rescuePayload by viewModel.rescuePayload.collectAsStateWithLifecycle()
     val completedLessonEval by viewModel.completedLessonEvaluation.collectAsStateWithLifecycle()
     val topicDetails by zunoViewModel.topicDetails.collectAsStateWithLifecycle()
@@ -945,7 +946,19 @@ internal fun VoiceLessonRouteHost(
         userLine = recentTurns.lastOrNull()?.takeIf { it.speaker == Speaker.USER }?.text,
         turns = recentTurns,
         isMuted = isMuted,
-        menu = emptyList(),
+        menu = listOf(
+            ZunoMenuAction(
+                label = if (isQuietMode) "Switch to voice" else "Quiet mode (type)",
+                icon = if (isQuietMode) R.drawable.zuno_ic_t_mic else R.drawable.zuno_ic_keyboard,
+                onClick = { viewModel.setQuietMode(!isQuietMode) },
+            ),
+            ZunoMenuAction(
+                label = "Finish & see summary",
+                icon = R.drawable.zuno_ic_t_check_circle,
+                dividerBefore = true,
+                onClick = { viewModel.sendLessonAction("finish_early", null) },
+            ),
+        ),
         isLessonMode = true,
         callMode = VoiceCallMode.Lesson,
         lessonPosition = screen.position,
@@ -959,6 +972,7 @@ internal fun VoiceLessonRouteHost(
         isQuietMode = isQuietMode,
         isReconnecting = isReconnecting,
         hasConnectionLost = hasConnectionLost,
+        reconnectedBanner = reconnectedBanner,
         savedVocabPhrases = savedVocabPhrases,
         targetLanguageName = language.englishName,
         userName = userName,

@@ -235,10 +235,28 @@ fun ZunoCallTopBar(
                         )
                     }
                 }
+            } else if (elapsed.isNotBlank()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = sessionLabel,
+                        style = ZunoType.LabelMedium,
+                        color = ZunoColors.TextPrimary,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = "· $elapsed",
+                        style = ZunoType.LabelSmall,
+                        color = ZunoColors.TextSecondary,
+                        maxLines = 1,
+                    )
+                }
             } else {
                 EllipsizedText(
-                    text = if (elapsed.isNotBlank()) "$sessionLabel · $elapsed" else sessionLabel,
-                    style = ZunoType.Headline.copy(textAlign = TextAlign.Center),
+                    text = sessionLabel,
+                    style = ZunoType.LabelMedium.copy(textAlign = TextAlign.Center),
                     color = ZunoColors.TextPrimary,
                 )
             }

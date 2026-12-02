@@ -116,6 +116,10 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
     private val _hasConnectionLost = MutableStateFlow(false)
     val hasConnectionLost: StateFlow<Boolean> = _hasConnectionLost.asStateFlow()
 
+    private val _reconnectedBanner = MutableStateFlow<String?>(null)
+    val reconnectedBanner: StateFlow<String?> = _reconnectedBanner.asStateFlow()
+    private var reconnectedBannerJob: Job? = null
+
     @Volatile
     private var lastEventSeq: Int = 0
     @Volatile
@@ -509,6 +513,8 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
             _lessonTurns.value = emptyList()
             _isQuietMode.value = false
             _hasConnectionLost.value = false
+            reconnectedBannerJob?.cancel()
+            _reconnectedBanner.value = null
             lastEventSeq = 0
         }
     }
@@ -781,11 +787,21 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
             }
             is RoomEvent.Reconnecting -> {
                 _isReconnecting.value = true
+                _reconnectedBanner.value = null
             }
             is RoomEvent.Reconnected -> {
                 _isReconnecting.value = false
                 _hasConnectionLost.value = false
-                if (activeLessonMode) sendSyncState()
+                if (activeLessonMode) {
+                    sendSyncState()
+                    val stageNum = _lessonStage.value?.stageNumber ?: 1
+                    _reconnectedBanner.value = "Reconnected · Synced at Stage $stageNum"
+                    reconnectedBannerJob?.cancel()
+                    reconnectedBannerJob = viewModelScope.launch {
+                        delay(3_500L)
+                        _reconnectedBanner.value = null
+                    }
+                }
             }
             is RoomEvent.DataReceived -> {
                 try {
@@ -839,7 +855,7 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
                             _pronunciationEval.value = null
                             _rescuePayload.value = null
                             _audioAlert.value = null
-                            if (nextStage.quietMode) _isQuietMode.value = true
+                            _isQuietMode.value = nextStage.quietMode
                         }
                         "lesson_turn" -> {
                             val turn = json.toLessonTurnUi()

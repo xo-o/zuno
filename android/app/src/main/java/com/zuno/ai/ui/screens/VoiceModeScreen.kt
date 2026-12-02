@@ -98,6 +98,7 @@ import com.zuno.ai.data.WritingEvalUi
 import com.zuno.ai.model.ChatMessage
 import com.zuno.ai.model.Speaker
 import com.zuno.ai.ui.components.AgentGlowState
+import com.zuno.ai.ui.components.BubbleActionChip
 import com.zuno.ai.ui.components.CallAvatarItem
 import com.zuno.ai.ui.components.GlowTheme
 import com.zuno.ai.ui.components.LiveKitVideoFeed
@@ -205,6 +206,7 @@ fun VoiceModeScreen(
     isQuietMode: Boolean = false,
     isReconnecting: Boolean = false,
     hasConnectionLost: Boolean = false,
+    reconnectedBanner: String? = null,
     savedVocabPhrases: Set<String> = emptySet(),
     targetLanguageName: String = "Spanish",
     onLessonAction: (action: String, payload: String?) -> Unit = { _, _ -> },
@@ -292,10 +294,10 @@ fun VoiceModeScreen(
         !effectiveAudioOnly -> stringResource(R.string.call_voice_label)
         else -> sessionKindLabel
     }
-    val topAvatars = remember(tutor, userInitial, userImageUrl, effectiveCameraOn, effectiveAudioOnly) {
+    val topAvatars = remember(tutor, userInitial, userImageUrl, effectiveCameraOn, effectiveAudioOnly, effectiveIsLesson) {
         buildList {
             add(CallAvatarItem(initial = tutor.displayName.take(1), tutor = tutor))
-            if (!effectiveAudioOnly || effectiveCameraOn) {
+            if (!effectiveIsLesson && (!effectiveAudioOnly || effectiveCameraOn)) {
                 add(CallAvatarItem(initial = userInitial, imageUrl = userImageUrl))
             }
         }
@@ -312,7 +314,7 @@ fun VoiceModeScreen(
         ZunoCallTopBar(
             sessionLabel = topBarLabel,
             elapsed = elapsed,
-            showAvatars = if (effectiveIsLesson) true else captionsOn,
+            showAvatars = if (effectiveIsLesson) false else captionsOn,
             avatars = topAvatars,
             useZunoBrandBadge = !effectiveIsLesson && effectiveAudioOnly,
             onBack = handleExitRequest,
@@ -340,6 +342,7 @@ fun VoiceModeScreen(
                 isQuietMode = isQuietMode,
                 isReconnecting = isReconnecting,
                 hasConnectionLost = hasConnectionLost,
+                reconnectedBanner = reconnectedBanner,
                 savedVocabPhrases = savedVocabPhrases,
                 targetLanguageName = targetLanguageName,
                 tutor = tutor,
@@ -419,7 +422,6 @@ fun VoiceModeScreen(
         ZunoPauseLessonSheet(
             lessonPosition = lessonPosition,
             stageNumber = lessonStage?.stageNumber ?: 1,
-            totalStages = lessonStage?.totalStages ?: 4,
             stageLabel = lessonStage?.stageLabel.orEmpty(),
             onSaveAndPause = {
                 confirmExitLesson = false
@@ -427,14 +429,6 @@ fun VoiceModeScreen(
                     onPauseAndSave()
                 } else {
                     onEnd()
-                }
-            },
-            onFinishAndSummary = {
-                confirmExitLesson = false
-                if (onFinishEarly != null) {
-                    onFinishEarly()
-                } else {
-                    onLessonAction("finish_early", null)
                 }
             },
             onKeepPracticing = { confirmExitLesson = false },
@@ -1395,6 +1389,7 @@ private fun LessonAvatarVoiceBody(
     isQuietMode: Boolean,
     isReconnecting: Boolean,
     hasConnectionLost: Boolean,
+    reconnectedBanner: String?,
     savedVocabPhrases: Set<String>,
     targetLanguageName: String,
     tutor: TutorAvatarProfile,
@@ -1545,7 +1540,12 @@ private fun LessonAvatarVoiceBody(
     }
 
     Column(modifier = modifier) {
-        if (isReconnecting || hasConnectionLost) {
+        if (isReconnecting || hasConnectionLost || !reconnectedBanner.isNullOrBlank()) {
+            val bannerText = when {
+                isReconnecting -> "Reconnecting to your lesson…"
+                hasConnectionLost -> "Connection paused — progress is saved"
+                else -> reconnectedBanner.orEmpty()
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1558,7 +1558,7 @@ private fun LessonAvatarVoiceBody(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = if (isReconnecting) "Reconnecting to your lesson…" else "Connection paused — progress is saved",
+                    text = bannerText,
                     style = ZunoType.FootnoteStrong,
                     color = ZunoColors.TextSecondary,
                     modifier = Modifier.weight(1f),
@@ -1581,6 +1581,8 @@ private fun LessonAvatarVoiceBody(
                 stageKind = stageKind,
                 tutorName = tutorName,
                 turnPillState = turnPillState,
+                isReconnecting = isReconnecting,
+                hasConnectionLost = hasConnectionLost,
                 audioLevel = level,
                 userAudioLevel = userAudioLevel,
                 liveUserText = liveUserText,
@@ -1673,6 +1675,8 @@ private fun LessonConversationAndCoach(
     stageKind: LessonStageKind?,
     tutorName: String,
     turnPillState: TurnPillState,
+    isReconnecting: Boolean,
+    hasConnectionLost: Boolean,
     audioLevel: () -> Float,
     userAudioLevel: () -> Float,
     liveUserText: String?,
@@ -1732,10 +1736,18 @@ private fun LessonConversationAndCoach(
                             modifier = turnMod,
                         )
                     } else if (!turn.isUser) {
-                        val a1 = turn.actions.getOrNull(0)
-                        val a2 = turn.actions.getOrNull(1)
-                        val (l1, i1, cb1) = mapTurnAction(a1, turn.id, turn.text, onLessonAction, onSaveLookup)
-                        val (l2, i2, cb2) = mapTurnAction(a2, turn.id, turn.text, onLessonAction, onSaveLookup)
+                        val actionChips = turn.actions.mapNotNull { actionKey ->
+                            val (label, iconRes, cb) = mapTurnAction(actionKey, turn.id, turn.text, onLessonAction, onSaveLookup)
+                            if (cb != null && label.isNotBlank()) {
+                                BubbleActionChip(
+                                    label = label,
+                                    icon = iconRes,
+                                    onClick = cb,
+                                )
+                            } else {
+                                null
+                            }
+                        }
                         val displaySender = if (!turn.isFinal && !turn.senderLabel.contains("Speaking", ignoreCase = true)) {
                             "${turn.senderLabel} · ${stringResource(R.string.voice_status_dot_speaking)}"
                         } else {
@@ -1745,12 +1757,7 @@ private fun LessonConversationAndCoach(
                             message = turn.text,
                             translation = if (stageKind == LessonStageKind.ActiveRecall) null else turn.translation,
                             senderLabel = displaySender,
-                            onListen = cb1,
-                            listenLabel = l1,
-                            listenIcon = i1,
-                            onExplain = cb2,
-                            explainLabel = l2,
-                            explainIcon = i2,
+                            extraActions = actionChips,
                             onWordTap = if (turn.wordLookupEnabled) {
                                 { tapped -> onWordTap(turn.id, tapped, turn.text) }
                             } else {
@@ -1802,7 +1809,11 @@ private fun LessonConversationAndCoach(
                                 null
                             }
                         if (!bannerText.isNullOrBlank()) {
-                            ZunoFeedbackPill(text = bannerText, fillWidth = true)
+                            ZunoFeedbackPill(
+                                text = bannerText,
+                                fillWidth = true,
+                                tone = turn.feedbackBanner?.tone ?: "positive",
+                            )
                         }
                     }
                 }
@@ -1832,7 +1843,18 @@ private fun LessonConversationAndCoach(
                 else -> Unit
             }
 
-            if (rescuePayload != null && rescuePayload.text.isNotBlank() && rescuePayload.action != "translate") {
+            if (audioAlert != null && audioAlert.message.isNotBlank()) {
+                item(key = "audio_alert_pill") {
+                    ZunoFeedbackPill(text = audioAlert.message, fillWidth = true, tone = "warning")
+                }
+            }
+
+            if (
+                rescuePayload != null &&
+                rescuePayload.text.isNotBlank() &&
+                rescuePayload.action != "translate" &&
+                rescuePayload.action != "native_rescue"
+            ) {
                 item(key = "rescue_pill") {
                     ZunoFeedbackPill(text = rescuePayload.text, fillWidth = true)
                 }
@@ -1856,25 +1878,48 @@ private fun LessonConversationAndCoach(
         }
 
         val effectiveLessonPillState = when {
+            hasConnectionLost -> TurnPillState.Error
+            isReconnecting -> TurnPillState.Loading
+            audioAlert != null -> TurnPillState.Listening
+            isQuietMode -> TurnPillState.Muted
             turnPillState == TurnPillState.Error || turnPillState == TurnPillState.Loading || turnPillState == TurnPillState.Speaking || turnPillState == TurnPillState.Thinking -> turnPillState
+            stageKind == LessonStageKind.QuickRepair -> TurnPillState.Listening
             stageKind in setOf(LessonStageKind.Dictation, LessonStageKind.ListeningCheck, LessonStageKind.LockIn, LessonStageKind.RegisterRewrite) ||
                 lessonStage?.card is LessonCardUi.WordOrderCard ||
-                (isQuietMode && composerOpen) -> TurnPillState.Write
+                (lessonStage?.card is LessonCardUi.ClozeCard && draftText.isNotBlank()) ||
+                (stageKind == LessonStageKind.Roleplay && lessonStage?.inputMode == "write_required") -> TurnPillState.Write
             else -> turnPillState
         }
+        val completedStages = ((lessonStage?.stageNumber ?: 1) - 1).coerceAtLeast(0)
+        val totalStages = (lessonStage?.totalStages ?: 4).coerceAtLeast(1)
         val (pillPrimaryOverride, pillSecondaryOverride) = when {
+            hasConnectionLost -> "Offline" to "· Tap Reconnect above"
+            isReconnecting -> "Reconnecting" to "· State preserved"
+            audioAlert != null -> "Choose mode" to "· Speak or type"
+            isQuietMode -> "Mic muted" to if (draftText.isNotBlank()) "· Tap send" else "· Text active"
+            rescuePayload?.action == "native_rescue" -> "Listening" to "· Try saying it aloud"
+            effectiveLessonPillState == TurnPillState.Speaking && stageKind == LessonStageKind.TeachModel ->
+                "$tutorName speaking" to "· Listen first"
+            stageKind == LessonStageKind.QuickRepair && effectiveLessonPillState == TurnPillState.Listening ->
+                "Your turn" to "· Say or type the fix"
+            stageKind == LessonStageKind.ActiveRecall && effectiveLessonPillState == TurnPillState.Listening ->
+                "Your turn" to "· Speak or type from memory"
+            stageKind == LessonStageKind.ShadowDrill && effectiveLessonPillState == TurnPillState.Listening ->
+                "Listening" to if (completedStages > 0) "· $completedStages of $totalStages stages done" else "· Try once more or continue"
             effectiveLessonPillState == TurnPillState.Write && lessonStage?.card is LessonCardUi.WordOrderCard ->
-                "Build sentence" to "· Tap tiles or type"
+                "Build sentence" to if (draftText.isNotBlank()) "· Tap send" else "· Tap tiles or type"
+            effectiveLessonPillState == TurnPillState.Write && lessonStage?.card is LessonCardUi.ClozeCard ->
+                "Write mode" to "· Ready to send"
             effectiveLessonPillState == TurnPillState.Write && stageKind == LessonStageKind.Dictation ->
                 "Write mode" to if (draftText.isNotBlank()) "· Ready to send" else "· Type what you heard"
             effectiveLessonPillState == TurnPillState.Write && stageKind == LessonStageKind.ListeningCheck ->
-                "Write answer" to "· 1 short phrase"
+                "Write answer" to if (draftText.isNotBlank()) "· Ready to send" else "· 1 short phrase"
             effectiveLessonPillState == TurnPillState.Write && stageKind == LessonStageKind.LockIn ->
                 "Write word" to "· Lock in spelling"
             effectiveLessonPillState == TurnPillState.Write && stageKind == LessonStageKind.RegisterRewrite ->
-                "Rewrite politely" to "· Formal register"
-            effectiveLessonPillState == TurnPillState.Write && isQuietMode ->
-                "Quiet mode" to "· Type anytime"
+                "Rewrite politely" to if (draftText.isNotBlank()) "· Tap send" else "· Formal register"
+            effectiveLessonPillState == TurnPillState.Write && stageKind == LessonStageKind.Roleplay ->
+                "Write detail" to if (draftText.isNotBlank()) "· Tap send" else "· Exact detail"
             effectiveLessonPillState == TurnPillState.Listening && lessonStage?.card is LessonCardUi.ClozeCard ->
                 "Your choice" to "· Speak or tap/type"
             else -> null to null
@@ -1940,7 +1985,7 @@ private fun mapTurnAction(
     )
     "hint" -> Triple(
         stringResource(R.string.lesson_bubble_hint),
-        R.drawable.zuno_ic_sparkles,
+        R.drawable.zuno_ic_lightbulb,
         { onLessonAction("hint", null) },
     )
     "first_word" -> Triple(
@@ -1965,6 +2010,11 @@ private fun mapTurnAction(
         "Save",
         R.drawable.zuno_ic_bookmark,
         { onSavePhrase(turnText, null) },
+    )
+    "tap_word" -> Triple(
+        "Tap any word",
+        R.drawable.zuno_ic_t_book_open,
+        { onLessonAction("tap_word_hint", null) },
     )
     else -> Triple("", R.drawable.zuno_ic_volume, null)
 }

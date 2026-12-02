@@ -244,6 +244,8 @@ class LessonOrchestrator:
         self._turn_history: list[dict[str, Any]] = []
         self._last_stage_event: dict[str, Any] | None = None
         self._translation_cache: dict[str, str] = {}
+        self._last_roleplay_user_turn_id: str = ""
+        self._last_roleplay_user_modality: str = "spoken"
 
         self.synthesizer = (
             synthesizer
@@ -414,8 +416,52 @@ class LessonOrchestrator:
         if self.backend_client.enabled:
             asyncio.create_task(self.backend_client.save_checkpoint(payload))
 
+    def _quiet_quick_replies(self) -> list[str]:
+        """UC-08 · Short contextual starter chips shown inside Quiet Mode above the composer."""
+        replies: list[str] = []
+        if self.stage in ("teach_model", "shadow_drill") and self.phrase_idx < len(self.target_phrases):
+            item = self.target_phrases[self.phrase_idx]
+            phrase = str(item.get("phrase") or "").strip()
+            if phrase:
+                replies.append(phrase)
+            for ch in (item.get("chunks") or []):
+                clean = str(ch).strip()
+                if clean and clean not in replies:
+                    replies.append(clean)
+                    break
+        elif self.stage == "roleplay":
+            active = self._current_roleplay_goal()
+            if active:
+                for p in self.target_phrases:
+                    txt = str(p.get("phrase") or "").strip()
+                    if txt and txt not in replies:
+                        replies.append(txt)
+                    if len(replies) >= 2:
+                        break
+        elif self.stage in ("building_blocks", "register_rewrite") and self.block_idx < len(self.building_blocks):
+            item = self.building_blocks[self.block_idx]
+            nw = str(item.get("newWord") or "").strip()
+            if nw:
+                replies.append(nw)
+        return replies[:2]
+
+    @staticmethod
+    def _format_stress_label(syllables: str, focus_word: str) -> str:
+        parts = [p.strip() for p in (syllables or "").split("·") if p.strip()]
+        if len(parts) > 1:
+            for idx, part in enumerate(parts):
+                letters = "".join(ch for ch in part if ch.isalpha())
+                if letters and letters.isupper():
+                    prefix = "-" if idx > 0 else ""
+                    suffix = "-" if idx < len(parts) - 1 else ""
+                    return f"Stress: {prefix}{part}{suffix}"
+        return f"Stress: {focus_word}" if focus_word else ""
+
     async def _broadcast_stage(self, stage_payload: dict[str, Any]) -> None:
         stage_num, total_stages, stage_label, progress_pct = self._stage_progress()
+        quick_replies = stage_payload.get("quickReplies")
+        if quick_replies is None and self.quiet_mode:
+            quick_replies = self._quiet_quick_replies()
         enriched = {
             **stage_payload,
             "type": "lesson_stage",
@@ -425,6 +471,7 @@ class LessonOrchestrator:
             "stageLabel": stage_label,
             "progressPct": progress_pct,
             "quietMode": self.quiet_mode,
+            **({"quickReplies": quick_replies} if quick_replies else {}),
         }
         self._last_stage_event = enriched
         await self.broadcast(enriched)
@@ -555,12 +602,15 @@ class LessonOrchestrator:
             updated["quietMode"] = self.quiet_mode
             if self.quiet_mode:
                 updated["inputMode"] = "quiet"
+                updated["quickReplies"] = self._quiet_quick_replies()
                 updated["composer"] = updated.get("composer") or {
                     "visible": True,
                     "autoFocus": False,
                     "placeholder": "Reply by text while muted…",
                     "submitLabel": "Send",
                 }
+            else:
+                updated.pop("quickReplies", None)
             await self._broadcast_stage(updated)
 
     def _roleplay_goals_payload(self) -> list[dict[str, Any]]:
@@ -760,7 +810,8 @@ class LessonOrchestrator:
         phrase = item.get("phrase", "")
         translation = item.get("translation", "")
         focus_word = item.get("focusWord", "")
-        stress_note = f"Stress: {focus_word}" if focus_word else (item.get("pronunciationCue") or "")
+        syllables = str(item.get("syllables") or "")
+        stress_note = self._format_stress_label(syllables, focus_word) or (item.get("pronunciationCue") or "")
 
         await self._broadcast_stage({
             "stage": "teach_model",
@@ -776,22 +827,25 @@ class LessonOrchestrator:
             "composer": None,
             "rescueChips": [],
         })
-        if self.caption_streaming_active:
-            self._active_caption_meta = {
-                "actions": ["listen_normal", "listen_slow"],
-                "translation": None if self.teach_in_target else translation,
-            }
-        else:
+        if not self.teach_in_target and setup:
             await self._emit_lesson_turn(
                 speaker="agent",
                 sender_label=f"{self.tutor_name} · Speaking",
-                text=phrase,
-                translation=None if self.teach_in_target else translation,
-                actions=["listen_normal", "listen_slow"],
+                text=setup,
+                actions=[],
+                word_lookup_enabled=False,
             )
+        await self._emit_lesson_turn(
+            speaker="agent",
+            sender_label=self.tutor_name if (not self.teach_in_target and setup) else f"{self.tutor_name} · Speaking",
+            text=f"“{phrase}”",
+            translation=None if self.teach_in_target else translation,
+            actions=["listen_normal", "listen_slow"],
+            word_lookup_enabled=True,
+        )
 
         spoken = f"{setup} {phrase}".strip() if (not self.teach_in_target and setup) else phrase
-        await self._speak(spoken, display_text=spoken, speed=self.model_speed)
+        await self._speak(spoken, display_text=spoken, speed=self.model_speed, mask_caption=True)
 
         if self.stage == "teach_model" and self.phrase_idx == idx and not self.completed and not self.paused:
             await self._enter_shadow_drill(idx)
@@ -1446,6 +1500,7 @@ class LessonOrchestrator:
         answer = str(res.get("answer") or "").strip()
         suggested = str(res.get("suggestedPhrase") or "").strip()
         translation = str(res.get("translation") or "").strip() or None
+        syllables = str(res.get("syllables") or "").strip()
         if not answer:
             answer = f"Here is how that sounds: {current_target}" if current_target else "Let's try together."
 
@@ -1457,6 +1512,19 @@ class LessonOrchestrator:
             translation=translation,
             actions=actions,
         )
+        if suggested:
+            focus_word = suggested.split()[-1].strip(".,!?¿¡\"'«»") if suggested.split() else suggested
+            stress_label = self._format_stress_label(syllables, focus_word)
+            await self.broadcast({
+                "type": "rescue_payload",
+                "action": "native_rescue",
+                "text": suggested,
+                "phrase": suggested,
+                "translation": translation or "",
+                "syllables": syllables,
+                "focusWord": focus_word,
+                "stressLabel": stress_label,
+            })
         await self._speak(answer, display_text=answer, speed=1.0, mask_caption=True)
 
     async def _handle_shadow_turn(self, transcript: str, confidence: float | None, *, modality: str = "spoken") -> None:
@@ -1726,9 +1794,33 @@ class LessonOrchestrator:
                     translation=clip_translation or None,
                     textHidden=False,
                 )
+            await self._broadcast_stage({
+                "stage": "listening_check",
+                "inputMode": "quiet" if self.quiet_mode else "speak_or_type",
+                "pill": {
+                    "icon": "volume",
+                    "role": "Comprehension",
+                    "goal": "Complete",
+                    "contextNote": "Next: Speak",
+                },
+                "card": {
+                    "kind": "transition_card",
+                    "title": "Comprehension · Complete",
+                    "badge": "Next: Speak",
+                    "primaryAction": "next_step",
+                    "primaryLabel": "Continue",
+                    "primaryIcon": "mic",
+                    "secondaryAction": "listen_normal",
+                    "secondaryLabel": "Listen clip",
+                    "secondaryIcon": "volume",
+                },
+                "recallPrompt": None,
+                "composer": None,
+                "rescueChips": [],
+            })
             praise = PRAISE_BY_LANG.get(self.target_lang, PRAISE_BY_LANG["en"])
             await self._speak(praise, speed=1.0, mask_caption=True)
-            await asyncio.sleep(0.35)
+            await asyncio.sleep(0.45)
             await self._advance_after_listening_check()
             return
 
@@ -1884,9 +1976,47 @@ class LessonOrchestrator:
                 score=score,
                 feedback_banner={"text": feedback_msg, "tone": "positive"},
             )
+            ex_type = str(item.get("exerciseType") or "pattern_swap")
+            if ex_type == "word_order":
+                await self._broadcast_stage({
+                    "stage": self.stage,
+                    "inputMode": "quiet" if self.quiet_mode else "speak_or_type",
+                    "pill": {"icon": "sparkles", "role": "Fluency", "goal": "Speak once", "contextNote": "Target cadence"},
+                    "card": {
+                        "kind": "transition_card",
+                        "title": "Fluency · Speak once",
+                        "badge": "Target cadence",
+                        "primaryAction": "listen_normal",
+                        "primaryLabel": "Hear model",
+                        "primaryIcon": "volume",
+                        "secondaryAction": "hint",
+                        "secondaryLabel": "Hint",
+                        "secondaryIcon": "lightbulb",
+                    },
+                    "recallPrompt": None,
+                    "composer": None,
+                    "rescueChips": [],
+                })
+            elif ex_type == "register_rewrite":
+                await self._broadcast_stage({
+                    "stage": self.stage,
+                    "inputMode": "quiet" if self.quiet_mode else "speak_or_type",
+                    "pill": {"icon": "sparkles", "role": "Register", "goal": "Upgraded", "contextNote": "Next turn"},
+                    "card": {
+                        "kind": "transition_card",
+                        "title": "Register · Upgraded",
+                        "badge": "Next turn",
+                        "primaryAction": "next_step",
+                        "primaryLabel": "Continue roleplay",
+                        "primaryIcon": "mic",
+                    },
+                    "recallPrompt": None,
+                    "composer": None,
+                    "rescueChips": [],
+                })
             praise = PRAISE_BY_LANG.get(self.target_lang, PRAISE_BY_LANG["en"])
             await self._speak(f"{praise} {expected}", speed=1.0)
-            await asyncio.sleep(0.3)
+            await asyncio.sleep(0.45)
             await self._advance_after_block()
             return
 
@@ -2127,11 +2257,12 @@ class LessonOrchestrator:
             if self.quiet_mode
             else ("You · Switched to text" if source == "fallback" else f"You · Written (Goal {goal_num} of {total_goals})")
         )
-        await self._emit_lesson_turn(
+        self._last_roleplay_user_modality = "quiet" if self.quiet_mode else "written"
+        self._last_roleplay_user_turn_id = await self._emit_lesson_turn(
             speaker="user",
             sender_label=label,
             text=text,
-            modality="quiet" if self.quiet_mode else "written",
+            modality=self._last_roleplay_user_modality,
         )
         self.roleplay_turns += 1
         if self.roleplay_turns >= 6 and not self.wrapping_up:
@@ -2152,14 +2283,29 @@ class LessonOrchestrator:
         natural_recast: str = "",
     ) -> str:
         valid_ids = {g.get("id") for g in self.roleplay_goals if g.get("id")}
+        marked_idx = 1
         if goal_id in valid_ids:
             self.completed_goal_ids.add(goal_id)
+            for idx, g in enumerate(self.roleplay_goals):
+                if g.get("id") == goal_id:
+                    marked_idx = idx + 1
+                    break
         elif self.roleplay_goals:
-            for g in self.roleplay_goals:
+            for idx, g in enumerate(self.roleplay_goals):
                 gid = g.get("id")
                 if gid and gid not in self.completed_goal_ids:
                     self.completed_goal_ids.add(gid)
+                    marked_idx = idx + 1
                     break
+
+        if self._last_roleplay_user_turn_id:
+            mod_tag = "Quiet mode" if self._last_roleplay_user_modality == "quiet" else (
+                "Written" if self._last_roleplay_user_modality == "written" else "Spoken"
+            )
+            await self._emit_turn_update(
+                self._last_roleplay_user_turn_id,
+                senderLabel=f"You · {mod_tag} (Goal {marked_idx} ✓)",
+            )
 
         if user_said.strip() and natural_recast.strip() and user_said.strip().lower() != natural_recast.strip().lower():
             self.recast_notes.append({
@@ -2701,14 +2847,17 @@ class LessonAgent(Agent):
             orch.spoken_turns_count += 1
             orch.pronunciation_scores.append(90)
             goal_num, total_goals = orch._current_goal_progress()
-            asyncio.create_task(
-                orch._emit_lesson_turn(
+
+            async def _record_spoken_rp_turn() -> None:
+                orch._last_roleplay_user_modality = "spoken"
+                orch._last_roleplay_user_turn_id = await orch._emit_lesson_turn(
                     speaker="user",
                     sender_label=f"You · Spoken (Goal {goal_num} of {total_goals})",
                     text=f"“{text}”",
                     modality="spoken",
                 )
-            )
+
+            asyncio.create_task(_record_spoken_rp_turn())
 
         orch.roleplay_turns += 1
         if orch.roleplay_turns >= 6 and not orch.wrapping_up:

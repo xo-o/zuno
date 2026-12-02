@@ -106,6 +106,14 @@ fun ZunoUserBubble(
     }
 }
 
+/** Flexible action chip descriptor for multi-action assistant bubbles (e.g. Topic Session 3-chip rows). */
+data class BubbleActionChip(
+    val label: String,
+    @param:androidx.annotation.DrawableRes val icon: Int? = null,
+    val selected: Boolean = false,
+    val onClick: () -> Unit,
+)
+
 /** Assistant message — full-width glass card with optional translation, glossary and quick actions. */
 @Composable
 fun ZunoAssistantBubble(
@@ -129,6 +137,7 @@ fun ZunoAssistantBubble(
     translateLabel: String = stringResource(R.string.aifriend_action_translate),
     explainLabel: String = stringResource(R.string.aifriend_action_explain),
     explainIcon: Int = R.drawable.zuno_ic_sparkles,
+    extraActions: List<BubbleActionChip> = emptyList(),
     contextNote: String? = null,
     contextNoteAboveSender: Boolean = false,
     onContextClick: (() -> Unit)? = null,
@@ -273,7 +282,7 @@ fun ZunoAssistantBubble(
             }
         }
         belowBubbleContent?.invoke()
-        if (onListen != null || onListenSlow != null || onTranslate != null || onExplain != null) {
+        if (onListen != null || onListenSlow != null || onTranslate != null || onExplain != null || extraActions.isNotEmpty()) {
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
@@ -290,6 +299,14 @@ fun ZunoAssistantBubble(
                     )
                 }
                 onExplain?.let { ZunoChip(explainLabel, it, leadingIcon = explainIcon) }
+                extraActions.forEach { chip ->
+                    ZunoChip(
+                        label = chip.label,
+                        onClick = chip.onClick,
+                        leadingIcon = chip.icon,
+                        selected = chip.selected,
+                    )
+                }
             }
         }
     }
@@ -318,14 +335,16 @@ internal fun extractWordWithRangeAtOffset(text: String, offset: Int): Pair<Strin
 internal fun extractWordAtOffset(text: String, offset: Int): String? =
     extractWordWithRangeAtOffset(text, offset)?.first
 
-/** Inline AI feedback under a user message (grammar, pronunciation). */
+/** Inline AI feedback under a user message (grammar, pronunciation, error rule, audio warning). */
 @Composable
 fun ZunoFeedbackPill(
     text: String,
     modifier: Modifier = Modifier,
     fillWidth: Boolean = false,
+    tone: String = "positive",
 ) {
     val shape = RoundedCornerShape(ZunoRadius.md)
+    val isAlert = tone == "warning" || tone == "tip"
     Row(
         modifier = modifier
             .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
@@ -334,7 +353,16 @@ fun ZunoFeedbackPill(
         horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
         verticalAlignment = Alignment.Top,
     ) {
-        ZunoIcon(R.drawable.zuno_ic_check_feedback, 14.dp, Modifier.padding(top = 1.dp))
+        if (isAlert) {
+            ZunoIcon(
+                icon = R.drawable.zuno_ic_t_alert_circle,
+                size = 14.dp,
+                tint = ZunoColors.IconSecondary,
+                modifier = Modifier.padding(top = 1.dp),
+            )
+        } else {
+            ZunoIcon(R.drawable.zuno_ic_check_feedback, 14.dp, Modifier.padding(top = 1.dp))
+        }
         Text(
             text,
             style = ZunoType.FootnoteStrong,

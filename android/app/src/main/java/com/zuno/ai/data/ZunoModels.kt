@@ -305,6 +305,19 @@ sealed interface LessonCardUi {
         val explanation: String,
         val fixPhrase: String,
     ) : LessonCardUi
+
+    data class TransitionCard(
+        val title: String,
+        val badge: String,
+        val prompt: String = "",
+        val primaryAction: String = "",
+        val primaryLabel: String = "",
+        val primaryIcon: String = "mic",
+        val secondaryAction: String = "",
+        val secondaryLabel: String = "",
+        val secondaryIcon: String = "volume",
+        val chips: List<String> = emptyList(),
+    ) : LessonCardUi
 }
 
 data class RecallPromptUi(
@@ -360,6 +373,7 @@ data class LessonStageUi(
     val inputMode: String = "speak_or_type", // "speak_or_type" | "write_required" | "quiet"
     val quietMode: Boolean = false,
     val composer: LessonComposerSpec? = null,
+    val quickReplies: List<String> = emptyList(),
 )
 
 data class PronunciationEvalUi(
@@ -424,6 +438,11 @@ data class RescuePayloadUi(
     val action: String,
     val text: String,
     val turnId: String? = null,
+    val phrase: String = "",
+    val translation: String = "",
+    val syllables: String = "",
+    val focusWord: String = "",
+    val stressLabel: String = "",
 )
 
 data class LessonSessionTicket(
@@ -1639,6 +1658,18 @@ internal fun JSONObject.toLessonStageUi(): LessonStageUi {
             explanation = cardObj.optString("explanation"),
             fixPhrase = cardObj.optString("fixPhrase"),
         )
+        "transition_card" -> LessonCardUi.TransitionCard(
+            title = cardObj.optString("title"),
+            badge = cardObj.optString("badge"),
+            prompt = cardObj.optString("prompt"),
+            primaryAction = cardObj.optString("primaryAction"),
+            primaryLabel = cardObj.optString("primaryLabel"),
+            primaryIcon = cardObj.optString("primaryIcon", "mic"),
+            secondaryAction = cardObj.optString("secondaryAction"),
+            secondaryLabel = cardObj.optString("secondaryLabel"),
+            secondaryIcon = cardObj.optString("secondaryIcon", "volume"),
+            chips = cardObj.optJSONArray("chips")?.let { arr -> List(arr.length()) { arr.optString(it) } }.orEmpty(),
+        )
         else -> null
     }
     val recallObj = optJSONObject("recallPrompt")
@@ -1695,6 +1726,9 @@ internal fun JSONObject.toLessonStageUi(): LessonStageUi {
         inputMode = optString("inputMode", "speak_or_type"),
         quietMode = optBoolean("quietMode", false),
         composer = composer,
+        quickReplies = optJSONArray("quickReplies")?.let { arr ->
+            List(arr.length()) { arr.optString(it) }.filter { it.isNotBlank() }
+        }.orEmpty(),
     )
 }
 
@@ -1783,6 +1817,11 @@ internal fun JSONObject.toRescuePayloadUi() = RescuePayloadUi(
     action = optString("action"),
     text = optString("text"),
     turnId = optStringOrNull("turnId"),
+    phrase = optString("phrase"),
+    translation = optString("translation"),
+    syllables = optString("syllables"),
+    focusWord = optString("focusWord"),
+    stressLabel = optString("stressLabel"),
 )
 
 internal fun JSONObject.toLessonEvaluation(fallbackLessonId: String = ""): LessonEvaluation {
