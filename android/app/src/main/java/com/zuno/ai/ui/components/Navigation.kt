@@ -142,9 +142,9 @@ data class CallAvatarItem(
 )
 
 /**
- * Top Bar · Call (`7352:15448`, `2847:15551`, `2704:12814`):
- * When [showAvatars] is true (captions ON), shows a centered 24dp avatar stack + `sessionLabel · elapsed`.
- * When [showAvatars] is false (captions OFF), shows clean centered `sessionLabel · elapsed`.
+ * Top Bar · Call (`7352:15448`, `2847:15551`, `2704:12814`, `11336:2387`):
+ * When [showAvatars] is true (AI Friend / Peer captions ON), shows a centered 24dp avatar stack + `sessionLabel · elapsed`.
+ * When [showAvatars] is false (Home Free Talk, Topic Sessions, or captions OFF), shows clean centered `sessionLabel · elapsed`.
  */
 @Composable
 fun ZunoCallTopBar(
@@ -154,7 +154,6 @@ fun ZunoCallTopBar(
     avatars: List<CallAvatarItem>,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    useZunoBrandBadge: Boolean = false,
     trailing: @Composable () -> Unit = {},
 ) {
     Row(
@@ -170,40 +169,36 @@ fun ZunoCallTopBar(
             modifier = Modifier.weight(1f),
             contentAlignment = Alignment.Center,
         ) {
-            if (showAvatars && (useZunoBrandBadge || avatars.isNotEmpty())) {
+            if (showAvatars && avatars.isNotEmpty()) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (useZunoBrandBadge) {
-                        ZunoBrandBadge(size = 24.dp, markSize = 14.dp)
-                    } else {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy((-6).dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            avatars.take(4).forEach { item ->
-                                Box(
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .clip(CircleShape)
-                                        .border(1.dp, ZunoColors.BorderDefault, CircleShape),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    if (item.tutor != null) {
-                                        TutorStaticAvatar(
-                                            tutor = item.tutor,
-                                            size = 24.dp,
-                                            contentDescription = null,
-                                        )
-                                    } else {
-                                        ZunoAvatar(
-                                            initial = item.initial.take(1).uppercase(),
-                                            imageUrl = item.imageUrl,
-                                            size = 24.dp,
-                                            textStyle = ZunoType.Micro,
-                                        )
-                                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy((-6).dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        avatars.take(4).forEach { item ->
+                            Box(
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .border(1.dp, ZunoColors.BorderDefault, CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (item.tutor != null) {
+                                    TutorStaticAvatar(
+                                        tutor = item.tutor,
+                                        size = 24.dp,
+                                        contentDescription = null,
+                                    )
+                                } else {
+                                    ZunoAvatar(
+                                        initial = item.initial.take(1).uppercase(),
+                                        imageUrl = item.imageUrl,
+                                        size = 24.dp,
+                                        textStyle = ZunoType.Micro,
+                                    )
                                 }
                             }
                         }
@@ -215,13 +210,13 @@ fun ZunoCallTopBar(
                         ) {
                             Text(
                                 text = sessionLabel,
-                                style = ZunoType.LabelMedium,
+                                style = ZunoType.BodyMediumStrong,
                                 color = ZunoColors.TextPrimary,
                                 maxLines = 1,
                             )
                             Text(
                                 text = "· $elapsed",
-                                style = ZunoType.LabelSmall,
+                                style = ZunoType.FootnoteRegular,
                                 color = ZunoColors.TextSecondary,
                                 maxLines = 1,
                             )
@@ -229,7 +224,7 @@ fun ZunoCallTopBar(
                     } else {
                         Text(
                             text = sessionLabel,
-                            style = ZunoType.LabelMedium,
+                            style = ZunoType.BodyMediumStrong,
                             color = ZunoColors.TextPrimary,
                             maxLines = 1,
                         )
@@ -242,13 +237,13 @@ fun ZunoCallTopBar(
                 ) {
                     Text(
                         text = sessionLabel,
-                        style = ZunoType.LabelMedium,
+                        style = ZunoType.BodyMediumStrong,
                         color = ZunoColors.TextPrimary,
                         maxLines = 1,
                     )
                     Text(
                         text = "· $elapsed",
-                        style = ZunoType.LabelSmall,
+                        style = ZunoType.FootnoteRegular,
                         color = ZunoColors.TextSecondary,
                         maxLines = 1,
                     )
@@ -256,7 +251,7 @@ fun ZunoCallTopBar(
             } else {
                 EllipsizedText(
                     text = sessionLabel,
-                    style = ZunoType.LabelMedium.copy(textAlign = TextAlign.Center),
+                    style = ZunoType.BodyMediumStrong.copy(textAlign = TextAlign.Center),
                     color = ZunoColors.TextPrimary,
                 )
             }

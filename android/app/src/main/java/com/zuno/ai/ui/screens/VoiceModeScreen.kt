@@ -314,9 +314,8 @@ fun VoiceModeScreen(
         ZunoCallTopBar(
             sessionLabel = topBarLabel,
             elapsed = elapsed,
-            showAvatars = if (effectiveIsLesson) false else captionsOn,
+            showAvatars = if (effectiveIsLesson || effectiveAudioOnly) false else captionsOn,
             avatars = topAvatars,
-            useZunoBrandBadge = !effectiveIsLesson && effectiveAudioOnly,
             onBack = handleExitRequest,
             trailing = {
                 if (menu.isNotEmpty()) {
@@ -680,14 +679,6 @@ private fun PortraitVoiceCallBody(
                                 ZunoTabbedCoachCard(
                                     prompts = coachPrompts,
                                     onSpeakPhrase = onSpeakCoachPhrase,
-                                )
-                            } else {
-                                FreeTalkCoachCard(
-                                    sessionKindLabel = sessionKindLabel,
-                                    languageLevelLabel = languageLevelLabel,
-                                    coachPrompts = coachPrompts,
-                                    onSpeakCoachPhrase = onSpeakCoachPhrase,
-                                    onSwitchTopic = onSwitchTopic,
                                 )
                             }
                         }
@@ -1262,114 +1253,6 @@ private fun ListeningTurnPlaceholderBubble(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-    }
-}
-
-@Composable
-private fun FreeTalkCoachCard(
-    sessionKindLabel: String,
-    languageLevelLabel: String,
-    coachPrompts: CoachPrompts,
-    onSpeakCoachPhrase: (String) -> Unit,
-    onSwitchTopic: (() -> Unit)?,
-) {
-    var expandedTab by rememberSaveable { mutableStateOf<Int?>(null) }
-    val cardShape = RoundedCornerShape(ZunoRadius.xxxl)
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .zunoGlassSubtle(
-                cardShape,
-                fillColor = ZunoColors.SurfaceDefault,
-                borderBrush = SolidColor(ZunoColors.BorderDefault),
-            )
-            .padding(horizontal = ZunoSpace.s12, vertical = ZunoSpace.s10),
-        verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
-    ) {
-        Text(
-            text = "$sessionKindLabel · $languageLevelLabel",
-            style = ZunoType.LabelSmall,
-            color = ZunoColors.TextSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ZunoChip(
-                label = stringResource(R.string.call_coach_answers),
-                leadingIcon = R.drawable.zuno_ic_t_message_circle,
-                leadingIconTint = ZunoColors.IconSecondary,
-                selected = expandedTab == 0,
-                onClick = { expandedTab = if (expandedTab == 0) null else 0 },
-            )
-            ZunoChip(
-                label = stringResource(R.string.call_coach_switch_topic),
-                leadingIcon = R.drawable.zuno_ic_sparkles,
-                onClick = { onSwitchTopic?.invoke() },
-            )
-            ZunoChip(
-                label = stringResource(R.string.call_coach_questions),
-                leadingIcon = R.drawable.zuno_ic_plus,
-                leadingIconTint = ZunoColors.IconSecondary,
-                selected = expandedTab == 2,
-                onClick = { expandedTab = if (expandedTab == 2) null else 2 },
-            )
-        }
-
-        val activeItems: List<CoachPromptItem> = when (expandedTab) {
-            0 -> coachPrompts.answers
-            2 -> coachPrompts.questions
-            else -> emptyList()
-        }
-        if (activeItems.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6)) {
-                activeItems.take(2).forEach { item ->
-                    val rowShape = RoundedCornerShape(ZunoRadius.lg)
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .zunoGlassSubtle(
-                                rowShape,
-                                fillColor = ZunoColors.SurfaceDefault,
-                                borderBrush = SolidColor(ZunoColors.BorderDefault),
-                            )
-                            .clickable(role = Role.Button, onClick = { onSpeakCoachPhrase(item.phrase) })
-                            .padding(horizontal = ZunoSpace.s12, vertical = ZunoSpace.s8),
-                        verticalArrangement = Arrangement.spacedBy(ZunoSpace.s2),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "“${item.phrase}”",
-                                style = ZunoType.FootnoteStrong,
-                                color = ZunoColors.TextPrimary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            ZunoIcon(R.drawable.zuno_ic_t_volume, 14.dp, tint = ZunoColors.IconSecondary)
-                        }
-                        Text(
-                            text = item.translation,
-                            style = ZunoType.FootnoteRegular,
-                            color = ZunoColors.TextSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
         }
     }
 }

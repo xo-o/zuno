@@ -666,17 +666,8 @@
     <string name="aifriend_topic_starter_prompt">Let’s talk about %1$s.</string>
 
     <!-- Home Free Talk (`02 · Home` 4a, 4b, 4c, 7a, 7b) -->
-    <string name="free_talk_empty_title">Pregunta lo que quieras o practica %1$s</string>
-    <string name="free_talk_empty_sub">Habla en tu idioma o en %1$s — Zuno se adapta, traduce y te guía al instante.</string>
-    <string name="free_talk_starter_how_to_say">¿Cómo se dice…?</string>
-    <string name="free_talk_starter_how_to_say_seed">¿Cómo se dice </string>
-    <string name="free_talk_starter_pronounce">Pronunciar una palabra</string>
-    <string name="free_talk_starter_pronounce_seed">¿Cómo se pronuncia </string>
-    <string name="free_talk_starter_check">Revisar mi frase</string>
-    <string name="free_talk_starter_check_seed">¿Suena natural en %1$s? </string>
-    <string name="free_talk_starter_photo">Foto de menú / imagen</string>
-    <string name="free_talk_starter_chat">Charlar en %1$s</string>
-    <string name="free_talk_starter_chat_seed">¡Charlemos en %1$s sobre mi día!</string>
+    <string name="free_talk_empty_title">Pregunta lo que quieras, o empieza en %1$s</string>
+    <string name="free_talk_empty_sub">%1$s también funciona.</string>
     <string name="free_talk_quiet_placeholder">Escribe una pregunta o responde en %1$s…</string>
     <string name="free_talk_call_recap">Resumen</string>
     <string name="free_talk_key_phrases">Frases clave</string>

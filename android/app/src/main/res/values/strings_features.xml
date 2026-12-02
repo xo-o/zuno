@@ -1028,17 +1028,8 @@
     <string name="aifriend_topic_starter_prompt">Let’s talk about %1$s.</string>
 
     <!-- Home Free Talk (`02 · Home` 4a, 4b, 4c, 7a, 7b) -->
-    <string name="free_talk_empty_title">Ask anything, or practice %1$s</string>
-    <string name="free_talk_empty_sub">Speak in your language or %1$s — Zuno adapts, translates, and coaches on demand.</string>
-    <string name="free_talk_starter_how_to_say">How do I say…</string>
-    <string name="free_talk_starter_how_to_say_seed">How do I say </string>
-    <string name="free_talk_starter_pronounce">Pronounce a word</string>
-    <string name="free_talk_starter_pronounce_seed">How do you pronounce </string>
-    <string name="free_talk_starter_check">Check my sentence</string>
-    <string name="free_talk_starter_check_seed">Is this natural in %1$s? </string>
-    <string name="free_talk_starter_photo">Snap a menu / photo</string>
-    <string name="free_talk_starter_chat">Just chat in %1$s</string>
-    <string name="free_talk_starter_chat_seed">Let’s chat in %1$s about my day!</string>
+    <string name="free_talk_empty_title">Ask anything, or start in %1$s</string>
+    <string name="free_talk_empty_sub">%1$s works too.</string>
     <string name="free_talk_quiet_placeholder">Type a question or %1$s reply…</string>
     <string name="free_talk_call_recap">Recap</string>
     <string name="free_talk_key_phrases">Key phrases</string>

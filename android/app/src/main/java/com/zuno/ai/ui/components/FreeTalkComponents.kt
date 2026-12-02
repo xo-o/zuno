@@ -13,8 +13,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,7 +40,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.zuno.ai.R
 import com.zuno.ai.data.CallNotePhrase
@@ -58,114 +56,47 @@ import com.zuno.ai.ui.theme.zunoGlassSubtle
 import com.zuno.ai.ui.theme.zunoLayout
 
 /**
- * Circular Zuno brand mark badge used in `Top Bar · Free Talk` (`36dp / 20dp`),
- * `Top Bar · Free Talk Call` (`24dp / 14dp`), and `Home · 4a` empty state (`56dp / 30dp`).
+ * `Home · 4a · Type Instead — Empty` (`11336:13672`).
+ * Clean centered 28dp Zuno interlocking mark and minimal bilingual invitation copy.
  */
 @Composable
-fun ZunoBrandBadge(
-    size: Dp = 36.dp,
-    markSize: Dp = 20.dp,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(ZunoColors.SurfaceStrong, CircleShape)
-            .border(1.dp, ZunoColors.BorderSubtle, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        ZunoIcon(
-            icon = R.drawable.zuno_logo_mark,
-            size = markSize,
-            tint = ZunoColors.IconPrimary,
-        )
-    }
-}
-
-data class FreeTalkStarterItem(
-    val label: String,
-    val draftSeed: String,
-    val icon: Int,
-    val opensAttachmentPicker: Boolean = false,
-)
-
-/**
- * `Home · 4a · Type Instead — Empty & Starters` (`13008:13208` / `11336:13672`).
- * Centered Zuno mark, bilingual invitation, and 5 utility starter chips.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun FreeTalkEmptyStarters(
+fun FreeTalkEmptyState(
     targetLanguageName: String,
-    onSelectStarter: (FreeTalkStarterItem) -> Unit,
+    nativeLanguageName: String = "English",
     modifier: Modifier = Modifier,
 ) {
     val lang = targetLanguageName.ifBlank { "Spanish" }
-    val starters = listOf(
-        FreeTalkStarterItem(
-            label = stringResource(R.string.free_talk_starter_how_to_say),
-            draftSeed = stringResource(R.string.free_talk_starter_how_to_say_seed),
-            icon = R.drawable.zuno_ic_t_languages,
-        ),
-        FreeTalkStarterItem(
-            label = stringResource(R.string.free_talk_starter_pronounce),
-            draftSeed = stringResource(R.string.free_talk_starter_pronounce_seed),
-            icon = R.drawable.zuno_ic_t_volume,
-        ),
-        FreeTalkStarterItem(
-            label = stringResource(R.string.free_talk_starter_check),
-            draftSeed = stringResource(R.string.free_talk_starter_check_seed, lang),
-            icon = R.drawable.zuno_ic_t_sparkles,
-        ),
-        FreeTalkStarterItem(
-            label = stringResource(R.string.free_talk_starter_photo),
-            draftSeed = "",
-            icon = R.drawable.zuno_ic_t_camera,
-            opensAttachmentPicker = true,
-        ),
-        FreeTalkStarterItem(
-            label = stringResource(R.string.free_talk_starter_chat, lang),
-            draftSeed = stringResource(R.string.free_talk_starter_chat_seed, lang),
-            icon = R.drawable.zuno_ic_t_audio_lines,
-        ),
-    )
+    val nativeLang = nativeLanguageName.ifBlank { "English" }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s24),
+            .padding(horizontal = zunoLayout.screenPaddingH),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(ZunoSpace.s16),
+        verticalArrangement = Arrangement.spacedBy(ZunoSpace.s14),
     ) {
-        ZunoBrandBadge(size = 56.dp, markSize = 30.dp)
+        ZunoIcon(
+            icon = R.drawable.zuno_logo_mark,
+            size = 28.dp,
+            tint = ZunoColors.IconPrimary,
+        )
         Column(
+            modifier = Modifier.widthIn(max = 338.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
         ) {
             Text(
                 text = stringResource(R.string.free_talk_empty_title, lang),
-                style = ZunoType.TitleMedium,
+                style = ZunoType.BodyLarge,
                 color = ZunoColors.TextPrimary,
                 textAlign = TextAlign.Center,
             )
-            Text(
-                text = stringResource(R.string.free_talk_empty_sub, lang),
-                style = ZunoType.BodySmall,
-                color = ZunoColors.TextSecondary,
-                textAlign = TextAlign.Center,
-            )
-        }
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(zunoLayout.chipGap, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
-        ) {
-            starters.forEach { starter ->
-                ZunoChip(
-                    label = starter.label,
-                    leadingIcon = starter.icon,
-                    onClick = { onSelectStarter(starter) },
+            if (!nativeLang.equals(lang, ignoreCase = true)) {
+                Text(
+                    text = stringResource(R.string.free_talk_empty_sub, nativeLang),
+                    style = ZunoType.BodySmall,
+                    color = ZunoColors.TextTertiary,
+                    textAlign = TextAlign.Center,
                 )
             }
         }

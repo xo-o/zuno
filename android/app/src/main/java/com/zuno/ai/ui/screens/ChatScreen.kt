@@ -69,7 +69,7 @@ import com.zuno.ai.ui.components.AiFriendRescueCard
 import com.zuno.ai.ui.components.AiFriendVoiceNoteBubble
 import com.zuno.ai.ui.components.AiFriendVoiceRecorderBar
 import com.zuno.ai.ui.components.AiFriendWordLookupCard
-import com.zuno.ai.ui.components.FreeTalkEmptyStarters
+import com.zuno.ai.ui.components.FreeTalkEmptyState
 import com.zuno.ai.ui.components.InComposerVoiceRecorder
 import com.zuno.ai.ui.components.PostCallKeyPhrasesCard
 import com.zuno.ai.ui.components.PracticeBridgeRow
@@ -77,7 +77,6 @@ import com.zuno.ai.ui.components.TabbedIdeasLoadingCard
 import com.zuno.ai.ui.components.TypingHintMarkPopover
 import com.zuno.ai.ui.components.ZunoAiTutorAvatar
 import com.zuno.ai.ui.components.ZunoAssistantBubble
-import com.zuno.ai.ui.components.ZunoBrandBadge
 import com.zuno.ai.ui.components.ZunoButton
 import com.zuno.ai.ui.components.ZunoButtonSize
 import com.zuno.ai.ui.components.ZunoButtonVariant
@@ -153,6 +152,7 @@ fun ChatScreen(
     levelLabel: String = "B1",
     languageLevelLabel: String = levelLabel,
     targetLanguageName: String = "",
+    nativeLanguageName: String = "English",
     /** AI persona for this thread (defaults to user's active tutor; overridden for Chats AI Friends). */
     tutor: TutorAvatarProfile = LocalActiveTutor.current,
     /** Strictly enables `05b · AI Friend Chat — All Cases & Learning UX` for AI Friends Chat ONLY. */
@@ -256,20 +256,9 @@ fun ChatScreen(
                 }
             } else if (isHomeFreeTalk && messages.isEmpty() && pendingText == null && pendingVoiceNote == null) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    FreeTalkEmptyStarters(
+                    FreeTalkEmptyState(
                         targetLanguageName = targetLanguageName,
-                        onSelectStarter = { starter ->
-                            if (starter.opensAttachmentPicker) {
-                                onAttach()
-                            } else if (starter.draftSeed.endsWith(" ")) {
-                                composerDraft = starter.draftSeed
-                                onDraftChanged(starter.draftSeed)
-                                onSaveDraft(starter.draftSeed)
-                                runCatching { composerFocusRequester.requestFocus() }
-                            } else {
-                                onSend(starter.draftSeed)
-                            }
-                        },
+                        nativeLanguageName = nativeLanguageName,
                     )
                 }
             } else if (isAiFriendChat && messages.isEmpty() && pendingText == null && pendingVoiceNote == null) {
@@ -747,9 +736,7 @@ private fun AiTutorTopBar(
             horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s10),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (isHomeFreeTalk) {
-                ZunoBrandBadge(size = 36.dp, markSize = 20.dp)
-            } else {
+            if (!isHomeFreeTalk) {
                 ZunoAiTutorAvatar(size = 36.dp, tutor = tutor)
             }
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {

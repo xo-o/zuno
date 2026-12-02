@@ -1371,6 +1371,7 @@ internal fun ChatRouteHost(
         levelLabel = profile?.level ?: "B1",
         languageLevelLabel = chatLangLevelLabel,
         targetLanguageName = targetLanguageName,
+        nativeLanguageName = appLanguage.nativeLabel,
         tutor = chatTutor,
         isAiFriendChat = isAiFriendChat,
         isHomeFreeTalk = isHomeFreeTalk,
