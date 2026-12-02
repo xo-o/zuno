@@ -10,6 +10,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -65,6 +68,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import com.zuno.ai.data.AudioAlertUi
 import com.zuno.ai.data.LessonCardUi
 import com.zuno.ai.data.LessonPillUi
@@ -109,6 +113,7 @@ private fun stagePillIcon(iconKey: String): Int = when (iconKey) {
 fun ZunoWordPlaceholder(
     text: String? = null,
     minWidth: Dp = 72.dp,
+    onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val filled = !text.isNullOrBlank()
@@ -138,6 +143,7 @@ fun ZunoWordPlaceholder(
                     }
                 },
             )
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(horizontal = ZunoSpace.s10),
         contentAlignment = Alignment.Center,
     ) {
@@ -163,6 +169,7 @@ fun ZunoClozePromptBubble(
     template: String,
     translation: String,
     filledValue: String,
+    onSlotClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(ZunoRadius.xxl)
@@ -173,6 +180,7 @@ fun ZunoClozePromptBubble(
         modifier = modifier
             .fillMaxWidth()
             .zunoGlassSubtle(shape, fillColor = ZunoColors.SurfaceDefault, borderBrush = SolidColor(ZunoColors.BorderDefault))
+            .then(if (onSlotClick != null) Modifier.clickable(role = Role.Button, onClick = onSlotClick) else Modifier)
             .padding(ZunoSpace.s16),
         verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
     ) {
@@ -194,6 +202,7 @@ fun ZunoClozePromptBubble(
                     ZunoWordPlaceholder(
                         text = filledValue.takeIf { it.isNotBlank() },
                         minWidth = 84.dp,
+                        onClick = onSlotClick,
                         modifier = Modifier.align(Alignment.CenterVertically),
                     )
                 }
@@ -215,6 +224,7 @@ fun ZunoScramblePromptBubble(
     template: String,
     tilesCount: Int,
     assembledTokens: List<String>,
+    onSlotClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(ZunoRadius.xxl)
@@ -226,6 +236,7 @@ fun ZunoScramblePromptBubble(
         modifier = modifier
             .fillMaxWidth()
             .zunoGlassSubtle(shape, fillColor = ZunoColors.SurfaceDefault, borderBrush = SolidColor(ZunoColors.BorderDefault))
+            .then(if (onSlotClick != null) Modifier.clickable(role = Role.Button, onClick = onSlotClick) else Modifier)
             .padding(ZunoSpace.s16),
         verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
     ) {
@@ -245,6 +256,7 @@ fun ZunoScramblePromptBubble(
                 ZunoWordPlaceholder(
                     text = assembledTokens.getOrNull(idx),
                     minWidth = if (idx % 2 == 0) 56.dp else 88.dp,
+                    onClick = onSlotClick,
                     modifier = Modifier.align(Alignment.CenterVertically),
                 )
             }
@@ -689,6 +701,7 @@ fun ZunoLessonCoachCard(
     audioAlert: AudioAlertUi? = null,
     isQuietMode: Boolean = false,
     composerOpen: Boolean = false,
+    composerFocusKey: Int = 0,
     draftText: String = "",
     onDraftChange: (String) -> Unit = {},
     onSendText: (text: String, source: String) -> Unit = { _, _ -> },
@@ -702,6 +715,8 @@ fun ZunoLessonCoachCard(
     val shouldShowComposer = composerOpen ||
         (lessonStage.composer?.visible == true) ||
         isQuietMode ||
+        lessonStage.card is LessonCardUi.ClozeCard ||
+        lessonStage.card is LessonCardUi.WordOrderCard ||
         lessonStage.stage in setOf(
             LessonStageKind.Dictation,
             LessonStageKind.ListeningCheck,
@@ -755,6 +770,7 @@ fun ZunoLessonCoachCard(
                     onValueChange = onDraftChange,
                     placeholder = lessonStage.composer?.placeholder?.ifBlank { null } ?: "Reply by text…",
                     autoFocus = true,
+                    focusRequestKey = composerFocusKey,
                     onSend = { onSendText(draftText, "fallback") },
                 )
             }
@@ -1057,6 +1073,7 @@ fun ZunoLessonCoachCard(
                     onValueChange = onDraftChange,
                     placeholder = card?.placeholder?.ifBlank { null } ?: "Type what you heard…",
                     autoFocus = true,
+                    focusRequestKey = composerFocusKey,
                     onSend = { onSendText(draftText, "typed") },
                 )
             }
@@ -1083,6 +1100,7 @@ fun ZunoLessonCoachCard(
                     onValueChange = onDraftChange,
                     placeholder = card?.placeholder?.ifBlank { null } ?: "Type your short answer…",
                     autoFocus = true,
+                    focusRequestKey = composerFocusKey,
                     onSend = { onSendText(draftText, "typed") },
                 )
             }
@@ -1109,6 +1127,7 @@ fun ZunoLessonCoachCard(
                     onValueChange = onDraftChange,
                     placeholder = card?.placeholder?.ifBlank { null } ?: "Type the word from memory…",
                     autoFocus = true,
+                    focusRequestKey = composerFocusKey,
                     onSend = { onSendText(draftText, "typed") },
                 )
             }
@@ -1220,6 +1239,7 @@ fun ZunoLessonCoachCard(
                                         ZunoWordPlaceholder(
                                             text = null,
                                             minWidth = 76.dp,
+                                            onClick = onOpenComposer,
                                             modifier = Modifier.align(Alignment.CenterVertically),
                                         )
                                         val cleanTail = tail.trim()
@@ -1329,7 +1349,7 @@ fun ZunoLessonCoachCard(
                             modifier = Modifier.alpha(pulseAlpha),
                         ) {
                             ZunoCoachTilePill(text = firstWord, stressed = true)
-                            lengths.drop(1).forEach { len -> ZunoBlankCueTile(wordLength = len) }
+                            lengths.drop(1).forEach { len -> ZunoBlankCueTile(wordLength = len, onClick = onOpenComposer) }
                             if (!shouldShowComposer) {
                                 ZunoChip(
                                     label = "Type answer",
@@ -1344,7 +1364,7 @@ fun ZunoLessonCoachCard(
                             horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
                             verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
                         ) {
-                            lengths.forEach { len -> ZunoBlankCueTile(wordLength = len) }
+                            lengths.forEach { len -> ZunoBlankCueTile(wordLength = len, onClick = onOpenComposer) }
                             if (!shouldShowComposer) {
                                 ZunoChip(
                                     label = "Type answer",
@@ -1492,6 +1512,7 @@ fun ZunoLessonCoachCard(
                 onValueChange = onDraftChange,
                 placeholder = ph,
                 autoFocus = lessonStage.composer?.autoFocus == true,
+                focusRequestKey = composerFocusKey,
                 onSend = {
                     val source = when {
                         isQuietMode -> "quiet"
@@ -1515,11 +1536,16 @@ fun LessonInlineComposer(
     onSend: () -> Unit,
     modifier: Modifier = Modifier,
     autoFocus: Boolean = false,
+    focusRequestKey: Int = 0,
 ) {
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(autoFocus) {
-        if (autoFocus) {
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    LaunchedEffect(autoFocus, focusRequestKey) {
+        if (autoFocus || focusRequestKey > 0) {
             runCatching { focusRequester.requestFocus() }
+            keyboardController?.show()
         }
     }
     val canSend = value.trim().isNotEmpty()
@@ -1529,36 +1555,52 @@ fun LessonInlineComposer(
             .fillMaxWidth()
             .clip(shape)
             .background(ZunoColors.SurfaceSubtle)
-            .border(1.dp, ZunoColors.BorderDefault, shape)
+            .border(1.dp, if (focused) ZunoColors.BorderFocus else ZunoColors.BorderDefault, shape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) {
+                runCatching { focusRequester.requestFocus() }
+                keyboardController?.show()
+            }
             .padding(start = ZunoSpace.s12, end = ZunoSpace.s6, top = ZunoSpace.s6, bottom = ZunoSpace.s6),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
     ) {
-        Box(modifier = Modifier.weight(1f)) {
-            if (value.isEmpty()) {
-                Text(
-                    text = placeholder,
-                    style = ZunoType.BodySmall,
-                    color = ZunoColors.TextTertiary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                textStyle = ZunoType.BodySmall.copy(color = ZunoColors.TextPrimary),
-                cursorBrush = SolidColor(ZunoColors.TextPrimary),
-                maxLines = 3,
-                keyboardOptions = LearnerKeyboard,
-                keyboardActions = KeyboardActions(
-                    onSend = { if (canSend) onSend() },
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focusRequester),
-            )
-        }
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            textStyle = ZunoType.BodySmall.copy(color = ZunoColors.TextPrimary),
+            cursorBrush = SolidColor(ZunoColors.TextPrimary),
+            maxLines = 3,
+            interactionSource = interactionSource,
+            keyboardOptions = LearnerKeyboard,
+            keyboardActions = KeyboardActions(
+                onSend = { if (canSend) onSend() },
+            ),
+            modifier = Modifier
+                .weight(1f)
+                .focusRequester(focusRequester),
+            decorationBox = { innerTextField ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 34.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (value.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            style = ZunoType.BodySmall,
+                            color = ZunoColors.TextTertiary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    innerTextField()
+                }
+            },
+        )
         Box(
             modifier = Modifier
                 .size(34.dp)
@@ -1924,9 +1966,12 @@ internal fun ZunoCoachTilePill(
 }
 
 @Composable
-internal fun ZunoBlankCueTile(wordLength: Int) {
+internal fun ZunoBlankCueTile(
+    wordLength: Int,
+    onClick: (() -> Unit)? = null,
+) {
     val slotWidth = (wordLength.coerceIn(2, 7) * 10 + 28).dp
-    ZunoWordPlaceholder(text = null, minWidth = slotWidth)
+    ZunoWordPlaceholder(text = null, minWidth = slotWidth, onClick = onClick)
 }
 
 internal fun parseSyllables(raw: String): List<Pair<String, Boolean>> {

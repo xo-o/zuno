@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -159,8 +160,12 @@ internal fun ExploreSearchField(
     val focusRequester = remember { FocusRequester() }
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
+    val keyboardController = LocalSoftwareKeyboardController.current
     LaunchedEffect(autoFocus) {
-        if (autoFocus) focusRequester.requestFocus()
+        if (autoFocus) {
+            runCatching { focusRequester.requestFocus() }
+            keyboardController?.show()
+        }
     }
     val shape = CircleShape
     Row(
@@ -172,6 +177,13 @@ internal fun ExploreSearchField(
                 fillColor = ZunoColors.SurfaceControlTrack,
                 borderBrush = SolidColor(if (focused) ZunoColors.BorderFocus else ZunoColors.BorderDefault),
             )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) {
+                runCatching { focusRequester.requestFocus() }
+                keyboardController?.show()
+            }
             .padding(horizontal = zunoLayout.cardPaddingH),
         horizontalArrangement = Arrangement.spacedBy(zunoLayout.rowGap),
         verticalAlignment = Alignment.CenterVertically,

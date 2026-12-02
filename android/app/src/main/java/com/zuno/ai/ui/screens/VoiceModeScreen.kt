@@ -257,10 +257,18 @@ fun VoiceModeScreen(
     val defaultCaptions = if (effectiveIsLesson) true else (initialCaptionsOn ?: false)
     var captionsOn by rememberSaveable(effectiveIsLesson, initialCaptionsOn) { mutableStateOf(defaultCaptions) }
     var composerOpen by rememberSaveable(effectiveIsLesson) { mutableStateOf(isQuietMode) }
+    var composerFocusKey by remember { mutableIntStateOf(0) }
     var confirmExitLesson by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(isQuietMode) {
-        if (isQuietMode) composerOpen = true
+        if (isQuietMode) {
+            if (effectiveIsLesson) {
+                composerOpen = true
+                composerFocusKey++
+            } else {
+                captionsOn = true
+            }
+        }
     }
 
     val handleExitRequest = {
@@ -336,6 +344,7 @@ fun VoiceModeScreen(
                 tutorLine = tutorLine,
                 userLine = userLine,
                 composerOpen = composerOpen,
+                composerFocusKey = composerFocusKey,
                 isMuted = isMuted,
                 isSpeakerOn = isSpeakerOn,
                 isQuietMode = isQuietMode,
@@ -356,8 +365,15 @@ fun VoiceModeScreen(
                 onToggleMute = onToggleMute,
                 onToggleSpeaker = onToggleSpeaker,
                 onEnd = { confirmExitLesson = true },
-                onToggleComposer = { composerOpen = !composerOpen },
-                onOpenComposer = { composerOpen = true },
+                onToggleComposer = {
+                    val next = !composerOpen
+                    composerOpen = next
+                    if (next) composerFocusKey++
+                },
+                onOpenComposer = {
+                    composerOpen = true
+                    composerFocusKey++
+                },
                 onLessonAction = onLessonAction,
                 onSendTextTurn = onSendTextTurn,
                 onReconnect = onReconnect,
@@ -381,6 +397,7 @@ fun VoiceModeScreen(
                 captionsOn = captionsOn,
                 isAudioOnly = effectiveAudioOnly,
                 isMuted = isMuted,
+                isQuietMode = isQuietMode,
                 isCameraOn = effectiveCameraOn,
                 isSpeakerOn = isSpeakerOn,
                 sessionKindLabel = sessionKindLabel,
@@ -449,6 +466,7 @@ private fun PortraitVoiceCallBody(
     captionsOn: Boolean,
     isAudioOnly: Boolean,
     isMuted: Boolean,
+    isQuietMode: Boolean = false,
     isCameraOn: Boolean,
     isSpeakerOn: Boolean,
     sessionKindLabel: String,
@@ -485,9 +503,15 @@ private fun PortraitVoiceCallBody(
     val scope = rememberCoroutineScope()
     val tutorSpeaking = status == VoiceCallStatus.Speaking
     val displaySpeakerName = if (isAudioOnly) "Zuno" else tutor.displayName
-    var quietInputOpen by rememberSaveable { mutableStateOf(false) }
+    var quietInputOpen by rememberSaveable { mutableStateOf(isQuietMode) }
+    var quietFocusKey by remember { mutableIntStateOf(0) }
     var quietDraft by rememberSaveable { mutableStateOf("") }
     var activeWordLookup by remember { mutableStateOf<ActiveWordLookupUi?>(null) }
+
+    LaunchedEffect(isQuietMode) {
+        quietInputOpen = isQuietMode
+        if (isQuietMode) quietFocusKey++
+    }
 
     val displayTurns = remember(turns, tutorLine, userLine) {
         if (turns.isNotEmpty()) {
@@ -667,6 +691,7 @@ private fun PortraitVoiceCallBody(
                                     onValueChange = { quietDraft = it },
                                     placeholder = stringResource(R.string.free_talk_quiet_placeholder, targetLanguageName),
                                     autoFocus = true,
+                                    focusRequestKey = quietFocusKey,
                                     onSend = {
                                         val clean = quietDraft.trim()
                                         if (clean.isNotEmpty()) {
@@ -795,11 +820,10 @@ private fun PortraitVoiceCallBody(
             isMuted = isMuted || quietInputOpen,
             isCameraOn = isCameraOn,
             isSpeakerOn = isSpeakerOn,
-            isCaptionsOn = if (captionsOn) quietInputOpen else false,
+            isCaptionsOn = captionsOn,
             cameraAvailable = !isAudioOnly,
-            endCallLabel = if (quietInputOpen) "End" else stringResource(R.string.voice_end_call),
-            rightSlotIcon = if (captionsOn) R.drawable.zuno_ic_keyboard else R.drawable.zuno_ic_captions,
-            rightSlotContentDescription = if (captionsOn) "Type reply" else null,
+            endCallLabel = stringResource(R.string.voice_end_call),
+            rightSlotIcon = R.drawable.zuno_ic_captions,
             onToggleMute = {
                 if (quietInputOpen) {
                     quietInputOpen = false
@@ -818,13 +842,11 @@ private fun PortraitVoiceCallBody(
             onEndCall = onEnd,
             onToggleSpeaker = onToggleSpeaker,
             onToggleCaptions = {
-                if (captionsOn) {
-                    val next = !quietInputOpen
-                    quietInputOpen = next
-                    onToggleQuietMode?.invoke(next)
-                } else {
-                    onToggleCaptions()
+                if (captionsOn && quietInputOpen) {
+                    quietInputOpen = false
+                    onToggleQuietMode?.invoke(false)
                 }
+                onToggleCaptions()
             },
         )
     }
@@ -1267,6 +1289,7 @@ private fun LessonAvatarVoiceBody(
     tutorLine: String?,
     userLine: String?,
     composerOpen: Boolean,
+    composerFocusKey: Int,
     isMuted: Boolean,
     isSpeakerOn: Boolean,
     isQuietMode: Boolean,
@@ -1478,6 +1501,7 @@ private fun LessonAvatarVoiceBody(
                 pulseFirstWord = pulseFirstWord,
                 isQuietMode = isQuietMode,
                 composerOpen = composerOpen,
+                composerFocusKey = composerFocusKey,
                 draftText = draftText,
                 onDraftChange = { draftText = it },
                 onSendText = { txt, src ->
@@ -1572,6 +1596,7 @@ private fun LessonConversationAndCoach(
     pulseFirstWord: Boolean,
     isQuietMode: Boolean,
     composerOpen: Boolean,
+    composerFocusKey: Int,
     draftText: String,
     onDraftChange: (String) -> Unit,
     onSendText: (text: String, source: String) -> Unit,
@@ -1710,6 +1735,7 @@ private fun LessonConversationAndCoach(
                             template = stageCard.template,
                             translation = stageCard.translation,
                             filledValue = draftText.trim(),
+                            onSlotClick = onOpenComposer,
                         )
                     }
                 }
@@ -1720,6 +1746,7 @@ private fun LessonConversationAndCoach(
                             template = stageCard.template,
                             tilesCount = stageCard.tiles.size,
                             assembledTokens = tokens,
+                            onSlotClick = onOpenComposer,
                         )
                     }
                 }
@@ -1834,6 +1861,7 @@ private fun LessonConversationAndCoach(
                 pulseFirstWord = pulseFirstWord,
                 isQuietMode = isQuietMode,
                 composerOpen = composerOpen,
+                composerFocusKey = composerFocusKey,
                 draftText = draftText,
                 onDraftChange = onDraftChange,
                 onSendText = onSendText,

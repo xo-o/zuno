@@ -696,6 +696,7 @@ fun ZunoApp(
     val agentState by viewModel.agentState.collectAsStateWithLifecycle()
     val voiceMessages by viewModel.messages.collectAsStateWithLifecycle()
     val isMuted by viewModel.isMuted.collectAsStateWithLifecycle()
+    val isQuietMode by viewModel.isQuietMode.collectAsStateWithLifecycle()
     val isCameraOn by viewModel.isCameraEnabled.collectAsStateWithLifecycle()
     val isSpeakerOn by viewModel.isSpeakerOn.collectAsStateWithLifecycle()
     val localVideoTrack by viewModel.localVideoTrack.collectAsStateWithLifecycle()
@@ -2977,7 +2978,20 @@ fun ZunoApp(
                         userLine = recentTurns.lastOrNull()?.takeIf { it.speaker == Speaker.USER }?.text,
                         turns = recentTurns,
                         isMuted = isMuted,
-                        menu = conversationMenu(screen.conversationId),
+                        isQuietMode = isQuietMode,
+                        menu = buildList {
+                            add(
+                                ZunoMenuAction(
+                                    label = if (isQuietMode) "Switch to voice" else "Quiet mode (type)",
+                                    icon = if (isQuietMode) R.drawable.zuno_ic_t_mic else R.drawable.zuno_ic_keyboard,
+                                    onClick = { viewModel.setQuietMode(!isQuietMode) },
+                                ),
+                            )
+                            val baseMenu = conversationMenu(screen.conversationId)
+                            baseMenu.forEachIndexed { idx, action ->
+                                add(if (idx == 0) action.copy(dividerBefore = true) else action)
+                            }
+                        },
                         lessonStage = lessonStage,
                         lessonTurns = lessonTurns,
                         pronunciationEval = pronunciationEval,
