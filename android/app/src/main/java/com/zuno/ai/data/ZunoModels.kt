@@ -801,6 +801,7 @@ data class VoiceNoteUploadResult(
     val userMessage: Message,
     val score: Int = 0,
     val passed: Boolean = false,
+    val conversation: Conversation? = null,
 )
 
 /** Matches backend `normalizeVocabPhrase` for instant saved-state hydration on AI Friend cards. */

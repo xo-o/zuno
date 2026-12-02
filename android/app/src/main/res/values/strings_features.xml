@@ -1022,6 +1022,9 @@
     <string name="aifriend_voice_note_evaluating">Listening to your pronunciation…</string>
     <string name="aifriend_voice_note_too_short">Hold a moment longer to record</string>
     <string name="aifriend_ideas_loading">Thinking of natural replies…</string>
+    <string name="aifriend_empty_title">Chat with %1$s in %2$s</string>
+    <string name="aifriend_empty_sub">%1$s · Say hi or pick a topic to start.</string>
+    <string name="aifriend_topic_starter_prompt">Let’s talk about %1$s.</string>
 
     <!-- Home Free Talk (`02 · Home` 4a, 4b, 4c, 7a, 7b) -->
     <string name="free_talk_empty_title">Ask anything, or practice %1$s</string>

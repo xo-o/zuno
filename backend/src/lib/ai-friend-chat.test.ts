@@ -12,6 +12,7 @@ import {
   voiceNoteEvalSchema,
 } from "./tutor.js";
 import { serializeLessonEvaluation } from "./serializers.js";
+import { createConversationSchema, sendMessageSchema } from "../routes/conversations.js";
 import { normalizeVocabPhrase } from "../routes/vocabulary.js";
 
 describe("AI Friend Chat Learning UX contracts", () => {
@@ -284,5 +285,34 @@ describe("AI Friend Chat Learning UX contracts", () => {
     assert.equal(parsed.coachingTips.length, 2);
     assert.equal(parsed.coachingTips[0].segments[1].highlight, true);
     assert.equal(parsed.coachingTips[1].explanation, "Gender agreement — use masculine un with café.");
+  });
+
+  it("validates lazy-draft client UUID creation & atomic createIfMissing on first message", () => {
+    const clientUuid = "3fa85f64-5717-4562-b3fc-2c963f66afa6";
+    const createParsed = createConversationSchema.parse({
+      id: clientUuid,
+      tutorId: "sofia",
+    });
+    assert.equal(createParsed.id, clientUuid);
+    assert.equal(createParsed.tutorId, "sofia");
+    assert.equal(createParsed.levelCheck, false);
+
+    // Non-UUID ids must be rejected
+    assert.equal(createConversationSchema.safeParse({ id: "not-a-uuid", tutorId: "sofia" }).success, false);
+
+    // First message on a lazy draft atomically carries createIfMissing with tutorId
+    const msgParsed = sendMessageSchema.parse({
+      text: "¡Hola Sofía!",
+      createIfMissing: { tutorId: "sofia" },
+    });
+    assert.equal(msgParsed.text, "¡Hola Sofía!");
+    assert.equal(msgParsed.createIfMissing?.tutorId, "sofia");
+
+    // Home Free Talk lazy draft omits tutorId (null)
+    const homeMsgParsed = sendMessageSchema.parse({
+      text: "How do I say good morning?",
+      createIfMissing: { tutorId: null },
+    });
+    assert.equal(homeMsgParsed.createIfMissing?.tutorId, null);
   });
 });

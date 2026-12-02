@@ -22,6 +22,7 @@
 ### Navigation & History Separation Rules
 - **No Sofía / AI Friend Identity on Home:** Free Talk never uses an AI Friend's photo, name (`"Sofía"`), or social chat header. Top bars use `Top Bar · Free Talk` / `Top Bar · Free Talk Call` with Zuno's `Logo/Mark` badge, `"Zuno"` / `"Free talk"`, and `"Zuno speaking"` status indicators (while voice synthesis still honors the learner's selected `tutorVoice` setting).
 - **Thread Scoping (`Home` vs. `Chats`):** Free Talk threads live in Home History and Sidebar `Recent sessions`, keeping `Chats` (`Conversations | AI Friends | People`) focused strictly on persona-based AI Friend chats and 1:1 human learner conversations.
+- **Lazy Draft Opening & Learner-First Text Chat:** Both Home `Type instead` Free Talk and `Chats → AI Friends` open instantaneously (`0 ms`) as local UUID drafts with **no unsolicited AI opening message**; threads persist atomically on the learner's first message, voice note, or live call, preventing ghost empty threads when navigating back.
 
 ---
 

@@ -36,9 +36,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.zuno.ai.R
+import com.zuno.ai.avatar.model.TutorAvatarProfile
 import com.zuno.ai.data.ChatLearningCard
 import com.zuno.ai.data.StructuredExplanation
 import com.zuno.ai.data.VoiceNoteUi
@@ -50,6 +52,67 @@ import com.zuno.ai.ui.theme.ZunoRadius
 import com.zuno.ai.ui.theme.ZunoSpace
 import com.zuno.ai.ui.theme.ZunoType
 import com.zuno.ai.ui.theme.zunoGlassSubtle
+import com.zuno.ai.ui.theme.zunoLayout
+
+/**
+ * Instant 0 ms empty state for a newly opened AI Friend Chat (lazy draft).
+ * The learner initiates first — no unsolicited AI opening message or blocking LLM wait.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AiFriendEmptyState(
+    tutor: TutorAvatarProfile,
+    targetLanguageName: String,
+    onSelectTopic: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = zunoLayout.screenPaddingH),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(ZunoSpace.s16),
+    ) {
+        ZunoAiTutorAvatar(size = 56.dp, tutor = tutor)
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
+        ) {
+            Text(
+                text = stringResource(R.string.aifriend_empty_title, tutor.displayName, targetLanguageName),
+                style = ZunoType.Headline,
+                color = ZunoColors.TextPrimary,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = stringResource(
+                    R.string.aifriend_empty_sub,
+                    stringResource(tutor.chatSubtitleRes),
+                ),
+                style = ZunoType.BodySmall,
+                color = ZunoColors.TextSecondary,
+                textAlign = TextAlign.Center,
+            )
+        }
+        if (tutor.topicChipRes.isNotEmpty()) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
+            ) {
+                tutor.topicChipRes.forEach { chipRes ->
+                    val label = stringResource(chipRes)
+                    val prompt = stringResource(R.string.aifriend_topic_starter_prompt, label)
+                    ZunoChip(
+                        label = label,
+                        leadingIcon = R.drawable.zuno_ic_t_message_circle,
+                        onClick = { onSelectTopic(prompt) },
+                    )
+                }
+            }
+        }
+    }
+}
 
 /**
  * Cases `02`, `03`, `08` — Full-width subtle feedback pill beneath a learner turn in AI Friend Chat.

@@ -452,16 +452,14 @@ class ZunoApi(
     // Conversations
 
     suspend fun createFreeTalk(
+        id: String? = null,
         levelCheck: Boolean = false,
         tutorId: String? = null,
-        withOpening: Boolean = false,
-        topicStarter: String? = null,
     ): ConversationThread {
         val body = JSONObject()
             .put("levelCheck", levelCheck)
-            .put("withOpening", withOpening)
+        if (!id.isNullOrBlank()) body.put("id", id)
         if (!tutorId.isNullOrBlank()) body.put("tutorId", tutorId)
-        if (!topicStarter.isNullOrBlank()) body.put("topicStarter", topicStarter.trim())
         return send("POST", "/conversations", body).toThread()
     }
 
@@ -549,12 +547,24 @@ class ZunoApi(
         text: String,
         viaVoice: Boolean = false,
         attachmentIds: List<String> = emptyList(),
-    ): SendResult =
-        send(
+        createIfMissing: Boolean = false,
+        tutorId: String? = null,
+    ): SendResult {
+        val body = JSONObject()
+            .put("text", text)
+            .put("viaVoice", viaVoice)
+            .put("attachmentIds", JSONArray(attachmentIds))
+        if (createIfMissing) {
+            val createObj = JSONObject()
+            if (!tutorId.isNullOrBlank()) createObj.put("tutorId", tutorId) else createObj.put("tutorId", JSONObject.NULL)
+            body.put("createIfMissing", createObj)
+        }
+        return send(
             "POST",
             "/conversations/$conversationId/messages",
-            JSONObject().put("text", text).put("viaVoice", viaVoice).put("attachmentIds", JSONArray(attachmentIds)),
+            body,
         ).toSendResult()
+    }
 
     // Attachments: create → PUT bytes to R2 → complete → poll until ready
 
@@ -639,6 +649,8 @@ class ZunoApi(
         waveform: List<Float>,
         targetWord: String? = null,
         pronunciationCue: String? = null,
+        createIfMissing: Boolean = false,
+        tutorId: String? = null,
     ): VoiceNoteUploadResult {
         val builder = MultipartBody.Builder()
             .setType(MultipartBody.FORM)
@@ -651,11 +663,16 @@ class ZunoApi(
             .addFormDataPart("waveform", JSONArray(waveform.map { it.toDouble() }).toString())
         targetWord?.takeIf { it.isNotBlank() }?.let { builder.addFormDataPart("targetWord", it) }
         pronunciationCue?.takeIf { it.isNotBlank() }?.let { builder.addFormDataPart("pronunciationCue", it) }
+        if (createIfMissing) {
+            builder.addFormDataPart("createIfMissing", "true")
+            tutorId?.takeIf { it.isNotBlank() }?.let { builder.addFormDataPart("tutorId", it) }
+        }
         val res = execute(request("/conversations/$conversationId/voice-note").post(builder.build()).build())
         return VoiceNoteUploadResult(
             userMessage = res.getJSONObject("userMessage").toMessage(),
             score = res.optInt("score", 0),
             passed = res.optBoolean("passed", false),
+            conversation = res.optJSONObject("conversation")?.toConversation(),
         )
     }
 

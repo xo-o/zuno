@@ -17,6 +17,7 @@ import com.zuno.ai.data.AttachmentStatus
 import com.zuno.ai.data.BuilderTurnMessage
 import com.zuno.ai.data.ChatsOverview
 import com.zuno.ai.data.CoachPrompts
+import com.zuno.ai.data.ConversationKind
 import com.zuno.ai.data.DiscoverRoleplay
 import com.zuno.ai.data.DiscoverRoleplaysResult
 import com.zuno.ai.data.DiscoverTopic
@@ -106,6 +107,8 @@ data class ChatState(
     val pendingVoiceNote: VoiceNoteUi? = null,
     /** Normalized saved vocabulary phrases hydrated from backend for instant `✓ Saved` pills. */
     val savedNormalizedPhrases: Set<String> = emptySet(),
+    /** True while this thread exists only in local memory (lazy draft); persisted atomically on first message, voice note, or call. */
+    val isDraft: Boolean = false,
     val error: String? = null,
 )
 
@@ -1449,32 +1452,95 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
     // ── Conversations ───────────────────────────────────────────────────────
 
     /**
-     * Creates a Free Talk thread; when [firstMessage] is given it is sent right away and
-     * [onReplied] reports whether the tutor answered it.
+     * Synchronously creates a local lazy-draft Free Talk or AI Friend chat (0 ms, zero network/LLM calls).
+     * The conversation is persisted atomically on the server when the learner sends their first
+     * message or voice note, or starts a voice/video call.
+     */
+    fun openDraftChat(tutorId: String? = null): String {
+        val id = java.util.UUID.randomUUID().toString()
+        val cachedSaved = _vocabLibrary.value.items?.phrases
+            ?.map { normalizeVocabPhraseKey(it.phrase) }
+            ?.toSet()
+            .orEmpty()
+        val draftConversation = Conversation(
+            id = id,
+            kind = ConversationKind.FreeTalk,
+            title = "Free Talk",
+            topicId = null,
+            lessonId = null,
+            roleplayId = null,
+            createdAtMillis = System.currentTimeMillis(),
+            tutorId = tutorId,
+        )
+        _chats.update { current ->
+            current + (
+                id to ChatState(
+                    conversation = draftConversation,
+                    messages = emptyList(),
+                    savedNormalizedPhrases = cachedSaved,
+                    isDraft = true,
+                )
+            )
+        }
+        // Attachments added on Home travel with a Home Free Talk draft.
+        if (tutorId == null) {
+            val homeDrafts = _drafts.value[HOME_DRAFT_KEY].orEmpty()
+            if (homeDrafts.isNotEmpty()) {
+                _drafts.update { it - HOME_DRAFT_KEY + (id to homeDrafts) }
+            }
+        }
+        return id
+    }
+
+    /** Discards an untouched local lazy-draft chat so navigating Back leaves zero ghost threads. */
+    fun discardDraftChat(conversationId: String) {
+        val state = _chats.value[conversationId] ?: return
+        if (!state.isDraft || state.messages.isNotEmpty() || state.pendingText != null || state.pendingVoiceNote != null) return
+        _drafts.value[conversationId].orEmpty().forEach { removeAttachment(conversationId, it.localId) }
+        draftStore.remove(conversationId)
+        restoredDrafts.remove(conversationId)
+        _chats.update { it - conversationId }
+    }
+
+    /**
+     * Ensures a lazy draft conversation exists on the server before starting a live voice/video call.
+     * Already-persisted chats invoke [onReady] immediately.
+     */
+    fun ensureConversationPersisted(conversationId: String, onReady: () -> Unit) {
+        val state = _chats.value[conversationId]
+        if (state == null || !state.isDraft) {
+            onReady()
+            return
+        }
+        runBusy {
+            val thread = api.createFreeTalk(
+                id = conversationId,
+                tutorId = state.conversation.tutorId,
+            )
+            updateChat(conversationId) { it.copy(conversation = thread.conversation, isDraft = false, error = null) }
+            onReady()
+        }
+    }
+
+    /**
+     * Creates a server-backed Free Talk thread immediately (used for direct live calls & hold-to-talk
+     * where LiveKit requires a persisted conversation ID right away).
      */
     fun startFreeTalk(
         firstMessage: String? = null,
         viaVoice: Boolean = false,
         tutorId: String? = null,
-        withOpening: Boolean = false,
-        topicStarter: String? = null,
         onReplied: ((Boolean) -> Unit)? = null,
         onOpened: (Conversation) -> Unit,
     ) = runBusy {
-        val thread = api.createFreeTalk(
-            tutorId = tutorId,
-            withOpening = withOpening,
-            topicStarter = topicStarter,
-        )
+        val thread = api.createFreeTalk(tutorId = tutorId)
         val id = thread.conversation.id
         cacheThread(thread)
-        // Attachments added on Home travel with the first message.
         val homeDrafts = if (viaVoice || tutorId != null) emptyList() else _drafts.value[HOME_DRAFT_KEY].orEmpty()
         if (homeDrafts.isNotEmpty()) _drafts.update { it - HOME_DRAFT_KEY + (id to homeDrafts) }
         onOpened(thread.conversation)
         if (!firstMessage.isNullOrBlank() || homeDrafts.isNotEmpty()) send(id, firstMessage.orEmpty(), viaVoice, onReplied)
         refreshRecent()
-        if (withOpening) loadChatsOverview(silent = true)
     }
 
     /** Sends an inline Home reply to an existing [conversationId], carrying any Home draft attachments. */
@@ -1488,13 +1554,16 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         send(conversationId, text)
     }
 
-    fun loadConversation(id: String) = launchSafely {
-        cacheThread(api.conversation(id))
-        _recent.update { list -> list.map { if (it.conversationId == id || it.id == id) it.copy(unread = false) else it } }
-        _chatsOverview.update { state ->
-            val current = state.items ?: return@update state
-            val updated = current.conversations.map { if (it.conversationId == id) it.copy(unread = false) else it }
-            state.copy(items = current.copy(conversations = updated, unreadCount = updated.count { it.unread }))
+    fun loadConversation(id: String) {
+        if (_chats.value[id]?.isDraft == true) return
+        launchSafely {
+            cacheThread(api.conversation(id))
+            _recent.update { list -> list.map { if (it.conversationId == id || it.id == id) it.copy(unread = false) else it } }
+            _chatsOverview.update { state ->
+                val current = state.items ?: return@update state
+                val updated = current.conversations.map { if (it.conversationId == id) it.copy(unread = false) else it }
+                state.copy(items = current.copy(conversations = updated, unreadCount = updated.count { it.unread }))
+            }
         }
     }
 
@@ -1637,19 +1706,29 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
             onReplied?.invoke(false)
             return
         }
+        val wasDraft = current.isDraft
+        val draftTutorId = current.conversation.tutorId
         _drafts.update { it - conversationId }
         updateChat(conversationId) { it.copy(pendingText = text, pendingAttachments = attachments, error = null) }
         _typingHint.value = null
         _typingHintAnnotations.value = emptyList()
         viewModelScope.launch {
             try {
-                val result = api.sendMessage(conversationId, text, viaVoice, attachments.mapNotNull { it.serverId })
+                val result = api.sendMessage(
+                    conversationId = conversationId,
+                    text = text,
+                    viaVoice = viaVoice,
+                    attachmentIds = attachments.mapNotNull { it.serverId },
+                    createIfMissing = wasDraft,
+                    tutorId = draftTutorId,
+                )
                 updateChat(conversationId) {
                     it.copy(
                         conversation = result.conversation,
                         messages = it.messages + result.userMessage + result.reply,
                         pendingText = null,
                         pendingAttachments = emptyList(),
+                        isDraft = false,
                     )
                 }
                 attachments.forEach { it.file?.file?.delete() }
@@ -1664,6 +1743,9 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
                     launchSafely(silent = true) { setLoadedProfile(api.profile()) }
                 }
                 refreshRecent()
+                if (wasDraft && !result.conversation.tutorId.isNullOrBlank()) {
+                    loadChatsOverview(silent = true)
+                }
                 refreshProfileStats()
             } catch (e: ApiException) {
                 handleAuth(e)
@@ -1928,6 +2010,8 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
             onDone(false)
             return
         }
+        val wasDraft = current.isDraft
+        val draftTutorId = current.conversation.tutorId
         updateChat(conversationId) {
             it.copy(
                 pendingVoiceNote = VoiceNoteUi(
@@ -1948,14 +2032,21 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
                     waveform = waveform,
                     targetWord = targetWord,
                     pronunciationCue = pronunciationCue,
+                    createIfMissing = wasDraft,
+                    tutorId = draftTutorId,
                 )
                 updateChat(conversationId) {
                     it.copy(
+                        conversation = result.conversation ?: it.conversation,
                         messages = it.messages + result.userMessage,
                         pendingVoiceNote = null,
+                        isDraft = false,
                     )
                 }
                 refreshRecent()
+                if (wasDraft && !draftTutorId.isNullOrBlank()) {
+                    loadChatsOverview(silent = true)
+                }
                 refreshProfileStats()
                 onDone(true)
             } catch (e: ApiException) {

@@ -70,22 +70,25 @@ export async function contextFor(row: ConversationRow): Promise<ConversationCont
   return row.levelCheck ? { kind: "levelcheck" } : { kind: "freetalk" };
 }
 
-/** Bumps the conversation and its parent topic/roleplay so they float to the top of "Recent sessions". */
-async function touch(row: ConversationRow) {
+/** Bumps parent topic/roleplay (and existing conversation) so they float to the top of "Recent sessions". */
+async function touch(row: ConversationRow, isNew = false) {
   const now = sql`now()`;
-  await db.update(conversation).set({ updatedAt: now }).where(eq(conversation.id, row.id));
+  if (!isNew) {
+    await db.update(conversation).set({ updatedAt: now }).where(eq(conversation.id, row.id));
+  }
   if (row.topicId) await db.update(topic).set({ updatedAt: now }).where(eq(topic.id, row.topicId));
   if (row.roleplayId) await db.update(roleplay).set({ updatedAt: now }).where(eq(roleplay.id, row.roleplayId));
 }
 
 export async function createConversation(
-  values: Omit<typeof conversation.$inferInsert, "id">,
+  values: Omit<typeof conversation.$inferInsert, "id"> & { id?: string },
   profile: LearnerProfile,
-  options: { withOpening: boolean; topicStarter?: string | null },
+  options: { withOpening: boolean },
 ) {
-  const [row] = await db.insert(conversation).values({ id: randomUUID(), ...values }).returning();
+  const id = values.id ?? randomUUID();
+  const [row] = await db.insert(conversation).values({ ...values, id }).returning();
   if (options.withOpening) {
-    const opening = await generateOpening(await contextFor(row), profile, row.tutorId, options.topicStarter);
+    const opening = await generateOpening(await contextFor(row), profile, row.tutorId);
     await db.insert(message).values({
       id: randomUUID(),
       conversationId: row.id,
@@ -96,8 +99,44 @@ export async function createConversation(
       metadata: opening.suggestedReplies.length > 0 ? { suggestedReplies: opening.suggestedReplies } : null,
     });
   }
-  await touch(row);
+  await touch(row, true);
   return row;
+}
+
+/**
+ * Idempotently finds or creates a Free Talk / AI Friend conversation for a client-generated UUID.
+ * Used by lazy draft creation so opening a chat takes 0 ms and persistence happens atomically on first action.
+ */
+export async function ensureFreeTalkConversation(options: {
+  id: string;
+  userId: string;
+  language: string;
+  tutorId: string | null;
+  levelCheck?: boolean;
+}): Promise<ConversationRow> {
+  const existing = await findConversation(options.userId, options.id);
+  if (existing) return existing;
+
+  const [inserted] = await db
+    .insert(conversation)
+    .values({
+      id: options.id,
+      userId: options.userId,
+      kind: "freetalk",
+      title: options.levelCheck ? "Level check" : DEFAULT_FREE_TALK_TITLE,
+      titleEdited: Boolean(options.levelCheck),
+      levelCheck: Boolean(options.levelCheck),
+      language: options.language,
+      tutorId: options.tutorId,
+    })
+    .onConflictDoNothing({ target: conversation.id })
+    .returning();
+
+  if (inserted) return inserted;
+
+  const afterConflict = await findConversation(options.userId, options.id);
+  if (afterConflict) return afterConflict;
+  throw new Error("Conversation ID conflict");
 }
 
 /**

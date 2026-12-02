@@ -911,15 +911,13 @@ const openingSchema = z.object({
   suggestedReplies: z.array(suggestedReplyItemSchema).max(2).default([]),
 });
 
-/** First assistant message for AI Friends, roleplays, and lessons, so the learner never faces an empty chat. */
+/** First assistant message for roleplays and lessons, so structured scenes open in character. */
 export function generateOpening(
   context: ConversationContext,
   profile: LearnerProfile,
   tutorIdOverride?: string | null,
-  topicStarter?: string | null,
 ) {
   const { target, native } = names(profile);
-  const isAiFriend = isAiFriendConversation(context, tutorIdOverride);
   const suggestRule = profile.suggestReplies
     ? `"suggestedReplies": 2 short, natural ${target} ways the learner could reply at CEFR ${profile.level}, each with a concise ${native} "translation".`
     : `"suggestedReplies": [] (empty array).`;
@@ -928,11 +926,7 @@ export function generateOpening(
       ? "Start the scene with your first line, in character."
       : context.kind === "lesson"
         ? "Open the lesson: greet the learner briefly and give them their first small task."
-        : isAiFriend
-          ? topicStarter?.trim()
-            ? `Start a fresh, warm conversation in ${target} calibrated to CEFR ${profile.level}, naturally bringing up "${topicStarter.trim()}" with an easy, inviting question.`
-            : `Start a fresh, warm conversation in ${target} calibrated to CEFR ${profile.level}, greeting the learner in your personality and asking 1 easy, inviting question to get them talking right away.`
-          : `Greet the learner briefly in ${target} and invite them to start talking.`;
+        : `Greet the learner briefly in ${target} and invite them to start talking.`;
 
   return generateJson({
     system: [tutorSystem(context, profile, tutorIdOverride), suggestRule].join("\n"),

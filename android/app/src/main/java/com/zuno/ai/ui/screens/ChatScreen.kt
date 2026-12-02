@@ -61,6 +61,7 @@ import com.zuno.ai.data.normalizeVocabPhraseKey
 import com.zuno.ai.avatar.catalog.LocalActiveTutor
 import com.zuno.ai.avatar.model.TutorAvatarProfile
 import com.zuno.ai.ui.components.AiFriendClarificationCard
+import com.zuno.ai.ui.components.AiFriendEmptyState
 import com.zuno.ai.ui.components.AiFriendFeedbackPill
 import com.zuno.ai.ui.components.AiFriendGlossaryCard
 import com.zuno.ai.ui.components.AiFriendPronunciationCard
@@ -269,6 +270,14 @@ fun ChatScreen(
                                 onSend(starter.draftSeed)
                             }
                         },
+                    )
+                }
+            } else if (isAiFriendChat && messages.isEmpty() && pendingText == null && pendingVoiceNote == null) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    AiFriendEmptyState(
+                        tutor = tutor,
+                        targetLanguageName = targetLanguageName,
+                        onSelectTopic = { prompt -> onSend(prompt) },
                     )
                 }
             } else {

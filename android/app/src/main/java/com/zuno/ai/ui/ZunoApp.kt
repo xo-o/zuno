@@ -630,7 +630,8 @@ fun ZunoApp(
 
     fun pop() {
         if (backStack.size > 1) {
-            backStack.removeAt(backStack.lastIndex)
+            val popped = backStack.removeAt(backStack.lastIndex)
+            if (popped is ZunoRoute.Chat) zunoViewModel.discardDraftChat(popped.conversationId)
         } else if ((profileSync as? ProfileSyncState.Ready)?.profile?.onboardingCompleted == true) {
             navigate(ZunoRoute.Home, clearStack = true)
         }
@@ -1061,7 +1062,10 @@ fun ZunoApp(
     }
 
     BackHandler(enabled = backStack.size > 1) {
-        if (route is ZunoRoute.Chat && voiceConversationId == route.conversationId) endVoice()
+        if (route is ZunoRoute.Chat) {
+            if (voiceConversationId == route.conversationId) endVoice()
+            zunoViewModel.discardDraftChat(route.conversationId)
+        }
         backStack.removeAt(backStack.lastIndex)
     }
 
@@ -1237,17 +1241,27 @@ fun ZunoApp(
 
     fun startFreeTalk(text: String?) {
         if (voiceConversationId != null) endVoice()
-        zunoViewModel.startFreeTalk(text) { openChat(it.id) }
+        val hasHomeDrafts = drafts[HOME_DRAFT_KEY].orEmpty().isNotEmpty()
+        val id = zunoViewModel.openDraftChat(tutorId = null)
+        openChat(id)
+        if (!text.isNullOrBlank() || hasHomeDrafts) {
+            zunoViewModel.send(id, text.orEmpty())
+        }
     }
 
-    /** Starts a new text chat with a specific Chats AI Friend (with an automatic target-language opening). */
+    /**
+     * Opens a new AI Friend text chat instantaneously (0 ms lazy draft, zero network/LLM wait).
+     * AI Friends never send an unsolicited first message; persistence happens atomically on the
+     * learner's first message, voice note, or call.
+     */
     fun startAiFriendChat(tutorId: String, topicStarter: String? = null) {
         if (voiceConversationId != null) endVoice()
-        zunoViewModel.startFreeTalk(
-            tutorId = tutorId,
-            withOpening = true,
-            topicStarter = topicStarter,
-        ) { openChat(it.id) }
+        val id = zunoViewModel.openDraftChat(tutorId = tutorId)
+        openChat(id)
+        if (!topicStarter.isNullOrBlank()) {
+            val prompt = str(R.string.aifriend_topic_starter_prompt, topicStarter.trim())
+            zunoViewModel.send(id, prompt)
+        }
     }
 
     /** Starts a live voice or video call with a specific Chats AI Friend. */
@@ -1909,7 +1923,9 @@ fun ZunoApp(
     /** The conversation's overflow menu, shared by the chat and its voice mode. */
     @Composable
     fun conversationMenu(conversationId: String): List<ZunoMenuAction> {
-        val conversation = chats[conversationId]?.conversation
+        val chatState = chats[conversationId]
+        if (chatState?.isDraft == true) return emptyList()
+        val conversation = chatState?.conversation
         val inVoice = voiceConversationId == conversationId
         return buildList {
             if (conversation != null) {

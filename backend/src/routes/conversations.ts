@@ -9,6 +9,7 @@ import {
   appendTranscript,
   createConversation,
   DEFAULT_FREE_TALK_TITLE,
+  ensureFreeTalkConversation,
   findConversation,
   listMessages,
   sendUserMessage,
@@ -34,22 +35,31 @@ import {
 import { resolveTutor, TUTOR_IDS } from "../lib/voices.js";
 import { normalizeVocabPhrase, sanitizeExtractedPhrase } from "./vocabulary.js";
 
-const createSchema = z.object({
+const uuidSchema = z.string().uuid();
+
+export const createConversationSchema = z.object({
+  /** Optional client-generated UUID for instant lazy-draft persistence (idempotent per user). */
+  id: uuidSchema.optional(),
   kind: z.literal("freetalk").default("freetalk"),
   /** "Find my level": the tutor runs a short level check and sets the learner's level. */
   levelCheck: z.boolean().default(false),
-  /** Optional Chats AI Friend persona id (scoped to this conversation; null uses profile.tutorId). */
+  /** Optional Chats AI Friend persona id (scoped to this conversation; null uses Home Zuno Free Talk). */
   tutorId: z.enum(TUTOR_IDS).optional(),
-  /** Generate an initial AI Friend opening greeting in the target language. */
-  withOpening: z.boolean().default(false),
-  /** Optional topic chip tapped on the AI Friend Profile Sheet to seed the opening. */
-  topicStarter: z.string().trim().max(120).optional(),
 });
-const messageSchema = z
+export const sendMessageSchema = z
   .object({
     text: z.string().trim().max(1000).default(""),
     viaVoice: z.boolean().optional(),
     attachmentIds: z.array(z.string().min(1).max(64)).max(MAX_ATTACHMENTS_PER_MESSAGE).default([]),
+    /**
+     * When sending the first message on a lazy local draft chat, atomically creates the conversation
+     * with `:id` in the same HTTP roundtrip (zero extra RTT).
+     */
+    createIfMissing: z
+      .object({
+        tutorId: z.enum(TUTOR_IDS).nullable().optional(),
+      })
+      .optional(),
   })
   .refine((body) => body.text.length > 0 || body.attachmentIds.length > 0, {
     message: "Write a message or attach a file",
@@ -234,25 +244,38 @@ export const conversationRoutes = new Hono<AuthEnv>()
   })
   .post("/", async (c) => {
     const userId = c.get("user").id;
-    const body = await parseBody(c, createSchema);
+    const body = await parseBody(c, createConversationSchema);
     const profile = await getProfile(userId);
-    const shouldGenerateOpening = Boolean(body.withOpening && body.tutorId && !body.levelCheck);
-    const row = await createConversation(
-      {
-        userId,
-        kind: "freetalk",
-        title: body.levelCheck ? "Level check" : DEFAULT_FREE_TALK_TITLE,
-        titleEdited: body.levelCheck,
-        levelCheck: body.levelCheck,
-        language: profile.targetLanguage,
-        tutorId: body.tutorId ?? null,
-      },
-      profile,
-      { withOpening: shouldGenerateOpening, topicStarter: body.topicStarter ?? null },
-    );
-    const initialMessages = shouldGenerateOpening ? await listMessages(row.id) : [];
+    let row;
+    if (body.id) {
+      try {
+        row = await ensureFreeTalkConversation({
+          id: body.id,
+          userId,
+          language: profile.targetLanguage,
+          tutorId: body.tutorId ?? null,
+          levelCheck: body.levelCheck,
+        });
+      } catch {
+        throw new HTTPException(409, { message: "Conversation ID already exists" });
+      }
+    } else {
+      row = await createConversation(
+        {
+          userId,
+          kind: "freetalk",
+          title: body.levelCheck ? "Level check" : DEFAULT_FREE_TALK_TITLE,
+          titleEdited: body.levelCheck,
+          levelCheck: body.levelCheck,
+          language: profile.targetLanguage,
+          tutorId: body.tutorId ?? null,
+        },
+        profile,
+        { withOpening: false },
+      );
+    }
     return c.json(
-      { conversation: serializeConversation(row), messages: await serializeMessages(initialMessages) },
+      { conversation: serializeConversation(row), messages: [] },
       201,
     );
   })
@@ -374,10 +397,30 @@ export const conversationRoutes = new Hono<AuthEnv>()
   })
   .post("/:id/messages", chatLimit, async (c) => {
     const userId = c.get("user").id;
-    const row = await requireConversation(userId, c.req.param("id"));
-    const body = await parseBody(c, messageSchema);
+    const conversationId = c.req.param("id");
+    const body = await parseBody(c, sendMessageSchema);
+    const profile = await getProfile(userId);
+
+    let row = await findConversation(userId, conversationId);
+    if (!row && body.createIfMissing) {
+      if (!uuidSchema.safeParse(conversationId).success) {
+        throw new HTTPException(400, { message: "Invalid conversation ID" });
+      }
+      try {
+        row = await ensureFreeTalkConversation({
+          id: conversationId,
+          userId,
+          language: profile.targetLanguage,
+          tutorId: body.createIfMissing.tutorId ?? null,
+        });
+      } catch {
+        throw new HTTPException(409, { message: "Conversation ID already exists" });
+      }
+    }
+    if (!row) throw new HTTPException(404, { message: "Conversation not found" });
+
     const attachments = await attachmentsForSend(userId, body.attachmentIds);
-    const result = await sendUserMessage(row, await getProfile(userId), body.text, body.viaVoice ?? false, attachments);
+    const result = await sendUserMessage(row, profile, body.text, body.viaVoice ?? false, attachments);
     if (row.unreadCount > 0) {
       await db.update(conversation).set({ unreadCount: 0, lastReadAt: new Date() }).where(eq(conversation.id, row.id));
     }
@@ -412,14 +455,39 @@ export const conversationRoutes = new Hono<AuthEnv>()
   })
   .post("/:id/voice-note", voiceNoteLimit, async (c) => {
     const userId = c.get("user").id;
-    const row = await requireConversation(userId, c.req.param("id"));
+    const conversationId = c.req.param("id");
+    const form = await c.req.formData().catch(() => {
+      throw new HTTPException(400, { message: "Expected multipart form data" });
+    });
+
+    let row = await findConversation(userId, conversationId);
+    const createIfMissingFlag = String(form.get("createIfMissing") ?? "").trim() === "true";
+    if (!row && createIfMissingFlag) {
+      if (!uuidSchema.safeParse(conversationId).success) {
+        throw new HTTPException(400, { message: "Invalid conversation ID" });
+      }
+      const rawTutorId = String(form.get("tutorId") ?? "").trim();
+      const parsedTutorId = rawTutorId ? z.enum(TUTOR_IDS).safeParse(rawTutorId) : null;
+      if (parsedTutorId && !parsedTutorId.success) {
+        throw new HTTPException(400, { message: "Invalid tutorId" });
+      }
+      const profile = await getProfile(userId);
+      try {
+        row = await ensureFreeTalkConversation({
+          id: conversationId,
+          userId,
+          language: profile.targetLanguage,
+          tutorId: parsedTutorId?.data ?? null,
+        });
+      } catch {
+        throw new HTTPException(409, { message: "Conversation ID already exists" });
+      }
+    }
+    if (!row) throw new HTTPException(404, { message: "Conversation not found" });
     if (row.kind !== "freetalk") {
       throw new HTTPException(400, { message: "Voice note pronunciation practice is only available in Free Talk and AI Friend chats." });
     }
 
-    const form = await c.req.formData().catch(() => {
-      throw new HTTPException(400, { message: "Expected multipart form data" });
-    });
     const audioField = form.get("audio");
     if (!(audioField instanceof File)) {
       throw new HTTPException(400, { message: "Missing audio file" });
@@ -505,6 +573,7 @@ export const conversationRoutes = new Hono<AuthEnv>()
 
     return c.json(
       {
+        conversation: serializeConversation(row),
         userMessage: await serializeMessage({ ...saved, attachments: [] }),
         score: evalResult.score,
         passed: evalResult.passed,

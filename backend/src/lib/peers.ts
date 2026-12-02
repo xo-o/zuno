@@ -282,7 +282,7 @@ export async function getChatsOverview(userId: string) {
 
   const activeTutor = resolveTutor(profile.tutorId, profile.tutorVoice);
   const aiItems = aiConvs
-    .filter((row) => row.messages.length > 0 || row.kind === "freetalk")
+    .filter((row) => row.messages.length > 0)
     .map((row) => {
       const rowTutor = row.tutorId ? resolveTutor(row.tutorId) : activeTutor;
       const lastMsg = row.messages[0];

@@ -1275,6 +1275,7 @@ internal fun ChatRouteHost(
         onBack = {
             voiceNoteRecorder.cancel()
             tts.stop()
+            zunoViewModel.discardDraftChat(conversationId)
             onBack()
         },
         onRetryLoad = { zunoViewModel.loadConversation(conversationId) },
@@ -1293,12 +1294,14 @@ internal fun ChatRouteHost(
             if (chat?.pendingText == null) {
                 voiceNoteRecorder.cancel()
                 withMicrophone {
-                    val kind = chat?.conversation?.kind
-                    onStartVoice(
-                        kind == ConversationKind.Lesson || kind == ConversationKind.Roleplay || isHomeFreeTalk,
-                        isHomeFreeTalk,
-                        if (isHomeFreeTalk) null else chatTutor.id,
-                    )
+                    zunoViewModel.ensureConversationPersisted(conversationId) {
+                        val kind = chat?.conversation?.kind
+                        onStartVoice(
+                            kind == ConversationKind.Lesson || kind == ConversationKind.Roleplay || isHomeFreeTalk,
+                            isHomeFreeTalk,
+                            if (isHomeFreeTalk) null else chatTutor.id,
+                        )
+                    }
                 }
             } else {
                 onToast(localizedContext.getString(R.string.chat_still_replying))
