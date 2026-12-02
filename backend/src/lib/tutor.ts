@@ -1473,8 +1473,9 @@ export async function explainMessageStructured(
       .filter(Boolean)
       .join("\n"),
     schema: structuredExplanationSchema,
+    thinking: "low",
     temperature: 0.25,
-    timeoutMs: 20_000,
+    timeoutMs: 35_000,
   });
 
   const plainBullets = structured.patterns

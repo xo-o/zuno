@@ -821,7 +821,8 @@ fun AiFriendExplainSheet(
                 .padding(horizontal = ZunoSpace.s16),
             verticalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
         ) {
-            // Header: "How it works" + optional audio controls (when loaded) + X
+            val hasContent = loaded && (structured != null || (!fallbackText.isNullOrBlank() && !fallbackText.startsWith("Something went wrong")))
+            // Header: "How it works" + X (never truncates in localized languages like Spanish "Cómo funciona")
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
@@ -835,29 +836,29 @@ fun AiFriendExplainSheet(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                ZunoIconButton(
+                    icon = R.drawable.zuno_ic_t_x,
+                    onClick = onDismiss,
+                    style = ZunoIconButtonStyle.Subtle,
+                    size = ZunoIconButtonSize.Small,
+                    tint = ZunoColors.IconPrimary,
+                    contentDescription = stringResource(R.string.common_clear),
+                )
+            }
+            if (hasContent) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (loaded) {
-                        ZunoChip(
-                            label = stringResource(R.string.voice_chip_speed_slow),
-                            leadingIcon = R.drawable.zuno_ic_rotate_ccw_secondary,
-                            onClick = { onListenSlow(sourceText) },
-                        )
-                        ZunoChip(
-                            label = stringResource(R.string.chat_action_listen),
-                            leadingIcon = R.drawable.zuno_ic_volume,
-                            onClick = { onListen(sourceText) },
-                        )
-                    }
-                    ZunoIconButton(
-                        icon = R.drawable.zuno_ic_t_x,
-                        onClick = onDismiss,
-                        style = ZunoIconButtonStyle.Subtle,
-                        size = ZunoIconButtonSize.Small,
-                        tint = ZunoColors.IconPrimary,
-                        contentDescription = stringResource(R.string.common_clear),
+                    ZunoChip(
+                        label = stringResource(R.string.chat_action_listen),
+                        leadingIcon = R.drawable.zuno_ic_volume,
+                        onClick = { onListen(sourceText) },
+                    )
+                    ZunoChip(
+                        label = stringResource(R.string.voice_chip_speed_slow),
+                        leadingIcon = R.drawable.zuno_ic_rotate_ccw_secondary,
+                        onClick = { onListenSlow(sourceText) },
                     )
                 }
             }
