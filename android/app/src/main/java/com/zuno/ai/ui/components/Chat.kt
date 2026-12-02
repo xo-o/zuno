@@ -127,7 +127,7 @@ fun ZunoAssistantBubble(
     listenIcon: Int = R.drawable.zuno_ic_volume,
     listenSlowLabel: String = stringResource(R.string.voice_chip_speed_slow),
     translateLabel: String = stringResource(R.string.aifriend_action_translate),
-    explainLabel: String = stringResource(R.string.chat_action_explain_grammar),
+    explainLabel: String = stringResource(R.string.aifriend_action_explain),
     explainIcon: Int = R.drawable.zuno_ic_sparkles,
     contextNote: String? = null,
     contextNoteAboveSender: Boolean = false,
@@ -283,7 +283,7 @@ fun ZunoAssistantBubble(
                 onListenSlow?.let { ZunoChip(listenSlowLabel, it, leadingIcon = R.drawable.zuno_ic_rotate_ccw_secondary) }
                 onTranslate?.let {
                     ZunoChip(
-                        label = if (translateLoading) "Translating…" else translateLabel,
+                        label = if (translateLoading) stringResource(R.string.aifriend_action_translating) else translateLabel,
                         onClick = { if (!translateLoading) it() },
                         leadingIcon = R.drawable.zuno_ic_languages,
                         selected = translateSelected || translateLoading,

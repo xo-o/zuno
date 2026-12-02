@@ -1004,6 +1004,7 @@
     <string name="aifriend_new_chat">New chat</string>
     <string name="aifriend_today_session">Today · %1$s</string>
     <string name="aifriend_action_translate">Translate</string>
+    <string name="aifriend_action_translating">Translating…</string>
     <string name="aifriend_action_explain">Explain</string>
     <string name="aifriend_action_ideas">Ideas</string>
     <string name="aifriend_rescue_eyebrow">Try saying in %1$s</string>

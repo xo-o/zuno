@@ -164,14 +164,14 @@ fun ZunoIconButton(
     }
 }
 
-/** Compact pill for secondary inline actions (Listen, Explain grammar) and choices ([selected] fills it). */
+/** Compact pill for secondary inline actions (Listen, Translate, Explain) and choices ([selected] fills it). */
 @Composable
 fun ZunoChip(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     @DrawableRes leadingIcon: Int? = null,
-    leadingIconTint: Color? = null,
+    leadingIconTint: Color? = ZunoColors.IconPrimary,
     selected: Boolean = false,
 ) {
     val shape = CircleShape

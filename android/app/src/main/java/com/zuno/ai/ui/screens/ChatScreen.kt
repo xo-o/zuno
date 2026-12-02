@@ -439,7 +439,9 @@ fun ChatScreen(
                                                     )
                                                 }
                                                 null -> {
-                                                    if (message.glossary.isNotEmpty()) {
+                                                    // Glossary phrases are hidden on default target-only turns (`00b`, `00c`, `AF-01 · 1`).
+                                                    // They only reveal on-demand after tapping Translate (`AF-01 · 3`) or on photo/file replies (`AF-09 · 2`).
+                                                    if (message.glossary.isNotEmpty() && (isTranslationRevealed || !message.contextNote.isNullOrBlank())) {
                                                         AiFriendGlossaryCard(
                                                             entries = message.glossary,
                                                             savedNormalizedPhrases = savedNormalizedPhrases,
@@ -486,7 +488,7 @@ fun ChatScreen(
                                     ZunoAssistantBubble(
                                         message = message.text,
                                         translation = message.translation.takeIf { showTranslations },
-                                        glossary = if (isPronCard) emptyList() else message.glossary,
+                                        glossary = emptyList(),
                                         senderLabel = "Zuno",
                                         onListen = if (isPronCard) null else ({ onListen(message.text) }),
                                         onListenSlow = if (isPronCard) null else onListenSlow?.let { slow -> { slow(message.text) } },
@@ -557,11 +559,12 @@ fun ChatScreen(
                                 ZunoAssistantBubble(
                                     message = message.text,
                                     translation = message.translation.takeIf { showTranslations },
-                                    glossary = message.glossary,
+                                    glossary = if (showTranslations || !message.contextNote.isNullOrBlank()) message.glossary else emptyList(),
                                     senderLabel = displaySenderName,
                                     onListen = { onListen(message.text) },
                                     onListenSlow = onListenSlow?.let { slow -> { slow(message.text) } },
                                     onExplain = { onExplain(message) },
+                                    explainLabel = stringResource(R.string.aifriend_action_explain),
                                     onListenGlossary = onListen,
                                     onSaveGlossary = onSaveGlossary,
                                     contextNote = message.contextNote,

@@ -642,6 +642,7 @@
     <string name="aifriend_new_chat">Nuevo chat</string>
     <string name="aifriend_today_session">Hoy · %1$s</string>
     <string name="aifriend_action_translate">Traducir</string>
+    <string name="aifriend_action_translating">Traduciendo…</string>
     <string name="aifriend_action_explain">Explicar</string>
     <string name="aifriend_action_ideas">Ideas</string>
     <string name="aifriend_rescue_eyebrow">Prueba decir en %1$s</string>
@@ -660,6 +661,9 @@
     <string name="aifriend_voice_note_evaluating">Escuchando tu pronunciación…</string>
     <string name="aifriend_voice_note_too_short">Graba un poco más de tiempo</string>
     <string name="aifriend_ideas_loading">Pensando respuestas naturales…</string>
+    <string name="aifriend_empty_title">Chatea con %1$s en %2$s</string>
+    <string name="aifriend_empty_sub">%1$s · Saluda o elige un tema para empezar.</string>
+    <string name="aifriend_topic_starter_prompt">Let’s talk about %1$s.</string>
 
     <!-- Home Free Talk (`02 · Home` 4a, 4b, 4c, 7a, 7b) -->
     <string name="free_talk_empty_title">Pregunta lo que quieras o practica %1$s</string>
