@@ -61,7 +61,6 @@ import com.zuno.ai.data.normalizeVocabPhraseKey
 import com.zuno.ai.avatar.catalog.LocalActiveTutor
 import com.zuno.ai.avatar.model.TutorAvatarProfile
 import com.zuno.ai.ui.components.AiFriendClarificationCard
-import com.zuno.ai.ui.components.AiFriendEmptyState
 import com.zuno.ai.ui.components.AiFriendFeedbackPill
 import com.zuno.ai.ui.components.AiFriendGlossaryCard
 import com.zuno.ai.ui.components.AiFriendPronunciationCard
@@ -181,6 +180,7 @@ fun ChatScreen(
     onWordTapLookup: ((messageId: String, word: String, range: IntRange, sentence: String) -> Unit)? = null,
     onDismissWordLookup: (() -> Unit)? = null,
     onStartPronunciationVoiceNote: ((targetWord: String, cue: String) -> Unit)? = null,
+    onStartVoiceNote: (() -> Unit)? = null,
     onCancelVoiceNoteRecording: (() -> Unit)? = null,
     onSendVoiceNoteRecording: (() -> Unit)? = null,
     onTogglePlayVoiceNote: ((messageId: String, audioUrl: String) -> Unit)? = null,
@@ -222,10 +222,18 @@ fun ChatScreen(
     } else {
         title
     }
-    val effectiveSessionLabel = if (isAiFriendChat) {
-        stringResource(R.string.aifriend_today_session, languageLevelLabel)
-    } else {
-        sessionLabel
+    val effectiveSessionLabel = when {
+        isAiFriendChat && messages.isNullOrEmpty() -> {
+            val trimmed = sessionLabel.trim()
+            if (trimmed.startsWith("Today · ") && trimmed.any { it.isDigit() }) {
+                trimmed
+            } else {
+                val time = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(java.util.Date())
+                "Today · $time"
+            }
+        }
+        isAiFriendChat -> stringResource(R.string.aifriend_today_session, languageLevelLabel)
+        else -> sessionLabel
     }
 
     Box(modifier.fillMaxSize().zunoCanvasBackground()) {
@@ -259,14 +267,6 @@ fun ChatScreen(
                     FreeTalkEmptyState(
                         targetLanguageName = targetLanguageName,
                         nativeLanguageName = nativeLanguageName,
-                    )
-                }
-            } else if (isAiFriendChat && messages.isEmpty() && pendingText == null && pendingVoiceNote == null) {
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    AiFriendEmptyState(
-                        tutor = tutor,
-                        targetLanguageName = targetLanguageName,
-                        onSelectTopic = { prompt -> onSend(prompt) },
                     )
                 }
             } else {
@@ -680,7 +680,7 @@ fun ChatScreen(
                         composerDraft = ""
                         onSaveDraft("")
                     },
-                    onVoice = onStartVoice,
+                    onVoice = if (supportsVoiceNotes && onStartVoiceNote != null) onStartVoiceNote else onStartVoice,
                 )
             }
         }
@@ -1207,7 +1207,7 @@ private fun ComposerFooter(
             } else {
                 null
             },
-            keepVoiceButtonWithSend = isAiFriendChat,
+            keepVoiceButtonWithSend = false,
             inverseSendButton = isAiFriendChat,
             typingAnnotations = validAnnotations,
             activeAnnotation = selectedAnnotation,

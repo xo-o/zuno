@@ -21,11 +21,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,12 +72,15 @@ fun CommunityScreen(
     onRetryLeague: () -> Unit = {},
     onToggleOpenToSpeak: (Boolean) -> Unit,
     onTalkToPartner: (PeerLearner) -> Unit,
+    onInviteToTalk: (PeerLearner) -> Unit = onTalkToPartner,
+    onTogglePartner: (PeerLearner, Boolean) -> Unit = { _, _ -> },
     onInviteClick: () -> Unit,
     onOpenChats: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedMember by remember { mutableStateOf<PeerLearner?>(null) }
 
     Column(
         modifier = modifier
@@ -110,7 +116,8 @@ fun CommunityScreen(
                 partners = partners,
                 onlineLearners = onlineLearners,
                 onToggleOpenToSpeak = onToggleOpenToSpeak,
-                onTalkToPartner = onTalkToPartner,
+                onSelectMember = { selectedMember = it },
+                onChatMember = onTalkToPartner,
                 onInviteClick = onInviteClick,
                 modifier = Modifier.weight(1f),
             )
@@ -121,6 +128,28 @@ fun CommunityScreen(
                 modifier = Modifier.weight(1f),
             )
         }
+    }
+
+    val activeMember = selectedMember?.let { sel ->
+        (partners + onlineLearners).firstOrNull { it.id == sel.id } ?: sel
+    }
+    activeMember?.let { member ->
+        MemberProfileSheet(
+            member = member,
+            onDismiss = { selectedMember = null },
+            onInviteToTalk = {
+                selectedMember = null
+                onInviteToTalk(member)
+            },
+            onSendMessage = {
+                selectedMember = null
+                onTalkToPartner(member)
+            },
+            onTogglePartner = { add ->
+                onTogglePartner(member, add)
+                selectedMember = null
+            },
+        )
     }
 }
 
@@ -134,7 +163,8 @@ private fun PartnersTabBody(
     partners: List<PeerLearner>,
     onlineLearners: List<PeerLearner>,
     onToggleOpenToSpeak: (Boolean) -> Unit,
-    onTalkToPartner: (PeerLearner) -> Unit,
+    onSelectMember: (PeerLearner) -> Unit,
+    onChatMember: (PeerLearner) -> Unit,
     onInviteClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -209,7 +239,8 @@ private fun PartnersTabBody(
                                     if (p.activeLabel.isNotBlank()) append(" · ${p.activeLabel}")
                                 },
                                 onlineDot = p.online,
-                                onTalk = { onTalkToPartner(p) },
+                                onRowClick = { onSelectMember(p) },
+                                onChat = { onChatMember(p) },
                             )
                         }
                     } else {
@@ -269,7 +300,8 @@ private fun PartnersTabBody(
                                     "${learner.languageName} ${learner.level} · ${learner.activeLabel}"
                                 },
                                 onlineDot = learner.online,
-                                onTalk = { onTalkToPartner(learner) },
+                                onRowClick = { onSelectMember(learner) },
+                                onChat = { onChatMember(learner) },
                             )
                         }
                     } else {
@@ -305,12 +337,13 @@ private fun PartnerCardRow(
     name: String,
     subtitle: String,
     onlineDot: Boolean,
-    onTalk: () -> Unit,
+    onRowClick: () -> Unit,
+    onChat: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onTalk)
+            .clickable(role = Role.Button, onClick = onRowClick)
             .padding(horizontal = ZunoSpace.s16, vertical = ZunoSpace.s14),
         horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
         verticalAlignment = Alignment.CenterVertically,
@@ -338,8 +371,8 @@ private fun PartnerCardRow(
             Text(subtitle, style = ZunoType.FootnoteRegular, color = ZunoColors.TextTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         ZunoButton(
-            label = "Talk",
-            onClick = onTalk,
+            label = stringResource(R.string.chats_action_chat),
+            onClick = onChat,
             variant = ZunoButtonVariant.Secondary,
             size = ZunoButtonSize.Small,
         )

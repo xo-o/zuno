@@ -288,7 +288,7 @@
     <string name="voice_muted">You\'re muted</string>
     <string name="voice_thinking">Thinking…</string>
     <string name="voice_tap_to_interrupt">Speak anytime to interrupt</string>
-    <string name="voice_end_call">End call</string>
+    <string name="voice_end_call">End</string>
     <string name="voice_mute">Mute</string>
     <string name="voice_unmute">Unmute</string>
     <string name="voice_show_captions">Show captions</string>
@@ -413,6 +413,8 @@
 
     <!-- AI Friend personas (Chats) -->
     <string name="ai_friend_badge">AI Friend · %1$s</string>
+    <string name="ai_friend_role_level">AI Friend · %1$s</string>
+    <string name="ai_friend_meta_pace_topics">%1$s · %2$s</string>
     <string name="ai_friend_pace_natural">Natural pace</string>
     <string name="ai_friend_pace_slow">Slow pace</string>
     <string name="ai_friend_start_voice_call">Start voice call</string>
@@ -466,6 +468,8 @@
     <string name="member_send_message">Send message</string>
     <string name="member_stats">%1$s · %2$d-day streak · %3$d sessions</string>
     <string name="member_open_status">Open · %1$s %2$s</string>
+    <string name="member_open_status_full">Open to speak · %1$s %2$s</string>
+    <string name="member_interests_line">Interests · %1$s</string>
     <string name="member_menu_view_profile">View profile</string>
     <string name="member_menu_add_partner">Add partner</string>
     <string name="member_menu_partner_added">Partner added</string>
@@ -639,6 +643,8 @@
     <string name="topics_eval_saved_toast">Saved to Vocabulary · %1$s</string>
     <string name="topics_eval_saved_count_toast">Saved to Vocabulary · %1$d phrases</string>
     <string name="lesson_bubble_hint">Hint</string>
+    <string name="lesson_hint_cd">Hint</string>
+    <string name="lesson_type_reply_placeholder">Tap to type a reply…</string>
     <string name="lesson_bubble_reveal">Reveal</string>
     <string name="lesson_bubble_first_word">First word</string>
     <string name="lesson_roleplay_answers">Answers</string>
@@ -919,7 +925,7 @@
     <string name="live_rooms_menu_switch_public">Switch to Public</string>
     <string name="live_rooms_menu_end_all">End room for all</string>
     <string name="live_rooms_zuno_prompt_sender">Zuno · System question</string>
-    <string name="live_rooms_end_btn">End room</string>
+    <string name="live_rooms_end_btn">End</string>
 
     <!-- Live Waveform Pill & Sprint -->
     <string name="voice_pill_speaking">%1$s speaking</string>

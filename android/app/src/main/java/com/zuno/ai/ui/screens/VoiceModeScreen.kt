@@ -114,6 +114,7 @@ import com.zuno.ai.ui.components.ZunoButton
 import com.zuno.ai.ui.components.ZunoButtonSize
 import com.zuno.ai.ui.components.ZunoButtonVariant
 import com.zuno.ai.ui.components.ZunoCallControlsBar
+import com.zuno.ai.ui.components.ZunoTopicCallControlsBar
 import com.zuno.ai.ui.components.ZunoCallTopBar
 import com.zuno.ai.ui.components.ZunoChip
 import com.zuno.ai.ui.components.ZunoCompactTitleTopBar
@@ -324,6 +325,7 @@ fun VoiceModeScreen(
             elapsed = elapsed,
             showAvatars = if (effectiveIsLesson || effectiveAudioOnly) false else captionsOn,
             avatars = topAvatars,
+            showZunoLogo = effectiveAudioOnly && captionsOn,
             onBack = handleExitRequest,
             trailing = {
                 if (menu.isNotEmpty()) {
@@ -503,14 +505,15 @@ private fun PortraitVoiceCallBody(
     val scope = rememberCoroutineScope()
     val tutorSpeaking = status == VoiceCallStatus.Speaking
     val displaySpeakerName = if (isAudioOnly) "Zuno" else tutor.displayName
-    var quietInputOpen by rememberSaveable { mutableStateOf(isQuietMode) }
+    val allowQuietMode = !isAudioOnly
+    var quietInputOpen by rememberSaveable(allowQuietMode) { mutableStateOf(allowQuietMode && isQuietMode) }
     var quietFocusKey by remember { mutableIntStateOf(0) }
     var quietDraft by rememberSaveable { mutableStateOf("") }
     var activeWordLookup by remember { mutableStateOf<ActiveWordLookupUi?>(null) }
 
-    LaunchedEffect(isQuietMode) {
-        quietInputOpen = isQuietMode
-        if (isQuietMode) quietFocusKey++
+    LaunchedEffect(isQuietMode, allowQuietMode) {
+        quietInputOpen = allowQuietMode && isQuietMode
+        if (allowQuietMode && isQuietMode) quietFocusKey++
     }
 
     val displayTurns = remember(turns, tutorLine, userLine) {
@@ -666,13 +669,14 @@ private fun PortraitVoiceCallBody(
                                 }
                             }
 
+                            val effectiveQuietOpen = allowQuietMode && quietInputOpen
                             ZunoTurnPillRow(
-                                state = if (quietInputOpen) TurnPillState.Write else turnPillState,
+                                state = if (effectiveQuietOpen) TurnPillState.Write else turnPillState,
                                 speakerName = displaySpeakerName,
                                 audioLevel = level,
                                 userAudioLevel = userAudioLevel,
                                 onClick = {
-                                    if (quietInputOpen) {
+                                    if (effectiveQuietOpen) {
                                         quietInputOpen = false
                                         onToggleQuietMode?.invoke(false)
                                     } else {
@@ -685,7 +689,7 @@ private fun PortraitVoiceCallBody(
                                 },
                             )
 
-                            if (quietInputOpen) {
+                            if (effectiveQuietOpen) {
                                 LessonInlineComposer(
                                     value = quietDraft,
                                     onValueChange = { quietDraft = it },
@@ -816,16 +820,19 @@ private fun PortraitVoiceCallBody(
             )
         }
 
+        val effectiveQuietOpen = allowQuietMode && quietInputOpen
+        val cameraDisabledByCaptions = !isAudioOnly && captionsOn
         ZunoCallControlsBar(
-            isMuted = isMuted || quietInputOpen,
-            isCameraOn = isCameraOn,
+            isMuted = isMuted || effectiveQuietOpen,
+            isCameraOn = isCameraOn && !captionsOn,
             isSpeakerOn = isSpeakerOn,
             isCaptionsOn = captionsOn,
-            cameraAvailable = !isAudioOnly,
+            cameraAvailable = !isAudioOnly && !captionsOn,
+            allowDisabledCameraClick = isAudioOnly,
             endCallLabel = stringResource(R.string.voice_end_call),
             rightSlotIcon = R.drawable.zuno_ic_captions,
             onToggleMute = {
-                if (quietInputOpen) {
+                if (effectiveQuietOpen) {
                     quietInputOpen = false
                     onToggleQuietMode?.invoke(false)
                 } else {
@@ -835,14 +842,18 @@ private fun PortraitVoiceCallBody(
             onToggleCamera = {
                 if (isAudioOnly) {
                     showAudioOnlyHint = true
-                } else {
+                } else if (!cameraDisabledByCaptions) {
                     onToggleCamera()
                 }
             },
             onEndCall = onEnd,
             onToggleSpeaker = onToggleSpeaker,
             onToggleCaptions = {
-                if (captionsOn && quietInputOpen) {
+                val turningCaptionsOn = !captionsOn
+                if (turningCaptionsOn && isCameraOn && !isAudioOnly) {
+                    onToggleCamera()
+                }
+                if (captionsOn && effectiveQuietOpen) {
                     quietInputOpen = false
                     onToggleQuietMode?.invoke(false)
                 }
@@ -1557,20 +1568,36 @@ private fun LessonAvatarVoiceBody(
             )
         }
 
-        ZunoCallControlsBar(
+        val hintAvailable = audioAlert == null &&
+            rescuePayload?.action != "native_rescue" &&
+            (
+                stageKind in setOf(
+                    LessonStageKind.BuildingBlocks,
+                    LessonStageKind.RegisterRewrite,
+                    LessonStageKind.ActiveRecall,
+                    LessonStageKind.Roleplay,
+                    LessonStageKind.ListeningCheck,
+                    LessonStageKind.LockIn,
+                ) ||
+                    lessonStage?.card is LessonCardUi.ClozeCard ||
+                    lessonStage?.card is LessonCardUi.WordOrderCard ||
+                    lessonStage?.card is LessonCardUi.RegisterRewriteCard ||
+                    lessonStage?.card is LessonCardUi.ScaffoldCard ||
+                    lessonStage?.card is LessonCardUi.ListeningCheckCard ||
+                    lessonStage?.card is LessonCardUi.LockInCard ||
+                    lessonStage?.rescueChips?.any { it == "hint" || it == "first_word" } == true
+                )
+
+        ZunoTopicCallControlsBar(
             isMuted = isMuted,
-            isCameraOn = false,
-            isSpeakerOn = isSpeakerOn,
-            isCaptionsOn = composerOpen,
+            hintAvailable = hintAvailable,
             onToggleMute = onToggleMute,
-            onToggleCamera = {},
             onEndCall = onEnd,
-            onToggleSpeaker = onToggleSpeaker,
-            onToggleCaptions = onToggleComposer,
-            endCallLabel = "End",
-            cameraAvailable = false,
-            rightSlotIcon = R.drawable.zuno_ic_keyboard,
-            rightSlotContentDescription = if (composerOpen) "Hide keyboard" else "Show keyboard",
+            onHintClick = {
+                val action = if (stageKind == LessonStageKind.ActiveRecall) "first_word" else "hint"
+                onLessonAction(action, null)
+            },
+            endCallLabel = stringResource(R.string.voice_end_call),
         )
     }
 }
@@ -1644,18 +1671,20 @@ private fun LessonConversationAndCoach(
                             modifier = turnMod,
                         )
                     } else if (!turn.isUser) {
-                        val actionChips = turn.actions.mapNotNull { actionKey ->
-                            val (label, iconRes, cb) = mapTurnAction(actionKey, turn.id, turn.text, onLessonAction, onSaveLookup)
-                            if (cb != null && label.isNotBlank()) {
-                                BubbleActionChip(
-                                    label = label,
-                                    icon = iconRes,
-                                    onClick = cb,
-                                )
-                            } else {
-                                null
+                        val actionChips = turn.actions
+                            .filterNot { it == "hint" || it == "first_word" }
+                            .mapNotNull { actionKey ->
+                                val (label, iconRes, cb) = mapTurnAction(actionKey, turn.id, turn.text, onLessonAction, onSaveLookup)
+                                if (cb != null && label.isNotBlank()) {
+                                    BubbleActionChip(
+                                        label = label,
+                                        icon = iconRes,
+                                        onClick = cb,
+                                    )
+                                } else {
+                                    null
+                                }
                             }
-                        }
                         val displaySender = if (!turn.isFinal && !turn.senderLabel.contains("Speaking", ignoreCase = true)) {
                             "${turn.senderLabel} · ${stringResource(R.string.voice_status_dot_speaking)}"
                         } else {

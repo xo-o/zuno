@@ -154,6 +154,7 @@ fun ZunoCallTopBar(
     avatars: List<CallAvatarItem>,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    showZunoLogo: Boolean = false,
     trailing: @Composable () -> Unit = {},
 ) {
     Row(
@@ -169,7 +170,40 @@ fun ZunoCallTopBar(
             modifier = Modifier.weight(1f),
             contentAlignment = Alignment.Center,
         ) {
-            if (showAvatars && avatars.isNotEmpty()) {
+            if (showZunoLogo) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ZunoLogoMark(size = 20.dp)
+                    if (elapsed.isNotBlank()) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = sessionLabel,
+                                style = ZunoType.BodyMediumStrong,
+                                color = ZunoColors.TextPrimary,
+                                maxLines = 1,
+                            )
+                            Text(
+                                text = "· $elapsed",
+                                style = ZunoType.FootnoteRegular,
+                                color = ZunoColors.TextSecondary,
+                                maxLines = 1,
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = sessionLabel,
+                            style = ZunoType.BodyMediumStrong,
+                            color = ZunoColors.TextPrimary,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            } else if (showAvatars && avatars.isNotEmpty()) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
                     verticalAlignment = Alignment.CenterVertically,

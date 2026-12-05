@@ -170,13 +170,22 @@ class HomeScreensUiTest {
         throw AssertionError("Timed out waiting for '$expected'. Visible texts: $texts")
     }
 
-    private fun tapText(label: String) {
-        val root = instrumentation.uiAutomation.rootInActiveWindow
-            ?: throw AssertionError("No active window")
-        val target = findNodeByText(root, label)
-            ?: throw AssertionError("No node found for '$label'")
+    private fun tapText(label: String, timeoutMs: Long = 5_000L) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        var root: AccessibilityNodeInfo? = null
+        var target: AccessibilityNodeInfo? = null
+        while (System.currentTimeMillis() < deadline) {
+            root = instrumentation.uiAutomation.rootInActiveWindow
+            if (root != null) {
+                target = findNodeByText(root, label)
+                if (target != null) break
+            }
+            Thread.sleep(100)
+        }
+        if (root == null) throw AssertionError("No active window")
+        val found = target ?: throw AssertionError("No node found for '$label'")
         val rect = Rect()
-        target.getBoundsInScreen(rect)
+        found.getBoundsInScreen(rect)
         val x = rect.centerX().toFloat()
         val y = rect.centerY().toFloat()
         val downTime = SystemClock.uptimeMillis()
@@ -392,7 +401,26 @@ class HomeScreensUiTest {
                                 languageName = "Spanish",
                                 level = "B1",
                                 openToSpeak = true,
-                                partners = emptyList(),
+                                partners = listOf(
+                                    com.zuno.ai.data.PeerLearner(
+                                        id = "p1",
+                                        name = "Lucía M.",
+                                        shortName = "Lucía",
+                                        initial = "L",
+                                        imageUrl = null,
+                                        language = "es",
+                                        languageName = "Spanish",
+                                        level = "B1",
+                                        nativeLanguage = "English",
+                                        streakDays = 14,
+                                        sessionsCount = 24,
+                                        interests = listOf("Travel"),
+                                        openToSpeak = true,
+                                        online = true,
+                                        isPartner = true,
+                                        activeLabel = "Open to speak",
+                                    ),
+                                ),
                                 onlineLearners = emptyList(),
                                 league = Loadable(sampleLeague),
                                 onToggleOpenToSpeak = {},
@@ -608,6 +636,7 @@ class HomeScreensUiTest {
                                     onRemoveAttachment = {},
                                     onRetryAttachment = {},
                                     onOpenAttachment = {},
+                                    isHomeFreeTalk = true,
                                     levelLabel = "B1",
                                     modifier = Modifier.fillMaxSize(),
                                 )
@@ -621,7 +650,7 @@ class HomeScreensUiTest {
             waitForText("22")
             waitForText("Spanish · B1")
             waitForText("Hold the glow to talk")
-            waitForText("Hola Noah, ¿qué practicamos hoy?")
+            waitForText("Hey Noah, ask or practice anything")
             waitForText("Type instead")
             saveScreenshot(scenario, "01_home_active")
 
@@ -643,12 +672,12 @@ class HomeScreensUiTest {
             waitForText("Recent sessions")
             waitForText("Café en Madrid")
             waitForText("Settings")
-            waitForText("New chat")
+            waitForText("New Free Talk")
             saveScreenshot(scenario, "02_home_sidebar_drawer")
             tapText("Chats")
             Thread.sleep(350)
             assertTrue("Expected Chats drawer item to navigate to Chats", chatsOpenedCount == 1)
-            waitForText("Hola Noah, ¿qué practicamos hoy?")
+            waitForText("Hey Noah, ask or practice anything")
 
             // 3. Home · 8 · Mic Blocked → Dialog
             showMicDialog = true
@@ -672,16 +701,18 @@ class HomeScreensUiTest {
             saveScreenshot(scenario, "05a_voice_connecting")
 
             stage = "voice_listening"
-            waitForText("Free talk · 00:", substring = true)
+            waitForText("Free talk")
+            waitForText("· 00:", substring = true)
             waitForText("Listening…")
             Thread.sleep(950)
             saveScreenshot(scenario, "05b_voice_listening")
 
             stage = "voice"
-            waitForText("Free talk · 00:", substring = true)
+            waitForText("Free talk")
+            waitForText("· 00:", substring = true)
             waitForText("ZunoAI")
             waitForText("Speak anytime to interrupt")
-            waitForText("End call")
+            waitForText("End")
             waitForText("Show captions")
             Thread.sleep(950) // allow smooth Horizon transition to complete
             saveScreenshot(scenario, "05_voice_no_captions")
@@ -693,16 +724,17 @@ class HomeScreensUiTest {
 
             // 6. Home · 7 · Speaking — Captions
             tapText("Show captions")
-            waitForText("Sofía · Free talk")
+            waitForText("Zuno")
+            waitForText("Zuno · Free talk")
             waitForText("¿Qué vas a pedir?", substring = true)
             waitForText("Translate")
             waitForText("0.75×")
-            waitForText("Sofía speaking")
+            waitForText("Zuno speaking")
             waitForText("Speak to interrupt", substring = true)
-            waitForText("Free talk · Spanish B1")
-            waitForText("Answers")
-            waitForText("Switch topic")
-            waitForText("Questions")
+            // Verify no mid-call write mode on Home Free Talk
+            val captionTexts = mutableListOf<String>()
+            collectTexts(instrumentation.uiAutomation.rootInActiveWindow, captionTexts)
+            assertTrue("Home Free Talk must have no mid-call Write mode", captionTexts.none { it == "Write mode" })
             saveScreenshot(scenario, "06_voice_captions")
 
             tapText("0.75×")
@@ -710,7 +742,7 @@ class HomeScreensUiTest {
 
             // 7. Home · 4 · Send → Free Talk
             stage = "free_talk"
-            waitForText("Sofía")
+            waitForText("Zuno")
             waitForText("Pedir un café · B1")
             waitForText("New Free Talk · Just now")
             waitForText("Un café con leche para llevar, por favor.")
@@ -758,7 +790,19 @@ class HomeScreensUiTest {
             stage = "community"
             waitForText("Community")
             waitForText("Your partners")
+            waitForText("Lucía M.")
+            waitForText("Chat")
+            val communityTexts = mutableListOf<String>()
+            collectTexts(instrumentation.uiAutomation.rootInActiveWindow, communityTexts)
+            assertTrue("Community partner row must show Chat, not Talk", communityTexts.none { it == "Talk" })
             saveScreenshot(scenario, "11_community_partners")
+            // Tapping learner row opens MemberProfileSheet
+            tapText("Lucía M.")
+            waitForText("Open to speak · Spanish B1")
+            waitForText("Talk")
+            waitForText("Message")
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            waitForText("League")
             tapText("League")
             waitForText("Your rank · #4")
             waitForText("Standings")
@@ -924,7 +968,7 @@ class HomeScreensUiTest {
             }
 
             // 1. Open drawer from Home, verify Chats + 2 unread, verify Free Talk stays on Home
-            waitForText("Hola Noah, ¿qué practicamos hoy?")
+            waitForText("Hey Noah, ask or practice anything")
             tapText("Open navigation menu")
             waitForText("Live & social")
             waitForText("Chats")
@@ -933,7 +977,7 @@ class HomeScreensUiTest {
             tapText("Free Talk")
             Thread.sleep(400)
             assertTrue("Expected Free Talk to stay on Home", destination == "home")
-            waitForText("Hola Noah, ¿qué practicamos hoy?")
+            waitForText("Hey Noah, ask or practice anything")
 
             // 2. Re-open drawer, tap Chats -> navigates to ChatsScreen -> Back to Home
             tapText("Open navigation menu")
@@ -945,26 +989,26 @@ class HomeScreensUiTest {
             assertTrue("Expected navigation to ChatsScreen", destination == "chats")
 
             tapText("Back")
-            waitForText("Hola Noah, ¿qué practicamos hoy?")
+            waitForText("Hey Noah, ask or practice anything")
             assertTrue("Expected Back to return to Home", destination == "home")
 
-            // 3. Re-open drawer, tap + New chat -> opens directly in VoiceModeScreen -> End back to Home
+            // 3. Re-open drawer, tap + New Free Talk -> opens directly in VoiceModeScreen -> End back to Home
             tapText("Open navigation menu")
-            waitForText("New chat")
-            tapText("New chat")
-            waitForText("End call")
+            waitForText("New Free Talk")
+            tapText("New Free Talk")
+            waitForText("End")
             assertTrue("Expected New chat from drawer to open voice/video mode", destination == "voice_new")
-            tapText("End call")
-            waitForText("Hola Noah, ¿qué practicamos hoy?")
+            tapText("End")
+            waitForText("Hey Noah, ask or practice anything")
 
             // 4. Re-open drawer, tap recent session -> resumes directly in VoiceModeScreen -> Back arrow ends call
             tapText("Open navigation menu")
             waitForText("Café en Madrid")
             tapText("Café en Madrid")
-            waitForText("End call")
+            waitForText("End")
             assertTrue("Expected Resume from sidebar to open voice/video mode", destination == "voice_resume")
             tapText("Back")
-            waitForText("Hola Noah, ¿qué practicamos hoy?")
+            waitForText("Hey Noah, ask or practice anything")
             assertTrue("Expected Back arrow in VoiceModeScreen to end call and return to Home", destination == "home")
         }
     }

@@ -310,7 +310,7 @@
     <string name="topics_search_placeholder">Buscar nos meus tópicos…</string>
     <string name="topics_add_sheet_title">Adicionar tópico</string>
     <string name="topics_add_create_title">Criar um novo tópico</string>
-    <string name="topics_add_create_sub">Converse com a Sofía e envie notas ou PDFs</string>
+    <string name="topics_add_create_sub">Converse com o Zuno e envie notas ou PDFs</string>
     <string name="topics_add_find_title">Encontrar tópicos da comunidade</string>
     <string name="topics_add_find_sub">Navegue por categoria e adicione trilhas</string>
     <string name="topics_explore_title">Explorar tópicos</string>
@@ -320,7 +320,7 @@
     <string name="topics_official_badge">Zuno Oficial</string>
     <string name="topics_learners_count">%1$d alunos</string>
     <string name="topics_browse_empty_title">Nenhum tópico para “%1$s”</string>
-    <string name="topics_browse_empty_body">Crie um tópico personalizado com a Sofía.</string>
+    <string name="topics_browse_empty_body">Crie um tópico personalizado com o Zuno.</string>
     <string name="topics_create_query_cta">Criar “%1$s”</string>
     <string name="topics_cat_all">Todos</string>
     <string name="topics_cat_travel">Viagem</string>
@@ -336,7 +336,7 @@
     <string name="topics_preview_syllabus">Conteúdo · %1$d lições</string>
     <string name="topics_preview_row_badge">Prévia</string>
     <string name="topics_builder_title">Novo tópico</string>
-    <string name="topics_builder_sender">Sofía · Criadora de tópicos</string>
+    <string name="topics_builder_sender">Zuno · Criador de tópicos</string>
     <string name="topics_builder_greeting">Oi! Sobre o que será seu novo tópico? Você pode anexar notas ou PDFs a qualquer momento.</string>
     <string name="topics_builder_greeting_named">Oi, %1$s! Sobre o que será seu novo tópico? Você pode anexar notas ou PDFs a qualquer momento.</string>
     <string name="topics_builder_placeholder">Descreva seu tópico ou anexe notas…</string>
@@ -379,7 +379,7 @@
     <string name="roleplays_community_header">CENÁRIOS DA COMUNIDADE</string>
     <string name="roleplays_practiced_count">%1$d práticas</string>
     <string name="roleplays_browse_empty_title">Nenhum cenário para “%1$s”</string>
-    <string name="roleplays_browse_empty_body">Monte exatamente essa cena com a Sofía em segundos.</string>
+    <string name="roleplays_browse_empty_body">Monte exatamente essa cena com o Zuno em segundos.</string>
     <string name="roleplays_cat_housing">Moradia</string>
     <string name="roleplays_cat_health">Saúde</string>
     <string name="roleplays_cat_social">Social</string>
@@ -388,18 +388,18 @@
     <string name="roleplays_preview_created_by_zuno">Criado pelo Zuno · %1$s</string>
     <string name="roleplays_preview_scenario_label">CENÁRIO</string>
     <string name="roleplays_preview_your_role">Seu papel</string>
-    <string name="roleplays_preview_sofia_role">Papel da Sofía</string>
+    <string name="roleplays_preview_sofia_role">Papel do Zuno</string>
     <string name="roleplays_preview_start_cta">Iniciar roleplay ao vivo</string>
     <string name="roleplays_preview_save_cta">Salvar</string>
     <string name="roleplays_preview_saved_cta">Salvo</string>
     <string name="roleplays_builder_title">Novo roleplay</string>
-    <string name="roleplays_builder_sender">Sofía · Criadora de roleplay</string>
+    <string name="roleplays_builder_sender">Zuno · Criador de roleplay</string>
     <string name="roleplays_builder_greeting">Oi! Que tipo de cena você quer praticar? Anexe vagas, cardápios ou notas quando quiser.</string>
     <string name="roleplays_builder_greeting_named">Oi, %1$s! Que tipo de cena você quer praticar? Anexe vagas, cardápios ou notas quando quiser.</string>
     <string name="roleplays_builder_placeholder">Descreva a cena ou os papéis…</string>
     <string name="roleplays_builder_refine_placeholder">Ajuste papéis, tom ou anexe contexto…</string>
     <string name="roleplays_draft_eyebrow">RASCUNHO DE ROLEPLAY</string>
-    <string name="roleplays_draft_roles_line">Você: %1$s · Sofía: %2$s</string>
+    <string name="roleplays_draft_roles_line">Você: %1$s · Zuno: %2$s</string>
     <string name="roleplays_draft_create">Criar roleplay</string>
     <string name="roleplays_chip_interview">Entrevista em startup</string>
     <string name="roleplays_chip_flat">Alugar apartamento</string>
@@ -660,4 +660,10 @@
     <string name="aifriend_voice_note_evaluating">Ouvindo sua pronúncia…</string>
     <string name="aifriend_voice_note_too_short">Grave um pouco mais de tempo</string>
     <string name="aifriend_ideas_loading">Carregando ideias…</string>
+    <string name="ai_friend_role_level">Amigo IA · %1$s</string>
+    <string name="ai_friend_meta_pace_topics">%1$s · %2$s</string>
+    <string name="member_open_status_full">Disponível para falar · %1$s %2$s</string>
+    <string name="member_interests_line">Interesses · %1$s</string>
+    <string name="lesson_hint_cd">Dica</string>
+    <string name="lesson_type_reply_placeholder">Toque para digitar uma resposta…</string>
 </resources>

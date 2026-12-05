@@ -140,7 +140,6 @@ fun VocabularyScreen(
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
     var addPrefill by rememberSaveable { mutableStateOf("") }
     var selectedPhrase by remember { mutableStateOf<VocabPhrase?>(null) }
-    var editingPhrase by remember { mutableStateOf<VocabPhrase?>(null) }
 
     val fallbackItems = remember(extraSavedPhrases) {
         mutableStateListOf<VocabPhrase>().apply {
@@ -330,7 +329,7 @@ fun VocabularyScreen(
                                         color = ZunoColors.TextPrimary,
                                     )
                                     Text(
-                                        text = stringResource(R.string.vocab_hero_sub, activeTutor.displayName),
+                                        text = stringResource(R.string.vocab_hero_sub, "Zuno"),
                                         style = ZunoType.BodySmall,
                                         color = ZunoColors.TextSecondary,
                                     )
@@ -352,7 +351,7 @@ fun VocabularyScreen(
                                         color = ZunoColors.TextPrimary,
                                     )
                                     Text(
-                                        text = stringResource(R.string.vocab_caught_up_sub, activeTutor.displayName),
+                                        text = stringResource(R.string.vocab_caught_up_sub, "Zuno"),
                                         style = ZunoType.BodySmall,
                                         color = ZunoColors.TextSecondary,
                                     )
@@ -614,143 +613,144 @@ fun VocabularyScreen(
 
     // `11.14 · Vocabulary — Phrase Detail Sheet` (`2985:12783`)
     selectedPhrase?.let { item ->
-        ZunoSheet(
-            onDismiss = { selectedPhrase = null },
-            title = stringResource(R.string.vocab_detail_title),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = ZunoSpace.s12),
-                verticalArrangement = Arrangement.spacedBy(ZunoSpace.s14),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s4)) {
-                    Text(item.phrase, style = ZunoType.TitleLarge, color = ZunoColors.TextPrimary)
-                    Text(item.translation, style = ZunoType.BodyMedium, color = ZunoColors.TextSecondary)
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8)) {
-                    ZunoChip(
-                        label = "${item.intervalLabel} · ${item.streak} streak",
-                        selected = true,
-                        onClick = {},
-                    )
-                    ZunoChip(
-                        label = item.source,
-                        onClick = {},
-                    )
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8)) {
-                    ZunoChip(
-                        label = stringResource(R.string.voice_chip_listen),
-                        leadingIcon = R.drawable.zuno_ic_t_volume,
-                        onClick = { onSpeakPhrase(item.phrase) },
-                    )
-                    ZunoChip(
-                        label = stringResource(R.string.voice_chip_speed_slow),
-                        leadingIcon = R.drawable.zuno_ic_rotate_ccw_secondary,
-                        onClick = { onSlowSpeakPhrase(item.phrase) },
-                    )
-                }
-
-                val example = item.exampleSentence ?: item.contextNote
-                if (!example.isNullOrBlank()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .zunoGlassSubtle(RoundedCornerShape(ZunoRadius.xl))
-                            .padding(ZunoSpace.s14),
-                        verticalArrangement = Arrangement.spacedBy(ZunoSpace.s4),
-                    ) {
-                        Text(stringResource(R.string.vocab_example_eyebrow), style = ZunoType.Micro, color = ZunoColors.TextTertiary)
-                        Text(example, style = ZunoType.BodyMediumStrong, color = ZunoColors.TextPrimary)
-                        item.exampleTranslation?.takeIf { it.isNotBlank() }?.let { tr ->
-                            Text(tr, style = ZunoType.FootnoteRegular, color = ZunoColors.TextSecondary)
-                        }
-                    }
-                }
-
-                ZunoButton(
-                    label = stringResource(R.string.vocab_practice_with_zuno),
-                    onClick = {
-                        selectedPhrase = null
-                        onPracticePhrase(item)
-                    },
-                    leadingIcon = R.drawable.zuno_ic_t_video,
-                    leadingIconTint = ZunoColors.IconOnInverse,
-                    size = ZunoButtonSize.Large,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s10),
-                ) {
-                    ZunoButton(
-                        label = stringResource(R.string.vocab_edit_btn),
-                        onClick = {
-                            selectedPhrase = null
-                            editingPhrase = item
-                        },
-                        variant = ZunoButtonVariant.Secondary,
-                        leadingIcon = R.drawable.zuno_ic_t_pencil,
-                        size = ZunoButtonSize.Medium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    ZunoButton(
-                        label = stringResource(R.string.topics_menu_remove),
-                        onClick = {
-                            selectedPhrase = null
-                            if (liveLib != null) {
-                                onDeletePhrase(item.id)
-                            } else {
-                                fallbackItems.removeAll { it.id == item.id }
-                            }
-                        },
-                        variant = ZunoButtonVariant.Secondary,
-                        leadingIcon = R.drawable.zuno_ic_t_trash,
-                        leadingIconTint = ZunoColors.IconDanger,
-                        size = ZunoButtonSize.Medium,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
-    }
-
-    editingPhrase?.let { item ->
+        var isEditingSelected by remember(item.id) { mutableStateOf(false) }
         var editText by rememberSaveable(item.id) { mutableStateOf(item.phrase) }
         var editMeaning by rememberSaveable(item.id) { mutableStateOf(item.translation) }
         var editContext by rememberSaveable(item.id) { mutableStateOf(item.contextNote.orEmpty()) }
-        ZunoSheet(onDismiss = { editingPhrase = null }, title = stringResource(R.string.vocab_edit_title)) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = ZunoSpace.s12),
-                verticalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
-            ) {
-                ZunoTextField(value = editText, onValueChange = { editText = it }, label = stringResource(R.string.vocab_phrase_in_lang, languageName))
-                ZunoTextField(value = editMeaning, onValueChange = { editMeaning = it }, label = stringResource(R.string.vocab_meaning_label))
-                ZunoTextField(value = editContext, onValueChange = { editContext = it }, label = stringResource(R.string.vocab_context_optional))
-                ZunoButton(
-                    label = stringResource(R.string.common_save),
-                    onClick = {
-                        if (editText.isNotBlank() && editMeaning.isNotBlank()) {
-                            if (liveLib != null) {
-                                onUpdatePhrase(item.id, editText.trim(), editMeaning.trim(), editContext.trim().ifBlank { null })
-                            } else {
-                                val idx = fallbackItems.indexOfFirst { it.id == item.id }
-                                if (idx >= 0) {
-                                    fallbackItems[idx] = item.copy(
-                                        phrase = editText.trim(),
-                                        translation = editMeaning.trim(),
-                                        contextNote = editContext.trim().ifBlank { null },
-                                    )
+        ZunoSheet(
+            onDismiss = { selectedPhrase = null },
+            title = stringResource(if (isEditingSelected) R.string.vocab_edit_title else R.string.vocab_detail_title),
+        ) {
+            if (isEditingSelected) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = ZunoSpace.s12),
+                    verticalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
+                ) {
+                    ZunoTextField(value = editText, onValueChange = { editText = it }, label = stringResource(R.string.vocab_phrase_in_lang, languageName))
+                    ZunoTextField(value = editMeaning, onValueChange = { editMeaning = it }, label = stringResource(R.string.vocab_meaning_label))
+                    ZunoTextField(value = editContext, onValueChange = { editContext = it }, label = stringResource(R.string.vocab_context_optional))
+                    ZunoButton(
+                        label = stringResource(R.string.common_save),
+                        onClick = {
+                            if (editText.isNotBlank() && editMeaning.isNotBlank()) {
+                                if (liveLib != null) {
+                                    onUpdatePhrase(item.id, editText.trim(), editMeaning.trim(), editContext.trim().ifBlank { null })
+                                } else {
+                                    val idx = fallbackItems.indexOfFirst { it.id == item.id }
+                                    if (idx >= 0) {
+                                        fallbackItems[idx] = item.copy(
+                                            phrase = editText.trim(),
+                                            translation = editMeaning.trim(),
+                                            contextNote = editContext.trim().ifBlank { null },
+                                        )
+                                    }
                                 }
+                                selectedPhrase = null
                             }
-                            editingPhrase = null
+                        },
+                        size = ZunoButtonSize.Large,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = ZunoSpace.s12),
+                    verticalArrangement = Arrangement.spacedBy(ZunoSpace.s14),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s4)) {
+                        Text(item.phrase, style = ZunoType.TitleLarge, color = ZunoColors.TextPrimary)
+                        Text(item.translation, style = ZunoType.BodyMedium, color = ZunoColors.TextSecondary)
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8)) {
+                        ZunoChip(
+                            label = "${item.intervalLabel} · ${item.streak} streak",
+                            selected = true,
+                            onClick = {},
+                        )
+                        ZunoChip(
+                            label = item.source,
+                            onClick = {},
+                        )
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8)) {
+                        ZunoChip(
+                            label = stringResource(R.string.voice_chip_listen),
+                            leadingIcon = R.drawable.zuno_ic_t_volume,
+                            onClick = { onSpeakPhrase(item.phrase) },
+                        )
+                        ZunoChip(
+                            label = stringResource(R.string.voice_chip_speed_slow),
+                            leadingIcon = R.drawable.zuno_ic_rotate_ccw_secondary,
+                            onClick = { onSlowSpeakPhrase(item.phrase) },
+                        )
+                    }
+
+                    val example = item.exampleSentence ?: item.contextNote
+                    if (!example.isNullOrBlank()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .zunoGlassSubtle(RoundedCornerShape(ZunoRadius.xl))
+                                .padding(ZunoSpace.s14),
+                            verticalArrangement = Arrangement.spacedBy(ZunoSpace.s4),
+                        ) {
+                            Text(stringResource(R.string.vocab_example_eyebrow), style = ZunoType.Micro, color = ZunoColors.TextTertiary)
+                            Text(example, style = ZunoType.BodyMediumStrong, color = ZunoColors.TextPrimary)
+                            item.exampleTranslation?.takeIf { it.isNotBlank() }?.let { tr ->
+                                Text(tr, style = ZunoType.FootnoteRegular, color = ZunoColors.TextSecondary)
+                            }
                         }
-                    },
-                    size = ZunoButtonSize.Large,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                    }
+
+                    ZunoButton(
+                        label = stringResource(R.string.vocab_practice_with_zuno),
+                        onClick = {
+                            selectedPhrase = null
+                            onPracticePhrase(item)
+                        },
+                        leadingIcon = R.drawable.zuno_ic_t_video,
+                        leadingIconTint = ZunoColors.IconOnInverse,
+                        size = ZunoButtonSize.Large,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s10),
+                    ) {
+                        ZunoButton(
+                            label = stringResource(R.string.vocab_edit_btn),
+                            onClick = {
+                                editText = item.phrase
+                                editMeaning = item.translation
+                                editContext = item.contextNote.orEmpty()
+                                isEditingSelected = true
+                            },
+                            variant = ZunoButtonVariant.Secondary,
+                            leadingIcon = R.drawable.zuno_ic_t_pencil,
+                            size = ZunoButtonSize.Medium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        ZunoButton(
+                            label = stringResource(R.string.topics_menu_remove),
+                            onClick = {
+                                selectedPhrase = null
+                                if (liveLib != null) {
+                                    onDeletePhrase(item.id)
+                                } else {
+                                    fallbackItems.removeAll { it.id == item.id }
+                                }
+                            },
+                            variant = ZunoButtonVariant.Secondary,
+                            leadingIcon = R.drawable.zuno_ic_t_trash,
+                            leadingIconTint = ZunoColors.IconDanger,
+                            size = ZunoButtonSize.Medium,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
             }
         }
     }
@@ -837,8 +837,9 @@ fun VocabularySprintScreen(
         ZunoCallTopBar(
             sessionLabel = stringResource(R.string.call_voice_label),
             elapsed = elapsed,
-            showAvatars = captionsOn,
-            avatars = listOf(CallAvatarItem(tutor.displayName.take(1), tutor = tutor)),
+            showAvatars = false,
+            avatars = emptyList(),
+            showZunoLogo = captionsOn,
             onBack = onBack,
             trailing = { Spacer(Modifier.size(44.dp)) },
         )
@@ -876,7 +877,7 @@ fun VocabularySprintScreen(
                     if (!revealed && matchedInterval == null) {
                         ZunoAssistantBubble(
                             message = cueText,
-                            senderLabel = "${tutor.displayName} · Recall cue",
+                            senderLabel = "Zuno · Recall cue",
                             onListen = { showHint = true },
                             listenLabel = stringResource(R.string.lesson_bubble_first_word),
                             listenIcon = R.drawable.zuno_ic_sparkles,
@@ -890,7 +891,7 @@ fun VocabularySprintScreen(
                     } else if (matchedInterval != null) {
                         ZunoAssistantBubble(
                             message = cueText,
-                            senderLabel = "${tutor.displayName} · Recall cue",
+                            senderLabel = "Zuno · Recall cue",
                             onListen = { onSpeakPhrase(current.phrase) },
                             listenLabel = stringResource(R.string.voice_chip_listen),
                             listenIcon = R.drawable.zuno_ic_t_volume,
@@ -910,7 +911,7 @@ fun VocabularySprintScreen(
                         ZunoAssistantBubble(
                             message = current.phrase,
                             translation = current.translation,
-                            senderLabel = "${tutor.displayName} · Coach",
+                            senderLabel = "Zuno · Coach",
                             onListen = { onSpeakPhrase(current.phrase) },
                             listenLabel = stringResource(R.string.voice_chip_listen),
                             listenIcon = R.drawable.zuno_ic_t_volume,
@@ -938,7 +939,7 @@ fun VocabularySprintScreen(
 
                 ZunoTurnPillRow(
                     state = sprintPillState,
-                    speakerName = tutor.displayName,
+                    speakerName = "Zuno",
                     audioLevel = { if (isSpeaking) 0.55f else 0.12f },
                     userAudioLevel = { 0.12f },
                     onClick = if (sprintPillState == TurnPillState.Muted) {

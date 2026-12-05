@@ -676,4 +676,10 @@
     <string name="free_talk_saved_to">Guardado en Charla libre</string>
     <string name="free_talk_saved_to_phrases">Guardado en Charla libre · %1$d frases</string>
     <string name="free_talk_save_word">Guardar “%1$s”</string>
+    <string name="ai_friend_role_level">Amigo IA · %1$s</string>
+    <string name="ai_friend_meta_pace_topics">%1$s · %2$s</string>
+    <string name="member_open_status_full">Disponible para hablar · %1$s %2$s</string>
+    <string name="member_interests_line">Intereses · %1$s</string>
+    <string name="lesson_hint_cd">Pista</string>
+    <string name="lesson_type_reply_placeholder">Toca para escribir una respuesta…</string>
 </resources>

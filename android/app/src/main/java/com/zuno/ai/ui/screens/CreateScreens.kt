@@ -1145,7 +1145,9 @@ private fun RoleplayDetailsSheet(
     }
 }
 
-// ── Roleplays · 17 · Roleplay Settings (`7249:12833`) ───────────────────────
+// ── Roleplays · 3c / 17 · Roleplay Settings (`3008:13950`, `7249:12833`) ──────
+
+private val RoleplayCategories = listOf("travel", "food", "work", "housing", "health", "social")
 
 @Composable
 fun RoleplaySettingsScreen(
@@ -1159,13 +1161,14 @@ fun RoleplaySettingsScreen(
     onCopyLink: (String) -> Unit,
     onStartLive: (Roleplay) -> Unit = {},
     onUpdateTitle: (String) -> Unit = {},
+    onUpdateCategory: (String) -> Unit = {},
     onUpdateUserRole: (String) -> Unit = {},
     onUpdateAiRole: (String) -> Unit = {},
     onDelete: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val tutorName = LocalActiveTutor.current.displayName
     var editField by rememberSaveable { mutableStateOf<String?>(null) }
+    var pickingCategory by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -1244,7 +1247,7 @@ fun RoleplaySettingsScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "You: ${roleplay.userRole} · $tutorName: ${roleplay.aiRole}",
+                        text = "You: ${roleplay.userRole} · Zuno: ${roleplay.aiRole}",
                         style = ZunoType.FootnoteRegular,
                         color = ZunoColors.TextSecondary,
                         maxLines = 1,
@@ -1263,6 +1266,14 @@ fun RoleplaySettingsScreen(
                     onClick = { if (!busy) editField = "title" },
                 )
                 ZunoSettingsRow(
+                    title = stringResource(R.string.settings_details_category_label),
+                    icon = R.drawable.zuno_ic_layout_grid,
+                    value = roleplayCategoryLabel(roleplay.category),
+                    showChevron = true,
+                    showDivider = true,
+                    onClick = { if (!busy) pickingCategory = true },
+                )
+                ZunoSettingsRow(
                     title = stringResource(R.string.settings_details_your_role_label),
                     icon = R.drawable.zuno_ic_user_circle,
                     value = roleplay.userRole,
@@ -1271,7 +1282,7 @@ fun RoleplaySettingsScreen(
                     onClick = { if (!busy) editField = "userRole" },
                 )
                 ZunoSettingsRow(
-                    title = stringResource(R.string.settings_details_tutor_role_label, tutorName),
+                    title = stringResource(R.string.settings_details_tutor_role_label, "Zuno"),
                     icon = R.drawable.zuno_ic_t_sparkles,
                     value = roleplay.aiRole,
                     showChevron = true,
@@ -1362,7 +1373,7 @@ fun RoleplaySettingsScreen(
     if (editField != null && roleplay != null) {
         val (dialogTitle, initialVal) = when (editField) {
             "userRole" -> stringResource(R.string.settings_details_your_role_label) to roleplay.userRole
-            "aiRole" -> stringResource(R.string.settings_details_tutor_role_label, tutorName) to roleplay.aiRole
+            "aiRole" -> stringResource(R.string.settings_details_tutor_role_label, "Zuno") to roleplay.aiRole
             else -> stringResource(R.string.settings_details_title_label) to roleplay.title
         }
         ZunoInputDialog(
@@ -1381,6 +1392,20 @@ fun RoleplaySettingsScreen(
                 }
             },
             onDismiss = { editField = null },
+        )
+    }
+
+    if (pickingCategory && roleplay != null) {
+        ZunoOptionSheet(
+            title = stringResource(R.string.settings_details_category_label),
+            options = RoleplayCategories,
+            selected = roleplay.category,
+            label = { roleplayCategoryLabel(it) },
+            onSelect = { chosen ->
+                pickingCategory = false
+                if (chosen != roleplay.category) onUpdateCategory(chosen)
+            },
+            onDismiss = { pickingCategory = false },
         )
     }
 }

@@ -1272,15 +1272,22 @@ fun ActiveLiveRoomScreen(
 
         ZunoCallControlsBar(
             isMuted = isMuted,
-            isCameraOn = isCameraOn,
+            isCameraOn = isCameraOn && !captionsOn,
             isSpeakerOn = isSpeakerOn,
             isCaptionsOn = captionsOn,
+            cameraAvailable = !captionsOn,
             endCallLabel = stringResource(R.string.live_rooms_end_btn),
             onToggleMute = onToggleMute,
-            onToggleCamera = onToggleCamera,
+            onToggleCamera = { if (!captionsOn) onToggleCamera() },
             onEndCall = onEndRoom,
             onToggleSpeaker = onToggleSpeaker,
-            onToggleCaptions = { captionsOn = !captionsOn },
+            onToggleCaptions = {
+                val turningCaptionsOn = !captionsOn
+                if (turningCaptionsOn && isCameraOn) {
+                    onToggleCamera()
+                }
+                captionsOn = !captionsOn
+            },
         )
     }
 }
@@ -1309,6 +1316,25 @@ private fun LiveRoomGridTile(
         if (videoTrack != null) {
             LiveKitVideoFeed(room = room, videoTrack = videoTrack, mirror = true, modifier = Modifier.fillMaxSize())
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(90.dp).background(scrim))
+        } else {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .then(
+                        if (member.isYou && !isMuted) {
+                            Modifier.border(1.5.dp, ZunoColors.StatusSpeaking, CircleShape)
+                        } else Modifier,
+                    )
+                    .padding(4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                ZunoAvatar(
+                    initial = member.initial,
+                    imageUrl = member.imageUrl,
+                    size = 64.dp,
+                    textStyle = ZunoType.TitleLarge,
+                )
+            }
         }
         Column(
             modifier = Modifier.fillMaxSize().padding(ZunoSpace.s12),

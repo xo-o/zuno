@@ -726,7 +726,7 @@ class TopicsAndRoleplaysUiTest {
 
             // 9. 02 · Topic — In progress (`2677:27375`)
             step = "09_topic_in_progress"
-            waitForText("0 of 5 lessons · 25 min left · Public")
+            waitForText("0 of 5 lessons · 25 min left · Speaking & Writing · Public")
             waitForText("Start · Lesson 1")
             waitForText("All lessons")
             saveScreenshot("10_topic_detail_public")
@@ -782,7 +782,7 @@ class TopicsAndRoleplaysUiTest {
             step = "16_roleplay_builder_draft"
             waitForText("DRAFT ROLEPLAY")
             waitForText("Startup Product Interview")
-            waitForText("You: Candidate · Sofía: Hiring Lead")
+            waitForText("You: Candidate · Zuno: Hiring Lead")
             waitForText("Details")
             waitForText("Create roleplay")
             saveScreenshot("18_roleplay_builder_draft")
@@ -791,12 +791,14 @@ class TopicsAndRoleplaysUiTest {
             waitForText("CONTEXT")
             saveScreenshot("18b_roleplay_draft_details")
 
-            // 17. Roleplays · 17 · Roleplay Settings (`7249:12833`)
+            // 17. Roleplays · 3c · Roleplay Settings (`3008:13950`)
             step = "17_roleplay_settings"
             waitForText("Roleplay settings")
             waitForText("ROLEPLAY · WORK")
             waitForText("Details")
+            waitForText("Category")
             waitForText("Your role")
+            waitForText("Zuno’s role")
             waitForText("Sharing")
             waitForText("Delete roleplay")
             saveScreenshot("19_roleplay_settings")

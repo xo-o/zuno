@@ -354,7 +354,6 @@ fun ChatsScreen(
                                         friends = filteredAiFriends,
                                         onSelectFriend = { selectedAiFriend = it },
                                         onChatFriend = { onStartAiFriendChat(it.id) },
-                                        onCallFriend = { onStartAiFriendCall(it.id, false) },
                                     )
                                 }
                             }
@@ -381,7 +380,6 @@ fun ChatsScreen(
                                                 isPartnersSection = true,
                                                 onSelectMember = { selectedMember = it },
                                                 onChatMember = onOpenPeerChat,
-                                                onCallMember = onInvitePeerToTalk,
                                             )
                                         }
                                     }
@@ -394,7 +392,6 @@ fun ChatsScreen(
                                                 isPartnersSection = false,
                                                 onSelectMember = { selectedMember = it },
                                                 onChatMember = onOpenPeerChat,
-                                                onCallMember = onInvitePeerToTalk,
                                             )
                                         }
                                     }
@@ -742,7 +739,7 @@ private fun UnifiedConversationRow(
 }
 
 /**
- * `Chats · 2 · AI Friends` (`2842:15221`): 6 personalities in a clean list card with Chat + Call actions.
+ * `Chats · 2 · AI Friends` (`2842:15221`): 6 personalities in a clean list card with a single Chat action.
  */
 @Composable
 private fun AiFriendsSection(
@@ -751,7 +748,6 @@ private fun AiFriendsSection(
     friends: List<TutorAvatarProfile>,
     onSelectFriend: (TutorAvatarProfile) -> Unit,
     onChatFriend: (TutorAvatarProfile) -> Unit,
-    onCallFriend: (TutorAvatarProfile) -> Unit,
 ) {
     val shape = RoundedCornerShape(ZunoRadius.xl)
     Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8)) {
@@ -769,7 +765,6 @@ private fun AiFriendsSection(
                     friend = friend,
                     onRowClick = { onSelectFriend(friend) },
                     onChat = { onChatFriend(friend) },
-                    onCall = { onCallFriend(friend) },
                 )
             }
         }
@@ -781,7 +776,6 @@ private fun AiFriendRow(
     friend: TutorAvatarProfile,
     onRowClick: () -> Unit,
     onChat: () -> Unit,
-    onCall: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -818,25 +812,12 @@ private fun AiFriendRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ZunoButton(
-                label = stringResource(R.string.chats_action_chat),
-                onClick = onChat,
-                variant = ZunoButtonVariant.Secondary,
-                size = ZunoButtonSize.Small,
-            )
-            ZunoIconButton(
-                icon = R.drawable.zuno_ic_t_phone,
-                onClick = onCall,
-                style = ZunoIconButtonStyle.Subtle,
-                size = ZunoIconButtonSize.Small,
-                tint = ZunoColors.IconPrimary,
-                contentDescription = stringResource(R.string.chats_action_talk),
-            )
-        }
+        ZunoButton(
+            label = stringResource(R.string.chats_action_chat),
+            onClick = onChat,
+            variant = ZunoButtonVariant.Secondary,
+            size = ZunoButtonSize.Small,
+        )
     }
 }
 
@@ -851,7 +832,6 @@ private fun PeopleListSection(
     isPartnersSection: Boolean,
     onSelectMember: (PeerLearner) -> Unit,
     onChatMember: (PeerLearner) -> Unit,
-    onCallMember: (PeerLearner) -> Unit,
 ) {
     val shape = RoundedCornerShape(ZunoRadius.xl)
     Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8)) {
@@ -883,7 +863,6 @@ private fun PeopleListSection(
                     subtitle = subtitle,
                     onRowClick = { onSelectMember(learner) },
                     onChat = { onChatMember(learner) },
-                    onCall = { onCallMember(learner) },
                 )
             }
         }
@@ -896,7 +875,6 @@ private fun PersonActionRow(
     subtitle: String,
     onRowClick: () -> Unit,
     onChat: () -> Unit,
-    onCall: () -> Unit,
 ) {
     val isOpenOnline = learner.openToSpeak && learner.online
     Row(
@@ -949,25 +927,12 @@ private fun PersonActionRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ZunoButton(
-                label = stringResource(R.string.chats_action_chat),
-                onClick = onChat,
-                variant = ZunoButtonVariant.Secondary,
-                size = ZunoButtonSize.Small,
-            )
-            ZunoIconButton(
-                icon = R.drawable.zuno_ic_t_phone,
-                onClick = onCall,
-                style = ZunoIconButtonStyle.Subtle,
-                size = ZunoIconButtonSize.Small,
-                tint = ZunoColors.IconPrimary,
-                contentDescription = stringResource(R.string.chats_action_talk),
-            )
-        }
+        ZunoButton(
+            label = stringResource(R.string.chats_action_chat),
+            onClick = onChat,
+            variant = ZunoButtonVariant.Secondary,
+            size = ZunoButtonSize.Small,
+        )
     }
 }
 
@@ -1229,7 +1194,6 @@ private fun NewChatSheet(
                     isPartnersSection = true,
                     onSelectMember = onSelectMember,
                     onChatMember = onChatPeer,
-                    onCallMember = onCallPeer,
                 )
             }
 
@@ -1241,7 +1205,6 @@ private fun NewChatSheet(
                     isPartnersSection = false,
                     onSelectMember = onSelectMember,
                     onChatMember = onChatPeer,
-                    onCallMember = onCallPeer,
                 )
             }
         }
@@ -1249,10 +1212,11 @@ private fun NewChatSheet(
 }
 
 /**
- * `Chats · 10 · AI Friend Profile Sheet` (`2869:15727`).
- * Adapts pace & language/level display dynamically for any target language and CEFR level.
+ * `Chats · 10 · AI Friend Profile Sheet` (`2869:15727`, `00a` `11202:14125`):
+ * Compact profile sheet with 48px avatar, name, role + level (`AI Friend · Spanish B1`),
+ * close button, summary card (personality bio + divider + pace & topic metadata),
+ * and equal 2-up **Talk** / **Message** pill actions.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AiFriendProfileSheet(
     friend: TutorAvatarProfile,
@@ -1273,6 +1237,7 @@ private fun AiFriendProfileSheet(
         stringResource(R.string.ai_friend_pace_natural)
     }
     val languageSuffix = if (normLevel.isNotBlank()) "$languageName $normLevel" else languageName
+    val cardShape = RoundedCornerShape(ZunoRadius.xl)
 
     ZunoSheet(
         onDismiss = onDismiss,
@@ -1283,155 +1248,101 @@ private fun AiFriendProfileSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = ZunoSpace.s12),
-            horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(ZunoSpace.s14),
         ) {
-            ZunoAiTutorAvatar(size = 72.dp, tutor = friend)
-
             Row(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(ZunoColors.SurfaceDefault)
-                    .border(1.dp, ZunoColors.BorderSubtle, CircleShape)
-                    .padding(horizontal = ZunoSpace.s12, vertical = 5.dp),
-                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ZunoIcon(
-                    icon = R.drawable.zuno_ic_t_sparkles,
-                    size = 14.dp,
-                    tint = ZunoColors.IconPrimary,
-                )
-                Text(
-                    text = stringResource(R.string.ai_friend_badge, stringResource(friend.taglineRes)),
-                    style = ZunoType.FootnoteStrong,
-                    color = ZunoColors.TextPrimary,
-                    maxLines = 1,
-                )
-            }
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(ZunoSpace.s4),
-            ) {
-                Text(
-                    text = friend.displayName,
-                    style = ZunoType.TitleMedium,
-                    color = ZunoColors.TextPrimary,
-                )
-                Text(
-                    text = "$paceLabel · $languageSuffix",
-                    style = ZunoType.FootnoteRegular,
-                    color = ZunoColors.TextTertiary,
-                )
-            }
-
-            Text(
-                text = stringResource(friend.bioRes),
-                style = ZunoType.BodySmall,
-                color = ZunoColors.TextSecondary,
-                textAlign = TextAlign.Center,
-            )
-
-            if (onPreviewVoice != null) {
-                Row(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(ZunoColors.SurfaceSubtle)
-                        .border(1.dp, ZunoColors.BorderDefault, CircleShape)
-                        .clickable(role = Role.Button, onClick = onPreviewVoice)
-                        .padding(horizontal = ZunoSpace.s14, vertical = 7.dp),
-                    horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
-                    verticalAlignment = Alignment.CenterVertically,
+                ZunoAiTutorAvatar(size = 48.dp, tutor = friend)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    ZunoIcon(
-                        icon = R.drawable.zuno_ic_t_volume,
-                        size = 14.dp,
-                        tint = ZunoColors.IconPrimary,
-                    )
                     Text(
-                        text = if (isPreviewingVoice) {
-                            stringResource(R.string.ai_friend_playing_sample)
-                        } else {
-                            stringResource(R.string.ai_friend_hear_sample, friend.displayName)
-                        },
-                        style = ZunoType.FootnoteStrong,
+                        text = friend.displayName,
+                        style = ZunoType.TitleMedium,
                         color = ZunoColors.TextPrimary,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = stringResource(R.string.ai_friend_role_level, languageSuffix),
+                        style = ZunoType.FootnoteRegular,
+                        color = ZunoColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-            }
-
-            if (friend.topicChipRes.isNotEmpty()) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
-                ) {
-                    friend.topicChipRes.forEach { chipRes ->
-                        val chipLabel = stringResource(chipRes)
-                        Text(
-                            text = chipLabel,
-                            style = ZunoType.FootnoteStrong,
-                            color = ZunoColors.TextSecondary,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(ZunoColors.SurfaceSubtle)
-                                .border(1.dp, ZunoColors.BorderSubtle, CircleShape)
-                                .clickable(role = Role.Button) { onSelectTopic(chipLabel) }
-                                .padding(horizontal = ZunoSpace.s12, vertical = 5.dp),
-                        )
-                    }
-                }
+                ZunoIconButton(
+                    icon = R.drawable.zuno_ic_t_x,
+                    onClick = onDismiss,
+                    style = ZunoIconButtonStyle.Subtle,
+                    size = ZunoIconButtonSize.Small,
+                    tint = ZunoColors.IconPrimary,
+                    contentDescription = stringResource(R.string.common_clear),
+                )
             }
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = ZunoSpace.s4),
-                verticalArrangement = Arrangement.spacedBy(ZunoSpace.s10),
+                    .zunoGlassSubtle(cardShape, fillColor = ZunoColors.SurfaceDefault),
+            ) {
+                Text(
+                    text = stringResource(friend.bioRes),
+                    style = ZunoType.BodySmall,
+                    color = ZunoColors.TextSecondary,
+                    modifier = Modifier.padding(horizontal = ZunoSpace.s14, vertical = ZunoSpace.s12),
+                )
+                ZunoGlassHairline()
+                Text(
+                    text = stringResource(
+                        R.string.ai_friend_meta_pace_topics,
+                        paceLabel,
+                        stringResource(friend.chatSubtitleRes),
+                    ),
+                    style = ZunoType.FootnoteRegular,
+                    color = ZunoColors.TextTertiary,
+                    modifier = Modifier.padding(horizontal = ZunoSpace.s14, vertical = ZunoSpace.s10),
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s10),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 ZunoButton(
-                    label = stringResource(R.string.ai_friend_start_voice_call),
+                    label = stringResource(R.string.chats_action_talk),
                     onClick = onStartVoiceCall,
                     leadingIcon = R.drawable.zuno_ic_t_phone,
                     leadingIconTint = ZunoColors.IconOnInverse,
                     variant = ZunoButtonVariant.Primary,
                     size = ZunoButtonSize.Large,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.weight(1f),
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s10),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ZunoButton(
-                        label = stringResource(R.string.ai_friend_message),
-                        onClick = onMessage,
-                        leadingIcon = R.drawable.zuno_ic_t_message_circle,
-                        leadingIconTint = ZunoColors.IconPrimary,
-                        variant = ZunoButtonVariant.Secondary,
-                        size = ZunoButtonSize.Large,
-                        modifier = Modifier.weight(1f),
-                    )
-                    ZunoButton(
-                        label = stringResource(R.string.ai_friend_video_call),
-                        onClick = onStartVideoCall,
-                        leadingIcon = R.drawable.zuno_ic_t_video,
-                        leadingIconTint = ZunoColors.IconPrimary,
-                        variant = ZunoButtonVariant.Secondary,
-                        size = ZunoButtonSize.Large,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                ZunoButton(
+                    label = stringResource(R.string.chats_action_message),
+                    onClick = onMessage,
+                    leadingIcon = R.drawable.zuno_ic_t_message_circle,
+                    leadingIconTint = ZunoColors.IconPrimary,
+                    variant = ZunoButtonVariant.Secondary,
+                    size = ZunoButtonSize.Large,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }
 }
 
 /**
- * `Chats · 11 · Member Profile & Open to Speak Sheet` (`2842:16082`).
+ * `Chats · 11 · Member Profile & Open to Speak Sheet` (`2842:16082`):
+ * Compact profile sheet with 48px avatar, name, live status + level, close button,
+ * summary card (native language, streak & sessions + divider + interests),
+ * and **Talk** / **Message** / **Add partner** pill actions.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MemberProfileSheet(
     member: PeerLearner,
@@ -1440,6 +1351,7 @@ fun MemberProfileSheet(
     onSendMessage: () -> Unit,
     onTogglePartner: (Boolean) -> Unit,
 ) {
+    val cardShape = RoundedCornerShape(ZunoRadius.xl)
     ZunoSheet(
         onDismiss = onDismiss,
         title = "",
@@ -1449,48 +1361,68 @@ fun MemberProfileSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = ZunoSpace.s12),
-            horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(ZunoSpace.s14),
         ) {
-            ZunoOpenToSpeakAvatar(
-                initial = member.initial,
-                imageUrl = member.imageUrl,
-                size = 72.dp,
-                openToSpeak = false,
-            )
-
             Row(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(ZunoColors.SurfaceDefault)
-                    .border(1.dp, ZunoColors.BorderSubtle, CircleShape)
-                    .padding(horizontal = ZunoSpace.s10, vertical = ZunoSpace.s4),
-                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(if (member.openToSpeak) ZunoColors.StatusSpeaking else ZunoColors.IconTertiary),
+                ZunoOpenToSpeakAvatar(
+                    initial = member.initial,
+                    imageUrl = member.imageUrl,
+                    size = 48.dp,
+                    openToSpeak = false,
                 )
-                Text(
-                    text = "${if (member.openToSpeak) stringResource(R.string.chats_open_to_speak) else member.activeLabel} · ${member.languageName} ${member.level}",
-                    style = ZunoType.FootnoteStrong,
-                    color = ZunoColors.TextPrimary,
-                    maxLines = 1,
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = member.name,
+                        style = ZunoType.TitleMedium,
+                        color = ZunoColors.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(if (member.openToSpeak) ZunoColors.StatusSpeaking else ZunoColors.IconTertiary),
+                        )
+                        Text(
+                            text = if (member.openToSpeak) {
+                                stringResource(R.string.member_open_status_full, member.languageName, member.level)
+                            } else {
+                                "${member.activeLabel} · ${member.languageName} ${member.level}"
+                            },
+                            style = ZunoType.FootnoteRegular,
+                            color = ZunoColors.TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                ZunoIconButton(
+                    icon = R.drawable.zuno_ic_t_x,
+                    onClick = onDismiss,
+                    style = ZunoIconButtonStyle.Subtle,
+                    size = ZunoIconButtonSize.Small,
+                    tint = ZunoColors.IconPrimary,
+                    contentDescription = stringResource(R.string.common_clear),
                 )
             }
 
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(ZunoSpace.s4),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .zunoGlassSubtle(cardShape, fillColor = ZunoColors.SurfaceDefault),
             ) {
-                Text(
-                    text = member.name,
-                    style = ZunoType.Headline,
-                    color = ZunoColors.TextPrimary,
-                )
                 Text(
                     text = stringResource(
                         R.string.member_stats,
@@ -1498,51 +1430,39 @@ fun MemberProfileSheet(
                         member.streakDays,
                         member.sessionsCount,
                     ),
-                    style = ZunoType.FootnoteRegular,
-                    color = ZunoColors.TextTertiary,
+                    style = ZunoType.BodySmall,
+                    color = ZunoColors.TextSecondary,
+                    modifier = Modifier.padding(horizontal = ZunoSpace.s14, vertical = ZunoSpace.s12),
                 )
-            }
-
-            if (member.interests.isNotEmpty()) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
-                ) {
-                    member.interests.forEach { interest ->
-                        Text(
-                            text = interest,
-                            style = ZunoType.FootnoteStrong,
-                            color = ZunoColors.TextSecondary,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(ZunoColors.SurfaceSubtle)
-                                .border(1.dp, ZunoColors.BorderSubtle, CircleShape)
-                                .padding(horizontal = ZunoSpace.s12, vertical = 5.dp),
-                        )
-                    }
+                if (member.interests.isNotEmpty()) {
+                    ZunoGlassHairline()
+                    Text(
+                        text = stringResource(R.string.member_interests_line, member.interests.joinToString(", ")),
+                        style = ZunoType.FootnoteRegular,
+                        color = ZunoColors.TextTertiary,
+                        modifier = Modifier.padding(horizontal = ZunoSpace.s14, vertical = ZunoSpace.s10),
+                    )
                 }
             }
 
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = ZunoSpace.s4),
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(ZunoSpace.s10),
             ) {
-                ZunoButton(
-                    label = stringResource(R.string.member_invite_to_talk),
-                    onClick = onInviteToTalk,
-                    leadingIcon = R.drawable.zuno_ic_t_phone,
-                    leadingIconTint = ZunoColors.IconOnInverse,
-                    variant = ZunoButtonVariant.Primary,
-                    size = ZunoButtonSize.Large,
-                    modifier = Modifier.fillMaxWidth(),
-                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s10),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    ZunoButton(
+                        label = stringResource(R.string.chats_action_talk),
+                        onClick = onInviteToTalk,
+                        leadingIcon = R.drawable.zuno_ic_t_phone,
+                        leadingIconTint = ZunoColors.IconOnInverse,
+                        variant = ZunoButtonVariant.Primary,
+                        size = ZunoButtonSize.Large,
+                        modifier = Modifier.weight(1f),
+                    )
                     ZunoButton(
                         label = stringResource(R.string.chats_action_message),
                         onClick = onSendMessage,
@@ -1552,18 +1472,18 @@ fun MemberProfileSheet(
                         size = ZunoButtonSize.Large,
                         modifier = Modifier.weight(1f),
                     )
-                    ZunoButton(
-                        label = stringResource(
-                            if (member.isPartner) R.string.member_menu_partner_added else R.string.member_menu_add_partner,
-                        ),
-                        onClick = { onTogglePartner(!member.isPartner) },
-                        leadingIcon = if (member.isPartner) R.drawable.zuno_ic_t_check else R.drawable.zuno_ic_user_plus,
-                        leadingIconTint = ZunoColors.IconPrimary,
-                        variant = ZunoButtonVariant.Secondary,
-                        size = ZunoButtonSize.Large,
-                        modifier = Modifier.weight(1f),
-                    )
                 }
+                ZunoButton(
+                    label = stringResource(
+                        if (member.isPartner) R.string.member_menu_partner_added else R.string.member_menu_add_partner,
+                    ),
+                    onClick = { onTogglePartner(!member.isPartner) },
+                    leadingIcon = if (member.isPartner) R.drawable.zuno_ic_t_check else R.drawable.zuno_ic_user_plus,
+                    leadingIconTint = ZunoColors.IconPrimary,
+                    variant = ZunoButtonVariant.Secondary,
+                    size = ZunoButtonSize.Large,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }

@@ -2877,6 +2877,7 @@ fun ZunoApp(
                             startRoleplayVoice(current.id, replaceCurrent = true)
                         },
                         onUpdateTitle = { title -> zunoViewModel.updateRoleplay(screen.id, title = title) },
+                        onUpdateCategory = { cat -> zunoViewModel.updateRoleplay(screen.id, category = cat) },
                         onUpdateUserRole = { role -> zunoViewModel.updateRoleplay(screen.id, userRole = role) },
                         onUpdateAiRole = { role -> zunoViewModel.updateRoleplay(screen.id, aiRole = role) },
                         onDelete = { roleplayDeleteTarget = screen.id },
@@ -2980,16 +2981,18 @@ fun ZunoApp(
                         isMuted = isMuted,
                         isQuietMode = isQuietMode,
                         menu = buildList {
-                            add(
-                                ZunoMenuAction(
-                                    label = if (isQuietMode) "Switch to voice" else "Quiet mode (type)",
-                                    icon = if (isQuietMode) R.drawable.zuno_ic_t_mic else R.drawable.zuno_ic_keyboard,
-                                    onClick = { viewModel.setQuietMode(!isQuietMode) },
-                                ),
-                            )
+                            if (!isHomeAudioCall) {
+                                add(
+                                    ZunoMenuAction(
+                                        label = if (isQuietMode) "Switch to voice" else "Quiet mode (type)",
+                                        icon = if (isQuietMode) R.drawable.zuno_ic_t_mic else R.drawable.zuno_ic_keyboard,
+                                        onClick = { viewModel.setQuietMode(!isQuietMode) },
+                                    ),
+                                )
+                            }
                             val baseMenu = conversationMenu(screen.conversationId)
                             baseMenu.forEachIndexed { idx, action ->
-                                add(if (idx == 0) action.copy(dividerBefore = true) else action)
+                                add(if (idx == 0 && !isHomeAudioCall) action.copy(dividerBefore = true) else action)
                             }
                         },
                         lessonStage = lessonStage,
@@ -3237,6 +3240,43 @@ fun ZunoApp(
                         onTalkToPartner = { partner ->
                             zunoViewModel.openPeerChat(partner.id) { thread ->
                                 navigate(ZunoRoute.PeerChat(thread.conversation.id, partner.id))
+                            }
+                        },
+                        onInviteToTalk = { partner ->
+                            withMicrophone {
+                                runWithVoicePermissions {
+                                    tts.stop()
+                                    zunoViewModel.openPeerChat(partner.id) { thread ->
+                                        zunoViewModel.startPeerCall(thread.conversation.id) { started ->
+                                            activePeerCallId = started.call.id
+                                            voiceMessageStart = 0
+                                            callStartedAt = System.currentTimeMillis()
+                                            callUsedVideo = false
+                                            zunoViewModel.loadCoachPrompts(
+                                                mode = "peer",
+                                                targetLanguage = language.code,
+                                                partnerName = partner.name,
+                                            )
+                                            viewModel.connectPeerCall(started.livekit, enableCamera = false)
+                                            navigate(ZunoRoute.PeerCall(started.call.id, thread.conversation.id, partner.id))
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        onTogglePartner = { partner, add ->
+                            zunoViewModel.togglePartner(partner.id, add) { added ->
+                                toasts.show(
+                                    ToastEvent(
+                                        message = str(
+                                            if (added) R.string.member_partner_added_toast else R.string.member_partner_removed_toast,
+                                            partner.name,
+                                        ),
+                                        icon = ToastIcon.Check,
+                                        actionLabel = str(R.string.common_undo),
+                                        onAction = { zunoViewModel.togglePartner(partner.id, !added) },
+                                    ),
+                                )
                             }
                         },
                         onInviteClick = { openSection(ZunoRoute.Chats(ChatsFilter.People)) },

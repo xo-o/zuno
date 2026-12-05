@@ -199,15 +199,18 @@ fun PeerChatScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(ZunoSpace.s16),
                 ) {
-                    if (messages.isNotEmpty()) {
-                        item(key = "time-header") {
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = formatDayTime(messages.first().createdAtMillis),
-                                    style = ZunoType.FootnoteRegular,
-                                    color = ZunoColors.TextTertiary,
-                                )
-                            }
+                    item(key = "time-header") {
+                        val headerText = if (messages.isNotEmpty()) {
+                            formatDayTime(messages.first().createdAtMillis)
+                        } else {
+                            formatDayTime(System.currentTimeMillis())
+                        }
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = headerText,
+                                style = ZunoType.FootnoteRegular,
+                                color = ZunoColors.TextTertiary,
+                            )
                         }
                     }
 

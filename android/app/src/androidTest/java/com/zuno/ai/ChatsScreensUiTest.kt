@@ -346,6 +346,45 @@ class ChatsScreensUiTest {
                                 modifier = Modifier.fillMaxSize(),
                             )
 
+                            "ai_new_chat" -> {
+                                var recording by androidx.compose.runtime.remember { mutableStateOf(false) }
+                                ChatScreen(
+                                    title = "",
+                                    sessionLabel = "Today · 9:41 AM",
+                                    messages = emptyList(),
+                                    pendingText = null,
+                                    pendingAttachments = emptyList(),
+                                    drafts = emptyList(),
+                                    error = null,
+                                    placeholder = "Message Sofía in Spanish…",
+                                    typingHint = null,
+                                    menu = emptyList(),
+                                    onBack = { stage = "chats" },
+                                    onRetryLoad = {},
+                                    onSend = {},
+                                    onDraftChanged = {},
+                                    savedDraft = { "" },
+                                    onSaveDraft = {},
+                                    onStartVoice = { stage = "ai_call" },
+                                    onStartVoiceNote = { recording = true },
+                                    onCancelVoiceNoteRecording = { recording = false },
+                                    onSendVoiceNoteRecording = { recording = false },
+                                    onListen = {},
+                                    onExplain = {},
+                                    onAttach = {},
+                                    onRemoveAttachment = {},
+                                    onRetryAttachment = {},
+                                    onOpenAttachment = {},
+                                    isAiFriendChat = true,
+                                    isRecordingVoiceNote = recording,
+                                    recordingElapsedSec = 0,
+                                    recordingLiveBars = emptyList(),
+                                    levelLabel = "B1",
+                                    languageLevelLabel = "Spanish B1",
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+
                             "ai_chat" -> {
                                 val chatMenu = listOf(
                                     ZunoMenuAction("Rename", icon = R.drawable.zuno_ic_t_pencil) { activeActionModal = "rename" },
@@ -535,10 +574,17 @@ class ChatsScreensUiTest {
             waitForText("Pick an AI friend to start a chat")
             waitForText("Mateo")
             waitForText("Energetic")
+            val aiFriendsTexts = mutableListOf<String>()
+            collectTexts(instrumentation.uiAutomation.rootInActiveWindow, aiFriendsTexts)
+            assertTrue("AI Friends rows must have single Chat action, not Talk icon", aiFriendsTexts.none { it == "Talk" })
             saveScreenshot(scenario, "03_chats_ai_friends")
             tapText("Mateo")
-            waitForText("Start voice call")
-            waitForText("Video call")
+            waitForText("AI Friend · Spanish B1")
+            waitForText("Talk")
+            waitForText("Message")
+            val aiSheetTexts = mutableListOf<String>()
+            collectTexts(instrumentation.uiAutomation.rootInActiveWindow, aiSheetTexts)
+            assertTrue("Compact AI Friend Profile Sheet must not show Hear Mateo", aiSheetTexts.none { it.contains("Hear Mateo") })
             saveScreenshot(scenario, "04_ai_friend_profile_sheet")
             // Dismiss AI Friend Profile Sheet & verify back on AI Friends tab
             InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
@@ -560,9 +606,13 @@ class ChatsScreensUiTest {
             waitForText("Partners")
             waitForText("Open to speak")
             waitForText("Carlos Vega")
+            val peopleTexts = mutableListOf<String>()
+            collectTexts(instrumentation.uiAutomation.rootInActiveWindow, peopleTexts)
+            assertTrue("People rows must have single Chat action, not Talk icon", peopleTexts.none { it == "Talk" })
             saveScreenshot(scenario, "05_chats_people")
             tapText("Carlos Vega")
-            waitForText("Invite to talk")
+            waitForText("Open to speak · Spanish B2")
+            waitForText("Talk")
             waitForText("Message")
             waitForText("Add partner")
             saveScreenshot(scenario, "06_member_profile_sheet")
@@ -591,6 +641,20 @@ class ChatsScreensUiTest {
             waitForText("Start chatting")
             waitForText("or browse 3 people online")
             saveScreenshot(scenario, "10_chats_empty_conversations")
+
+            // 8a. 12d · AI Friend — New Chat (Tap Chat) + Mutually Exclusive Voice Recording Mode
+            stage = "ai_new_chat"
+            waitForText("New chat · B1")
+            waitForText("Today · 9:41 AM")
+            waitForText("Ideas")
+            waitForText("Voice mode")
+            saveScreenshot(scenario, "10b_ai_friend_new_chat")
+            tapText("Voice mode")
+            waitForText("Listening")
+            waitForText("Send voice note")
+            saveScreenshot(scenario, "10c_ai_friend_voice_recorder")
+            tapText("Cancel")
+            waitForText("Voice mode")
 
             // 8. AI Tutor Chat + Returned Call Summary + Chat Actions (`06 · Chat actions`)
             stage = "ai_chat"
@@ -648,14 +712,16 @@ class ChatsScreensUiTest {
             saveScreenshot(scenario, "18_ai_tutor_video_no_captions")
 
             tapText("Show captions")
-            waitForText("Video Call", substring = true)
+            waitForText("Voice call", substring = true)
             waitForText("Answers")
             waitForText("Follow-ups")
             waitForText("Questions")
+            val camNode = findNodeByText(instrumentation.uiAutomation.rootInActiveWindow, "Toggle camera")
+            assertTrue("Video button must be disabled when Captions are ON", camNode?.isEnabled == false)
             saveScreenshot(scenario, "19_ai_tutor_video_call")
 
             // End call so VoiceModeScreen / TutorStageAvatar / ZunoVoiceWaveform dispose cleanly before ActivityScenario.close()
-            tapText("End call")
+            tapText("End")
             waitForText("Video call · 03:42 · Ended")
         }
     }

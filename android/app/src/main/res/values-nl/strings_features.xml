@@ -310,7 +310,7 @@
     <string name="topics_search_placeholder">Zoek in mijn onderwerpen…</string>
     <string name="topics_add_sheet_title">Onderwerp toevoegen</string>
     <string name="topics_add_create_title">Nieuw onderwerp maken</string>
-    <string name="topics_add_create_sub">Chat met Sofía &amp; upload notities of pdf’s</string>
+    <string name="topics_add_create_sub">Chat met Zuno &amp; upload notities of pdf’s</string>
     <string name="topics_add_find_title">Community-onderwerpen zoeken</string>
     <string name="topics_add_find_sub">Blader op categorie &amp; voeg paden toe</string>
     <string name="topics_explore_title">Onderwerpen ontdekken</string>
@@ -320,7 +320,7 @@
     <string name="topics_official_badge">Zuno Officieel</string>
     <string name="topics_learners_count">%1$d leerlingen</string>
     <string name="topics_browse_empty_title">Geen onderwerpen voor “%1$s”</string>
-    <string name="topics_browse_empty_body">Maak samen met Sofía een lespad hierover.</string>
+    <string name="topics_browse_empty_body">Maak samen met Zuno een lespad hierover.</string>
     <string name="topics_create_query_cta">“%1$s” maken</string>
     <string name="topics_cat_all">Alles</string>
     <string name="topics_cat_travel">Reizen</string>
@@ -336,7 +336,7 @@
     <string name="topics_preview_syllabus">Lesplan · %1$d lessen</string>
     <string name="topics_preview_row_badge">Voorbeeld</string>
     <string name="topics_builder_title">Nieuw onderwerp</string>
-    <string name="topics_builder_sender">Sofía · Onderwerpmaker</string>
+    <string name="topics_builder_sender">Zuno · Onderwerpmaker</string>
     <string name="topics_builder_greeting">Hoi! Waar moet je nieuwe onderwerp over gaan? Je kunt altijd notities of pdf’s toevoegen.</string>
     <string name="topics_builder_greeting_named">Hoi %1$s! Waar moet je nieuwe onderwerp over gaan? Je kunt altijd notities of pdf’s toevoegen.</string>
     <string name="topics_builder_placeholder">Beschrijf je onderwerp of voeg notities toe…</string>
@@ -379,7 +379,7 @@
     <string name="roleplays_community_header">COMMUNITY-SCENARIO’S</string>
     <string name="roleplays_practiced_count">%1$d geoefend</string>
     <string name="roleplays_browse_empty_title">Geen scenario’s voor “%1$s”</string>
-    <string name="roleplays_browse_empty_body">Ontwerp deze scène in enkele seconden met Sofía.</string>
+    <string name="roleplays_browse_empty_body">Ontwerp deze scène in enkele seconden met Zuno.</string>
     <string name="roleplays_cat_housing">Wonen</string>
     <string name="roleplays_cat_health">Gezondheid</string>
     <string name="roleplays_cat_social">Sociaal</string>
@@ -388,18 +388,18 @@
     <string name="roleplays_preview_created_by_zuno">Gemaakt door Zuno · %1$s</string>
     <string name="roleplays_preview_scenario_label">SCENARIO</string>
     <string name="roleplays_preview_your_role">Jouw rol</string>
-    <string name="roleplays_preview_sofia_role">Rol van Sofía</string>
+    <string name="roleplays_preview_sofia_role">Rol van Zuno</string>
     <string name="roleplays_preview_start_cta">Start live rollenspel</string>
     <string name="roleplays_preview_save_cta">Opslaan</string>
     <string name="roleplays_preview_saved_cta">Opgeslagen</string>
     <string name="roleplays_builder_title">Nieuw rollenspel</string>
-    <string name="roleplays_builder_sender">Sofía · Rollenspelmaker</string>
+    <string name="roleplays_builder_sender">Zuno · Rollenspelmaker</string>
     <string name="roleplays_builder_greeting">Hoi! Welke scène wil je oefenen? Voeg gerust een vacature, menu of notities toe.</string>
     <string name="roleplays_builder_greeting_named">Hoi %1$s! Welke scène wil je oefenen? Voeg gerust een vacature, menu of notities toe.</string>
     <string name="roleplays_builder_placeholder">Beschrijf de scène of rollen…</string>
     <string name="roleplays_builder_refine_placeholder">Pas rollen, toon aan of voeg context toe…</string>
     <string name="roleplays_draft_eyebrow">CONCEPT ROLLENSPEL</string>
-    <string name="roleplays_draft_roles_line">Jij: %1$s · Sofía: %2$s</string>
+    <string name="roleplays_draft_roles_line">Jij: %1$s · Zuno: %2$s</string>
     <string name="roleplays_draft_create">Rollenspel maken</string>
     <string name="roleplays_chip_interview">Startup-interview</string>
     <string name="roleplays_chip_flat">Appartement huren</string>
@@ -660,4 +660,10 @@
     <string name="aifriend_voice_note_evaluating">Uitspraak beoordelen…</string>
     <string name="aifriend_voice_note_too_short">Neem iets langer op</string>
     <string name="aifriend_ideas_loading">Ideeën laden…</string>
+    <string name="ai_friend_role_level">AI-vriend · %1$s</string>
+    <string name="ai_friend_meta_pace_topics">%1$s · %2$s</string>
+    <string name="member_open_status_full">Beschikbaar om te praten · %1$s %2$s</string>
+    <string name="member_interests_line">Interesses · %1$s</string>
+    <string name="lesson_hint_cd">Hint</string>
+    <string name="lesson_type_reply_placeholder">Tik om een antwoord te typen…</string>
 </resources>

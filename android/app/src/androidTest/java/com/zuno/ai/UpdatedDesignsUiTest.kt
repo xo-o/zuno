@@ -514,6 +514,9 @@ class UpdatedDesignsUiTest {
             stage = "06_live_rooms_active"
             waitForText("Live room")
             waitForText("Round 1 · Weekend travel stories")
+            waitForText("End")
+            val roomCamOnCaptions = findNodeByText(instrumentation.uiAutomation.rootInActiveWindow, "Toggle camera")
+            assertTrue("Live room camera must be disabled while Captions are ON", roomCamOnCaptions?.isEnabled == false)
             saveScreenshot("06_live_rooms_active_captions")
 
             tapText("More options")
@@ -526,6 +529,10 @@ class UpdatedDesignsUiTest {
             tapText("Hide captions")
             waitForText("Yuki T.")
             waitForText("Noah Carter (You)")
+            waitForText("N")
+            waitForText("L")
+            val roomCamNoCaptions = findNodeByText(instrumentation.uiAutomation.rootInActiveWindow, "Toggle camera")
+            assertTrue("Live room camera must be enabled when Captions are OFF", roomCamNoCaptions?.isEnabled == true)
             saveScreenshot("07_live_rooms_active_grid")
 
             // 8. Vocabulary Empty Library
@@ -559,6 +566,7 @@ class UpdatedDesignsUiTest {
 
             // 12 & 13. Vocabulary Sprint (Captions ON & No Captions Avatar Only)
             stage = "12_vocab_sprint"
+            waitForText("Zuno · Recall cue")
             waitForText("Recall · Phrase 1 of 2")
             tapText("Reveal")
             waitForText("pedir la cuenta")

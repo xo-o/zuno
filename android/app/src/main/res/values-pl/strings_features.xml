@@ -312,7 +312,7 @@
     <string name="topics_search_placeholder">Szukaj w moich tematach…</string>
     <string name="topics_add_sheet_title">Dodaj temat</string>
     <string name="topics_add_create_title">Utwórz nowy temat</string>
-    <string name="topics_add_create_sub">Porozmawiaj z Sofíą i prześlij notatki lub PDF</string>
+    <string name="topics_add_create_sub">Porozmawiaj z Zuno i prześlij notatki lub PDF</string>
     <string name="topics_add_find_title">Znajdź tematy społeczności</string>
     <string name="topics_add_find_sub">Przeglądaj kategorie i dodawaj ścieżki</string>
     <string name="topics_explore_title">Odkrywaj tematy</string>
@@ -322,7 +322,7 @@
     <string name="topics_official_badge">Zuno Oficjalne</string>
     <string name="topics_learners_count">%1$d uczniów</string>
     <string name="topics_browse_empty_title">Brak tematów dla „%1$s”</string>
-    <string name="topics_browse_empty_body">Stwórz z Sofíą własny temat z 5 lekcjami.</string>
+    <string name="topics_browse_empty_body">Stwórz z Zuno własny temat z 5 lekcjami.</string>
     <string name="topics_create_query_cta">Utwórz „%1$s”</string>
     <string name="topics_cat_all">Wszystko</string>
     <string name="topics_cat_travel">Podróże</string>
@@ -338,7 +338,7 @@
     <string name="topics_preview_syllabus">Program · %1$d lekcji</string>
     <string name="topics_preview_row_badge">Podgląd</string>
     <string name="topics_builder_title">Nowy temat</string>
-    <string name="topics_builder_sender">Sofía · Kreator tematów</string>
+    <string name="topics_builder_sender">Zuno · Kreator tematów</string>
     <string name="topics_builder_greeting">Cześć! O czym ma być Twój nowy temat? W każdej chwili możesz dodać notatki lub PDF.</string>
     <string name="topics_builder_greeting_named">Cześć %1$s! O czym ma być Twój nowy temat? W każdej chwili możesz dodać notatki lub PDF.</string>
     <string name="topics_builder_placeholder">Opisz temat lub załącz notatki…</string>
@@ -381,7 +381,7 @@
     <string name="roleplays_community_header">SCENARIUSZE SPOŁECZNOŚCI</string>
     <string name="roleplays_practiced_count">%1$d ćwiczeń</string>
     <string name="roleplays_browse_empty_title">Brak scenariuszy dla „%1$s”</string>
-    <string name="roleplays_browse_empty_body">Zaprojektuj tę scenę z Sofíą w kilka sekund.</string>
+    <string name="roleplays_browse_empty_body">Zaprojektuj tę scenę z Zuno w kilka sekund.</string>
     <string name="roleplays_cat_housing">Mieszkanie</string>
     <string name="roleplays_cat_health">Zdrowie</string>
     <string name="roleplays_cat_social">Towarzyskie</string>
@@ -390,18 +390,18 @@
     <string name="roleplays_preview_created_by_zuno">Autor: Zuno · %1$s</string>
     <string name="roleplays_preview_scenario_label">SCENARIUSZ</string>
     <string name="roleplays_preview_your_role">Twoja rola</string>
-    <string name="roleplays_preview_sofia_role">Rola Sofíi</string>
+    <string name="roleplays_preview_sofia_role">Rola Zuno</string>
     <string name="roleplays_preview_start_cta">Rozpocznij scenkę na żywo</string>
     <string name="roleplays_preview_save_cta">Zapisz</string>
     <string name="roleplays_preview_saved_cta">Zapisano</string>
     <string name="roleplays_builder_title">Nowa scenka</string>
-    <string name="roleplays_builder_sender">Sofía · Kreator scenek</string>
+    <string name="roleplays_builder_sender">Zuno · Kreator scenek</string>
     <string name="roleplays_builder_greeting">Cześć! Jaką scenę chcesz przećwiczyć? Możesz dodać ogłoszenie, menu lub notatki.</string>
     <string name="roleplays_builder_greeting_named">Cześć %1$s! Jaką scenę chcesz przećwiczyć? Możesz dodać ogłoszenie, menu lub notatki.</string>
     <string name="roleplays_builder_placeholder">Opisz scenę lub role…</string>
     <string name="roleplays_builder_refine_placeholder">Zmień role, ton lub dodaj kontekst…</string>
     <string name="roleplays_draft_eyebrow">SZKIC SCENKI</string>
-    <string name="roleplays_draft_roles_line">Ty: %1$s · Sofía: %2$s</string>
+    <string name="roleplays_draft_roles_line">Ty: %1$s · Zuno: %2$s</string>
     <string name="roleplays_draft_create">Utwórz scenkę</string>
     <string name="roleplays_chip_interview">Rozmowa w startupie</string>
     <string name="roleplays_chip_flat">Wynajem mieszkania</string>
@@ -662,4 +662,10 @@
     <string name="aifriend_voice_note_evaluating">Sprawdzanie wymowy…</string>
     <string name="aifriend_voice_note_too_short">Nagraj nieco dłużej</string>
     <string name="aifriend_ideas_loading">Ładowanie pomysłów…</string>
+    <string name="ai_friend_role_level">Znajomy AI · %1$s</string>
+    <string name="ai_friend_meta_pace_topics">%1$s · %2$s</string>
+    <string name="member_open_status_full">Chętny do rozmowy · %1$s %2$s</string>
+    <string name="member_interests_line">Zainteresowania · %1$s</string>
+    <string name="lesson_hint_cd">Podpowiedź</string>
+    <string name="lesson_type_reply_placeholder">Dotknij, aby wpisać odpowiedź…</string>
 </resources>

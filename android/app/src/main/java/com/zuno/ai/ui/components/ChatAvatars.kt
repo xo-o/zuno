@@ -286,6 +286,52 @@ fun ZunoTabbedCoachCard(
 }
 
 /**
+ * 3-action Topic Session Call Controls Bar (`11178:1695`):
+ * Mic (Mute/Unmute) on left, End pill centered, Hint (lightbulb, disabled at 25% opacity when N/A) on right.
+ */
+@Composable
+fun ZunoTopicCallControlsBar(
+    isMuted: Boolean,
+    hintAvailable: Boolean,
+    onToggleMute: () -> Unit,
+    onEndCall: () -> Unit,
+    onHintClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    endCallLabel: String = stringResource(R.string.voice_end_call),
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s12),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RoundCallControlButton(
+            icon = if (isMuted) R.drawable.zuno_ic_mic_off else R.drawable.zuno_ic_t_mic,
+            active = isMuted,
+            onClick = onToggleMute,
+            contentDescription = stringResource(if (isMuted) R.string.voice_unmute else R.string.voice_mute),
+        )
+
+        ZunoButton(
+            label = endCallLabel,
+            onClick = onEndCall,
+            variant = ZunoButtonVariant.Secondary,
+            size = ZunoButtonSize.Medium,
+        )
+
+        RoundCallControlButton(
+            icon = R.drawable.zuno_ic_lightbulb,
+            active = false,
+            disabled = !hintAvailable,
+            allowDisabledClick = false,
+            onClick = onHintClick,
+            contentDescription = stringResource(R.string.lesson_hint_cd),
+        )
+    }
+}
+
+/**
  * 5-button Call Controls Bar (`2860:16751`, `2861:16785`, `2862:15734`):
  * Mic + Camera on left, End call pill centered, Speaker + Captions/Coach on right.
  */
@@ -303,6 +349,7 @@ fun ZunoCallControlsBar(
     modifier: Modifier = Modifier,
     endCallLabel: String = stringResource(R.string.voice_end_call),
     cameraAvailable: Boolean = true,
+    allowDisabledCameraClick: Boolean = false,
     @DrawableRes rightSlotIcon: Int = R.drawable.zuno_ic_captions,
     rightSlotContentDescription: String? = null,
 ) {
@@ -325,7 +372,7 @@ fun ZunoCallControlsBar(
                 active = cameraAvailable && isCameraOn,
                 activeSubtle = true,
                 disabled = !cameraAvailable,
-                allowDisabledClick = !cameraAvailable,
+                allowDisabledClick = !cameraAvailable && allowDisabledCameraClick,
                 onClick = onToggleCamera,
                 contentDescription = stringResource(R.string.call_toggle_camera),
             )

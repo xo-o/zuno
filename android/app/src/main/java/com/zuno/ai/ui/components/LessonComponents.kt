@@ -718,11 +718,13 @@ fun ZunoLessonCoachCard(
         lessonStage.card is LessonCardUi.ClozeCard ||
         lessonStage.card is LessonCardUi.WordOrderCard ||
         lessonStage.stage in setOf(
+            LessonStageKind.BuildingBlocks,
             LessonStageKind.Dictation,
             LessonStageKind.ListeningCheck,
             LessonStageKind.LockIn,
             LessonStageKind.RegisterRewrite,
             LessonStageKind.QuickRepair,
+            LessonStageKind.Roleplay,
         )
 
     Column(
@@ -1017,11 +1019,6 @@ fun ZunoLessonCoachCard(
                             horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            ZunoChip(
-                                label = "Ideas",
-                                leadingIcon = R.drawable.zuno_ic_lightbulb,
-                                onClick = { onLessonAction("hint", null) },
-                            )
                             lessonStage.quickReplies.forEach { reply ->
                                 ZunoChip(
                                     label = reply,
@@ -1089,17 +1086,12 @@ fun ZunoLessonCoachCard(
                         leadingIcon = R.drawable.zuno_ic_volume,
                         onClick = { onLessonAction("listen_normal", null) },
                     )
-                    ZunoChip(
-                        label = stringResource(R.string.lesson_bubble_hint),
-                        leadingIcon = R.drawable.zuno_ic_sparkles,
-                        onClick = { onLessonAction("hint", null) },
-                    )
                 }
                 LessonInlineComposer(
                     value = draftText,
                     onValueChange = onDraftChange,
                     placeholder = card?.placeholder?.ifBlank { null } ?: "Type your short answer…",
-                    autoFocus = true,
+                    autoFocus = lessonStage.composer?.autoFocus == true,
                     focusRequestKey = composerFocusKey,
                     onSend = { onSendText(draftText, "typed") },
                 )
@@ -1116,17 +1108,12 @@ fun ZunoLessonCoachCard(
                         leadingIcon = R.drawable.zuno_ic_volume,
                         onClick = { onLessonAction("listen_normal", null) },
                     )
-                    ZunoChip(
-                        label = stringResource(R.string.lesson_bubble_hint),
-                        leadingIcon = R.drawable.zuno_ic_sparkles,
-                        onClick = { onLessonAction("hint", null) },
-                    )
                 }
                 LessonInlineComposer(
                     value = draftText,
                     onValueChange = onDraftChange,
                     placeholder = card?.placeholder?.ifBlank { null } ?: "Type the word from memory…",
-                    autoFocus = true,
+                    autoFocus = lessonStage.composer?.autoFocus == true,
                     focusRequestKey = composerFocusKey,
                     onSend = { onSendText(draftText, "typed") },
                 )
@@ -1381,30 +1368,26 @@ fun ZunoLessonCoachCard(
                 val goals = lessonStage.roleplayGoals
                 val defaultGoalIdx = goals.indexOfFirst { it.current }.takeIf { it >= 0 } ?: 0
                 var selectedTab by remember(goals) { mutableIntStateOf(defaultGoalIdx) }
-                val rescueTabIdx = goals.size
 
                 if (isQuietMode) {
                     CoachStageHeader(left = "Quiet mode · Text active", right = "$tutorName speaks aloud")
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        ZunoChip(
-                            label = "Ideas",
-                            leadingIcon = R.drawable.zuno_ic_lightbulb,
-                            onClick = { onLessonAction("hint", null) },
-                        )
-                        val suggestions = lessonStage.quickReplies.ifEmpty {
-                            goals.mapNotNull { it.samplePhrase.takeIf(String::isNotBlank) }.take(2)
-                        }
-                        suggestions.forEach { reply ->
-                            ZunoChip(
-                                label = reply,
-                                onClick = { onDraftChange(reply) },
-                            )
+                    val suggestions = lessonStage.quickReplies.ifEmpty {
+                        goals.mapNotNull { it.samplePhrase.takeIf(String::isNotBlank) }.take(2)
+                    }
+                    if (suggestions.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            suggestions.forEach { reply ->
+                                ZunoChip(
+                                    label = reply,
+                                    onClick = { onDraftChange(reply) },
+                                )
+                            }
                         }
                     }
                 } else {
@@ -1412,39 +1395,25 @@ fun ZunoLessonCoachCard(
                         left = "Roleplay · Goal ${defaultGoalIdx + 1} of ${goals.size.coerceAtLeast(1)}",
                         right = if (draftText.isNotBlank()) "Ready" else lessonStage.pill.contextNote.ifBlank { "Speak or type" },
                     )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        goals.forEachIndexed { idx, goal ->
-                            val prefix = if (goal.completed) "✓ " else ""
-                            ZunoChip(
-                                label = "$prefix${goal.index}. ${goal.label}",
-                                selected = selectedTab == idx,
-                                onClick = { selectedTab = idx },
-                            )
+                    if (goals.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            goals.forEachIndexed { idx, goal ->
+                                val prefix = if (goal.completed) "✓ " else ""
+                                ZunoChip(
+                                    label = "$prefix${goal.index}. ${goal.label}",
+                                    selected = selectedTab == idx,
+                                    onClick = { selectedTab = idx },
+                                )
+                            }
                         }
-                        ZunoChip(
-                            label = stringResource(R.string.lesson_bubble_hint),
-                            leadingIcon = R.drawable.zuno_ic_lightbulb,
-                            selected = selectedTab == rescueTabIdx,
-                            onClick = {
-                                if (selectedTab == rescueTabIdx) {
-                                    onLessonAction("hint", null)
-                                } else {
-                                    selectedTab = rescueTabIdx
-                                }
-                            },
-                        )
-                    }
-
-                    val promptRowShape = RoundedCornerShape(ZunoRadius.lg)
-                    if (selectedTab < goals.size) {
-                        val activeGoal = goals[selectedTab]
-                        if (activeGoal.description.isNotBlank()) {
+                        val activeGoal = goals.getOrNull(selectedTab)
+                        if (activeGoal != null && activeGoal.description.isNotBlank()) {
                             Text(
                                 text = activeGoal.description,
                                 style = ZunoType.FootnoteRegular,
@@ -1452,46 +1421,6 @@ fun ZunoLessonCoachCard(
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                        }
-                    } else {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .zunoGlassSubtle(
-                                    promptRowShape,
-                                    fillColor = ZunoColors.SurfaceDefault,
-                                    borderBrush = SolidColor(ZunoColors.BorderDefault),
-                                )
-                                .padding(horizontal = ZunoSpace.s12, vertical = ZunoSpace.s8),
-                            verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
-                        ) {
-                            if (!rescuePayload?.text.isNullOrBlank()) {
-                                Text(
-                                    text = rescuePayload!!.text,
-                                    style = ZunoType.FootnoteStrong,
-                                    color = ZunoColors.TextPrimary,
-                                )
-                            }
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                ZunoChip(
-                                    label = stringResource(R.string.lesson_bubble_hint),
-                                    leadingIcon = R.drawable.zuno_ic_lightbulb,
-                                    onClick = { onLessonAction("hint", null) },
-                                )
-                                ZunoChip(
-                                    label = stringResource(R.string.voice_chip_translate),
-                                    leadingIcon = R.drawable.zuno_ic_languages,
-                                    onClick = { onLessonAction("translate", null) },
-                                )
-                                ZunoChip(
-                                    label = stringResource(R.string.voice_chip_speed_slow),
-                                    leadingIcon = R.drawable.zuno_ic_rotate_ccw_secondary,
-                                    onClick = { onLessonAction("listen_slow", null) },
-                                )
-                            }
                         }
                     }
                 }

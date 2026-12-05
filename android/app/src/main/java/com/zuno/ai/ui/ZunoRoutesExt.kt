@@ -1430,6 +1430,19 @@ internal fun ChatRouteHost(
                 }
             }
         },
+        onStartVoiceNote = {
+            withMicrophone {
+                tts.stop()
+                recordingTargetWord = null
+                recordingTargetCue = null
+                val started = voiceNoteRecorder.start { autoResult ->
+                    submitRecordedVoiceNote(autoResult)
+                }
+                if (!started) {
+                    onToast(localizedContext.getString(R.string.aifriend_voice_note_too_short))
+                }
+            }
+        },
         onCancelVoiceNoteRecording = {
             voiceNoteRecorder.cancel()
             recordingTargetWord = null
