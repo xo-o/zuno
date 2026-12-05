@@ -1,5 +1,6 @@
 import { Hero } from "@/components/landing/hero";
 import {
+  AiFriendsAndRooms,
   Features,
   FinalCta,
   Highlights,
@@ -22,6 +23,7 @@ export default function Home() {
         <Features />
         <LiveFeedback />
         <ScheduledPractice />
+        <AiFriendsAndRooms />
         <Highlights />
         <HowItWorks />
         <Testimonial />

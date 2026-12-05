@@ -10,7 +10,7 @@ import { PricingPlans } from "./pricing-plans";
 export const metadata: Metadata = {
   title: "Pricing — Zuno",
   description:
-    "Start free with daily voice practice, Topics and Roleplays. Go Pro for unlimited voice conversations and every feature — try it free for 7 days.",
+    "Start free with daily voice & video practice, Topics and Roleplays. Go Pro for unlimited AI tutor video calls and every feature — try it free for 7 days.",
   alternates: { canonical: "/pricing" },
 };
 
@@ -57,8 +57,8 @@ export default function PricingPage() {
           Start free. Upgrade when you’re ready.
         </h1>
         <p className="max-w-[620px] text-body text-pretty text-muted-foreground md:text-lead">
-          Practise every day on the Free plan. Go Pro for unlimited voice
-          conversations and every feature.
+          Practise every day on the Free plan. Go Pro for unlimited AI tutor
+          video calls and every feature.
         </p>
       </Container>
 

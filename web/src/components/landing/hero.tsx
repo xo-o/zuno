@@ -17,7 +17,7 @@ export function Hero() {
             className="h-8 gap-1.5 border-input bg-card px-3 leading-4"
           >
             <Sparkles data-icon="inline-start" />
-            New · Talk about photos &amp; documents
+            New · AI Friends, video calls &amp; Live Rooms
           </Badge>
           <h1 className="text-[32px]/[38px] font-semibold tracking-[-1.1px] md:text-[56px]/[62px] md:tracking-[-1.5px] lg:text-hero lg:tracking-[-2.5px]">
             Your quiet space to <br className="hidden lg:block" />
@@ -58,7 +58,7 @@ export function Hero() {
           <Phone className="mt-24 hidden [--s:0.74] lg:block">
             <ScreenImage
               src="/screens/chat.png"
-              alt="A Free Talk chat with a gentle correction"
+              alt="A bilingual Free Talk chat with Zuno"
             />
           </Phone>
           <Phone className="[--s:0.605] md:[--s:0.74] lg:[--s:0.86]">
@@ -69,7 +69,7 @@ export function Hero() {
           <Phone className="mt-24 hidden [--s:0.74] lg:block">
             <ScreenImage
               src="/screens/topic.png"
-              alt="A topic with lesson progress"
+              alt="A topic with Speaking & Writing lesson progress"
             />
           </Phone>
         </div>

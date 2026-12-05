@@ -9,10 +9,10 @@ const GROUPS: { title: string; rows: [string, Value, Value][] }[] = [
   {
     title: "Practice",
     rows: [
-      ["Voice conversations", "10 min / day", "Unlimited"],
-      ["Typed Free Talk", "Unlimited", "Unlimited"],
+      ["AI tutor & Friend calls", "10 min / day", "Unlimited"],
+      ["Typed Free Talk & AI Friends", "Unlimited", "Unlimited"],
       ["Topics & Roleplays", "3 each", "Unlimited"],
-      ["Live corrections & translations", true, true],
+      ["Vocabulary & Voice Sprints", true, true],
     ],
   },
   {
@@ -20,7 +20,7 @@ const GROUPS: { title: string; rows: [string, Value, Value][] }[] = [
     rows: [
       ["Photos, PDFs & links in chats", false, true],
       ["Level checks & detailed feedback", false, true],
-      ["Scheduled practice & reminders", true, true],
+      ["Scheduled & Live Rooms", true, true],
       ["Languages & accents", "All 30+", "All 30+"],
     ],
   },

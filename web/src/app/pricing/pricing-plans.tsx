@@ -13,15 +13,15 @@ import { cn } from "@/lib/utils";
 type Billing = "monthly" | "yearly";
 
 const FREE_FEATURES = [
-  "10 minutes of voice practice a day",
-  "Unlimited typed Free Talk",
+  "10 minutes of voice & video practice a day",
+  "Unlimited typed Free Talk & AI Friends",
   "3 Topics and 3 Roleplays",
-  "Gentle live corrections & translations",
-  "Scheduled practice reminders",
+  "Vocabulary deck & 2-min Voice Sprints",
+  "Scheduled practice & Live Rooms",
 ];
 
 const PRO_FEATURES = [
-  "Unlimited voice conversations",
+  "Unlimited AI tutor & AI Friend video calls",
   "Unlimited Topics and Roleplays",
   "Learn from photos, PDFs and links",
   "All 30+ languages and accents",

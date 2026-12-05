@@ -87,14 +87,14 @@
 /* Zuno is dark-only: both scopes share the Foundations palette. */
 :root,
 .dark {
-  --background: #121212;
+  --background: #0b0b0d;
   --foreground: rgb(255 255 255 / 0.92);
   --card: rgb(255 255 255 / 0.04);
   --card-foreground: rgb(255 255 255 / 0.92);
-  --popover: #171717;
+  --popover: #131316;
   --popover-foreground: rgb(255 255 255 / 0.92);
   --primary: rgb(255 255 255 / 0.92);
-  --primary-foreground: #121212;
+  --primary-foreground: #0b0b0d;
   --secondary: rgb(255 255 255 / 0.06);
   --secondary-foreground: rgb(255 255 255 / 0.92);
   --muted: rgb(255 255 255 / 0.06);
@@ -106,7 +106,7 @@
   --input: rgb(255 255 255 / 0.08);
   --ring: rgb(255 255 255 / 0.44);
   --faint: rgb(255 255 255 / 0.44);
-  --elevated: #171717;
+  --elevated: #131316;
   --border-strong: rgb(255 255 255 / 0.14);
   --danger: #d15555;
   --chart-1: oklch(0.87 0 0);
@@ -115,10 +115,10 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.75rem;
-  --sidebar: #171717;
+  --sidebar: #131316;
   --sidebar-foreground: rgb(255 255 255 / 0.92);
   --sidebar-primary: rgb(255 255 255 / 0.92);
-  --sidebar-primary-foreground: #121212;
+  --sidebar-primary-foreground: #0b0b0d;
   --sidebar-accent: rgb(255 255 255 / 0.08);
   --sidebar-accent-foreground: rgb(255 255 255 / 0.92);
   --sidebar-border: rgb(255 255 255 / 0.06);

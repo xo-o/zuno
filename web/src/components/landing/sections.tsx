@@ -1,5 +1,4 @@
 import {
-  AlarmClock,
   AudioLines,
   BookOpen,
   Camera,
@@ -9,10 +8,11 @@ import {
   Lock,
   type LucideIcon,
   Mic,
-  TrendingUp,
   Users,
   Volume2,
+  Zap,
 } from "lucide-react";
+import Image from "next/image";
 import type { ReactNode } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { buttonVariants } from "@/components/ui/button";
@@ -23,10 +23,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { SpeakingScreen } from "./app-screens";
+import { HorizonGlow, SpeakingScreen } from "./app-screens";
 import { SectionHeader } from "./brand";
 import { Phone, ScaledScreen, ScreenImage } from "./phone";
-import { VoiceOrb } from "./voice-orb";
 
 const cta = "max-md:h-11 max-md:w-full max-md:px-5";
 
@@ -91,7 +90,7 @@ const FEATURES: {
   {
     icon: AudioLines,
     title: "Free Talk",
-    body: "Speak or type about anything. Zuno answers naturally, translates when you need it and nudges you toward native phrasing.",
+    body: "Speak or type in your language or theirs. Zuno answers naturally, translates on tap and coaches your pronunciation.",
     screen: (
       <ScaledScreen>
         <SpeakingScreen />
@@ -101,7 +100,7 @@ const FEATURES: {
   {
     icon: BookOpen,
     title: "Topics",
-    body: "Guided lesson paths for real situations — from asking for directions to nailing a job interview. Track progress as you go.",
+    body: "Guided 5-lesson paths for speaking and writing — from asking for directions to nailing a job interview.",
     screen: (
       <ScreenImage
         src="/screens/topics.png"
@@ -112,7 +111,7 @@ const FEATURES: {
   {
     icon: Users,
     title: "Roleplays",
-    body: "Step into a scene: you’re the customer, Zuno’s the barista. Rehearse the moments that matter before they happen.",
+    body: "Step into a scene: you’re the customer, Zuno’s the barista. Complete real mission goals before they happen.",
     screen: (
       <ScreenImage
         src="/screens/roleplays.png"
@@ -230,12 +229,12 @@ export function LiveFeedback() {
       checks={[
         "Native-sounding alternatives for every reply",
         "Translations and grammar explanations on tap",
-        "Listen to any message at a natural pace",
+        "Listen at natural or 0.75× slow speed",
       ]}
       screen={
         <ScreenImage
           src="/screens/live-hint.png"
-          alt="A live accent hint while typing"
+          alt="An AI Friend chat with gentle corrections and call notes"
         />
       }
     />
@@ -264,6 +263,27 @@ export function ScheduledPractice() {
   );
 }
 
+export function AiFriendsAndRooms() {
+  return (
+    <SplitSection
+      eyebrow="AI Friends & Live Rooms"
+      title="Practice face-to-face, or in small groups."
+      lead="Video call AI Friends with distinct personalities, or drop into a 4-person Live Room to speak with real learners at your level."
+      checks={[
+        "6 AI Friends for chats & video calls",
+        "Small-group Live Rooms (up to 4)",
+        "Vocabulary deck & 2-min Voice Sprints",
+      ]}
+      screen={
+        <ScreenImage
+          src="/screens/ai-friends-video.png"
+          alt="Video call with an AI Friend in Zuno"
+        />
+      }
+    />
+  );
+}
+
 /* Highlights */
 
 const HIGHLIGHTS: { icon: LucideIcon; title: string; body: string }[] = [
@@ -278,34 +298,34 @@ const HIGHLIGHTS: { icon: LucideIcon; title: string; body: string }[] = [
     body: "Upload notes or a PDF and Zuno turns it into a topic.",
   },
   {
-    icon: AlarmClock,
-    title: "Reminders that respect you",
-    body: "A gentle nudge at the time you choose. That’s it.",
+    icon: Zap,
+    title: "2-min Voice Sprints",
+    body: "Save phrases on tap and recall them in spaced sprints.",
+  },
+  {
+    icon: Users,
+    title: "Live Rooms & Partners",
+    body: "Join 4-person topic rooms or 1:1 peer practice.",
   },
   {
     icon: Languages,
     title: "30+ languages",
-    body: "Switch anytime — progress stays with each language.",
-  },
-  {
-    icon: Lock,
-    title: "Private by design",
-    body: "Your conversations are yours. Share only if you choose.",
+    body: "Switch anytime — decks, chats and streaks stay separate.",
   },
   {
     icon: Mic,
     title: "Voice or text",
-    body: "Talk out loud, or type quietly on the train.",
+    body: "Hold the glow to talk, send voice notes or type.",
   },
   {
     icon: Volume2,
-    title: "Hear it right",
-    body: "Natural audio for every reply, at the pace you need.",
+    title: "Hear it at 0.75×",
+    body: "Natural audio for every reply, plus slower playback.",
   },
   {
-    icon: TrendingUp,
-    title: "See your progress",
-    body: "Lessons and topics completed, all at a glance.",
+    icon: Lock,
+    title: "Private by design",
+    body: "Keep topics private or share with the community.",
   },
 ];
 
@@ -353,7 +373,7 @@ const STEPS = [
   },
   {
     title: "Talk or type",
-    body: "Hold the orb to speak, or just type. Zuno replies in seconds — out loud if you like.",
+    body: "Hold the glow to speak, or just type. Zuno replies in seconds — out loud if you like.",
   },
   {
     title: "Get better every day",
@@ -432,22 +452,23 @@ export function Testimonial() {
 export function FinalCta() {
   return (
     <section id="get-the-app" className="scroll-mt-8 px-4 lg:px-8">
-      <div className="mx-auto flex max-w-[1376px] flex-col items-center justify-center gap-4 overflow-hidden rounded-3xl border border-input bg-card px-5 py-10 text-center md:min-h-[600px] md:gap-6 md:rounded-[40px] md:px-6 md:py-16">
-        <div className="flex h-[78px] items-center justify-center md:h-28">
-          <VoiceOrb
-            size={175}
-            dots={420}
-            className="scale-[0.714] md:scale-100"
-          />
-        </div>
-        <h2 className="text-[32px]/[38px] font-semibold tracking-[-1.1px] md:text-[56px]/[62px] md:tracking-[-1.5px] lg:text-hero lg:tracking-[-2.5px]">
+      <div className="relative mx-auto flex max-w-[1376px] flex-col items-center justify-center gap-4 overflow-hidden rounded-3xl border border-input bg-card px-5 py-10 text-center md:min-h-[600px] md:gap-6 md:rounded-[40px] md:px-6 md:py-16">
+        <HorizonGlow className="absolute inset-x-0 bottom-0 h-[320px] opacity-60" />
+        <Image
+          src="/logo-mark.svg"
+          alt=""
+          width={64}
+          height={64}
+          className="relative size-12 md:size-16"
+        />
+        <h2 className="relative text-[32px]/[38px] font-semibold tracking-[-1.1px] md:text-[56px]/[62px] md:tracking-[-1.5px] lg:text-hero lg:tracking-[-2.5px]">
           Start your first
           <br /> conversation today.
         </h2>
-        <p className="text-body text-muted-foreground md:text-lead">
+        <p className="relative text-body text-muted-foreground md:text-lead">
           Free to try. Five minutes is all it takes.
         </p>
-        <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row md:gap-3">
+        <div className="relative flex w-full flex-col gap-2 md:w-auto md:flex-row md:gap-3">
           <a
             href="#get-the-app"
             className={cn(buttonVariants({ size: "pill-lg" }), cta)}
