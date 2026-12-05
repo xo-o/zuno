@@ -10,7 +10,7 @@
 
 ## 1. System Overview & 4-Stage Hybrid State Machine
 
-Every Topic Session (~5 minutes) supports **Speaking & Writing** seamlessly in a single LiveKit session. Captions and interactive Coach Cards are always active (the legacy `03g` avatar-only no-captions flow has been removed), video is disabled (`Video-off` at `25%` opacity), and learners can speak OR type (via the `Keyboard` toggle + native OS IME, with no custom accent bar) on any turn.
+Every Topic Session (~5 minutes) supports **Speaking & Writing** seamlessly in a single LiveKit session. Captions and interactive Coach Cards are always active (the legacy `03g` avatar-only no-captions flow has been removed), video is not shown, and the bottom navigation bar (`Call Controls`) provides 3 focused actions: **Mute** (`Mic` / `Mic Muted`), **End**, and **Hint** (enabled only when hints/clues are applicable for the current turn, disabled otherwise). Video, captions, extra volume, and manual keyboard toggle icons are omitted from Topic Session bottom controls; tapping any inline text input opens the native OS keyboard automatically (with no custom accent bar).
 
 ```text
 [01 Topics List] ──► [02 Topic Detail · Speaking & Writing]

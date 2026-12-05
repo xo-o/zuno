@@ -26,7 +26,7 @@ Roleplays List (2) or Empty (1)
         ├── Tap row ─► Live Voice Roleplay (in-character practice + 3 mission goals)
         └── Tap ⋮ ──► Overflow: Owner Public (7) | Owner Private (11) | Saved Community (10)
                         ├── Share & Visibility Sheet (8)
-                        └── Roleplay Settings (17) — edit title, roles, visibility, share & delete
+                        └── Roleplay Settings (3c) — edit title, roles, visibility, share & delete
 ```
 
 ---
@@ -40,7 +40,7 @@ Roleplays List (2) or Empty (1)
 | **3a · Chat Builder (Greeting)** | `3008:13872` | Zuno asks what scene to practice and offers quick chips (*Startup interview*, *Renting a flat*, *Doctor's visit*) + `+` attach | Chat, pick chip, attach PDF/image |
 | **3b · Chat Builder (Draft Ready)** | `3005:13865` | Inline **DRAFT ROLEPLAY** card showing title and role pair (*You: Candidate · Zuno: Hiring Lead*) | **Refine**, inspect **Details**, or **Create roleplay** |
 | **16 · Draft Details Modal** | `7226:12635` | Source file/language summary, **Your role**, **ZunoAI's role**, and full **CONTEXT** preview before creating | Review roles & context, **Create roleplay** |
-| **3c · Roleplay Settings (Post-Creation)** | `3008:13950` | Category badge, summary, `Only me` vs. `Public`, share link (`heyzuno.app/r/...`), and **Start live roleplay** CTA | Set visibility, share/copy link, start live |
+| **3c · Roleplay Settings** | `3008:13950` | Category badge, summary, details (`Title`, `Category`, `Your role`, `Zuno’s role`), `Only me` vs. `Public`, share link (`heyzuno.app/r/...`), and delete | Edit details/roles, set visibility, share/copy link, delete roleplay |
 | **4 · Add Choice Sheet** | `3001:13982` | Bottom drawer: **Create a new roleplay** or **Find community roleplays** | Pick create or browse |
 | **5 · Browse Community** | `3092:13754` | Search + category tabs (`All`, `Travel`, `Food`, `Work`, `Housing`), **Zuno official** & **Community scenarios** | Search, filter, open preview |
 | **9 · Browse Empty** | `3092:13864` | *"No scenarios for “space station”"* empty state | Tap **Create “<query>”** |
@@ -48,7 +48,6 @@ Roleplays List (2) or Empty (1)
 | **14 / 15 · Report Roleplay** | `7210:12397` / `7210:12483` | Reason selection + optional details; submits and shows confirmation toast | Submit report |
 | **7 / 10 / 11 · Overflow Menus** | `2999:13573` / `3018:14187` / `3018:14299` | Owner Public (`7`: includes Share); Owner Private (`11`: Share hidden); Saved Community (`10`: includes Report & Remove, no Settings) | Start over, schedule, pin, share, settings, report, delete/remove |
 | **8 · Share & Visibility** | `2999:13612` | Toggle `Only me` vs. `Public to community`, view practice count, **Share** & **Copy link** | Change visibility or share link |
-| **17 · Roleplay Settings (Edit)** | `7249:12833` | Full settings screen for an existing roleplay | Edit title & roles, change visibility, share link, delete roleplay |
 
 ---
 
@@ -60,7 +59,7 @@ Roleplays List (2) or Empty (1)
 - **Immersive target-language default:** During a live roleplay, Zuno stays in character and speaks the target language **90%+ of the time**. If the learner gets stuck and asks a question in their native language, Zuno gives a 1-sentence aside, models the natural target phrase, and smoothly returns to the scene.
 - **Gentle implicit recasting:** Instead of stopping the conversation to lecture on grammar, Zuno naturally uses the idiomatic phrasing in its reply and logs a subtle **Native tip** for review.
 - **3-goal mission + open practice:** Each roleplay sets 3 progressive scenario goals with sample phrases. Completing all 3 marks the mission complete without cutting off the call—learners can keep practicing as long as they like.
-- **Roleplay Settings (`17`):** Owners can edit the title and role descriptions, switch visibility between `Only me` and `Public to community`, copy/share the link, or delete the roleplay.
+- **Roleplay Settings (`3c`):** Owners can edit the title, category, and roles, switch visibility between `Only me` and `Public to community`, copy/share the link, or delete the roleplay.
 
 ---
 

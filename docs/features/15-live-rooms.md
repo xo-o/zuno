@@ -23,7 +23,7 @@ Live Rooms Browse (1) — Tabs: All | Zuno | Public | Code
                                            │                  │
                                            │                  ▼
                             (Guest joins) ─┴─► Participant Lobby (4) ─► Active Room (7 Captions / 9 No Captions)
-                                                                           └── Host Controls (8) ─► End room
+                                                                           └── Host Controls (8) ─► End
 ```
 
 ---
@@ -38,8 +38,8 @@ Live Rooms Browse (1) — Tabs: All | Zuno | Public | Code
 | **4 · Participant Lobby** | `2703:12741` | Status (*Waiting for host*), host name (*"Hosted by Lucía M. · Starts when host is ready"*), members list, **Leave lobby** | Wait for host to start or leave |
 | **5 · Private Code** | `2704:12642` | Bottom sheet (*Join private room*) with code input (`ZUNO-482`), **Join room** CTA, and **Create a new private room** shortcut | Join by code or create private room |
 | **6 · System Room Detail** | `2704:12733` | **SYSTEM PROGRAMMED** badge, description, key stats (**10 min**, **4 max**, **Public**), **What you'll discuss** prompt checklist, joined avatars, **Join live room** CTA | Review prompts, share, join room |
-| **7 · Active Room** | `2704:12814` | Top bar with member avatar stack & timer (`Live room · 04:18`), live transcript bubbles with **Translate** / **0.75×**, turn status pill, **Round Coach Card** with starter phrase chips & **Hint**, call controls | Speak, tap starter phrases, tap **Hint** / next question, mute, camera, speaker, captions, **End room** |
-| **8 · Host Controls** | `2704:12995` | Active room with host camera enabled and `⋮` host controls (invite members, next prompt question, switch Public/Private, **End room for everyone**) | Manage room live as host |
+| **7 · Active Room** | `2704:12814` | Top bar with member avatar stack & timer (`Live room · 04:18`), live transcript bubbles with **Translate** / **0.75×**, turn status pill, **Round Coach Card** with starter phrase chips & **Hint**, call controls | Speak, tap starter phrases, tap **Hint** / next question, mute, camera, speaker, captions, **End** |
+| **8 · Host Controls** | `2704:12995` | Active room with Captions on (video muted/disabled) and `⋮` host controls (invite members, next prompt question, switch Public/Private, **End room for all**) | Manage room live as host |
 | **9 · Active Room — No Captions** | `7353:15741` | Full-screen 2×2 participant grid showing each member's **avatar** (or **live camera video** when enabled), **Host** badge, live mic status (`Speaking`, `Muted`, `Listening`), and CEFR level | Speak & watch participants without transcript overlay |
 
 ---
@@ -48,7 +48,7 @@ Live Rooms Browse (1) — Tabs: All | Zuno | Public | Code
 
 - **Avatars vs. Video per Seat (`7`–`9`):**
   - **Voice-Only (Cameras Off):** Displays up to 4 **member avatars** in the call top bar when Captions are On (`7`), and the **2×2 grid of member avatars** when Captions are Off (`9`).
-  - **Video Enabled:** Each seat in the grid (`9`) independently switches from the member's **avatar** to their **live camera video** when their camera is on (or shows **Zuno's animated avatar** in Zuno-guided rooms), while members with cameras off continue showing their **avatars**.
+  - **Video Enabled:** With Captions Off (`9`), each seat in the grid independently switches from the member's **avatar** to their **live camera video** when their camera is on (or shows **Zuno's animated avatar** in Zuno-guided rooms), while members with cameras off continue showing their **avatars**. When **Captions are On (`7`, `8`)**, video is muted/disabled and up to 4 member avatars appear in the top bar.
 - **Small-group focus:** Rooms are capped at **4 participants** and **10 minutes** so everyone gets real speaking time rather than getting lost in a large crowd.
 - **Zuno-guided vs. User-hosted rooms:**
   - **System-programmed rooms** are always open to drop in anytime and display curated discussion prompts (`6`) with Zuno moderating questions (`7`).

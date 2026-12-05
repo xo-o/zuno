@@ -20,8 +20,8 @@ Home (1 · Active)
   │     ├── Mic not allowed ─► Mic Permission Dialog (8) ─► Allow / Not now
   │     └── Mic allowed ─────► Connecting (6b) ─► Listening (6a) ─► Speaking (6 No Captions / 7 Captions)
   │                                                                  ├── Tap disabled Camera ─► Audio-only Hint (6c)
-  │                                                                  ├── Tap word / Keyboard ─► Lookup & Quiet Input (7a)
-  │                                                                  └── End call ────────────► Session Recap & Key Phrases (7b)
+  │                                                                  ├── Tap word ─────────────► Tap Word Lookup (7a)
+  │                                                                  └── End ──────────────────► Session Recap & Key Phrases (7b)
   ├── Tap "Type instead" ────► Empty & Starters (4a) ─► Bilingual Chat (4)
   │                              ├── Ask pronunciation ────► Pronunciation Card (4c)
   │                              └── Attach photo / PDF ───► Multimodal Q&A + Topic/Roleplay Bridge (4b)
@@ -52,8 +52,8 @@ Home (1 · Active)
 | **Home · 6a · Listening** | `11015:14525` | Full-screen glow in **No captions** mode showing *"Listening…"* | Speak naturally |
 | **Home · 6 · Speaking (No captions)** | `7383:13309` | Full-screen glow showing *"Speak anytime to interrupt"* | Interrupt by speaking, toggle captions on, mute, or end call |
 | **Home · 6c · Tap Video → Audio-only Hint** | `11068:13511` | Disabled camera icon in call controls; tapping it shows hint pill *"Audio-only on Home · Video in Chats & Lessons"* | Continue audio call or switch to Chats / Lessons for video |
-| **Home · 7 · Speaking (Captions)** | `2738:13222` | `Top Bar · Free Talk Call` (**Zuno** badge + *"Free talk · 00:42"*), spoken bubbles (`Zuno · Free talk`) with **Translate** & **0.75×**, *"Zuno speaking · Speak to interrupt"* pill, and audio-only call controls | Read captions, translate/replay turns, tap words, mute, toggle speaker/captions/keyboard, end call |
-| **Home · 7a · Tap Word & Quiet Mode** | `11336:13969` | Captions view with open `Word Lookup Popover` (`cuenta · n. (f.)`, Saved toggle, **Listen**, **0.75×**, **More examples**), *Write mode* pill, inline text reply box, and keyboard-active call controls | Look up & bookmark words mid-call, type questions/replies without speaking |
+| **Home · 7 · Speaking (Captions)** | `2738:13222` | `Top Bar · Free Talk Call` (**Zuno** badge + *"Free talk · 00:42"*), spoken bubbles (`Zuno · Free talk`) with **Translate** & **0.75×**, *"Zuno speaking · Speak to interrupt"* pill, and audio-only call controls (**Mic**, **Video off**, **End**, **Speaker**, **Captions**) | Read captions, translate/replay turns, tap words, mute, toggle speaker/captions, **End** |
+| **Home · 7a · Tap Word Lookup** | `11336:13969` | Captions view with open `Word Lookup Popover` (`cuenta · n. (f.)`, Saved toggle, **Listen**, **0.75×**, **More examples**) during an active voice call (if the learner wants to type instead, they tap **End** and continue in text chat) | Look up & bookmark words mid-call, hear slow/normal audio, or **End** to continue in text mode |
 | **Home · 7b · End Call → Session Recap** | `11336:14082` | Returned Free Talk transcript with compact `Voice call · 02:18 · Ended` card (**Recap**), `Key Phrases Card` with 1-tap **Save** / **Save all**, and **Turn into Topic** / **Practice in Roleplay** chips (no grading) | Save phrases to Vocabulary, continue by text, or escalate into Topic / Roleplay |
 | **Home · 8 · Mic Blocked → Dialog** | `2044:2943` | Modal prompt: *"Allow microphone access?"* explaining Zuno needs the mic to hear and correct pronunciation | **Allow** or **Not now** |
 
@@ -66,7 +66,7 @@ Home (1 · Active)
   - Free Talk threads live in Home History and Sidebar `Recent sessions`, keeping `Chats` (`Conversations | AI Friends | People`) focused strictly on AI Friend and peer conversations.
 - **Audio-only on Home (`6c`):** Live voice calls launched directly from Home are strictly **audio-only**—video/camera is disabled. Tapping the disabled camera button surfaces the hint *"Audio-only on Home · Video in Chats & Lessons"*.
   - With **Captions Off (`6`, `6a`, `6b`)**, the screen displays the animated Horizon glow (*Connecting…*, *Listening…*, *Speak anytime to interrupt*).
-  - With **Captions On (`7`, `7a`)**, the call header displays the **Zuno** badge alongside live conversation captions, tap-to-lookup word popovers, and optional quiet-mode text input.
+  - With **Captions On (`7`, `7a`)**, the call header displays the **Zuno** badge alongside live conversation captions and tap-to-lookup word popovers. Free Talk voice calls have no mid-call write mode; learners who prefer typing tap **End** to return to the Free Talk text chat (`4` / `7b`).
 - **Hold-to-talk & Tap-to-talk:**
   - Holding the Horizon glow captures speech immediately and lets the learner slide up to cancel before releasing.
   - A quick tap opens a live two-way Free Talk voice call (`6b` → `6a` → `6` / `7`).

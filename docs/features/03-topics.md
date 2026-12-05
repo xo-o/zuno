@@ -51,7 +51,7 @@ Topics List (01) or Empty (06)
 | **10a · Chat Builder (Greeting)** | `3007:13787` | Zuno greets first with starter topic chips and `+` attachment composer | Chat, tap chip, or attach PDF/photo |
 | **10b · Chat Builder (Draft Ready)** | `3005:13754` | Inline **DRAFT TOPIC · 5 LESSONS** card (*Madrid Trip Essentials*) | **Refine**, inspect **Details**, or **Create topic** |
 | **19 · Draft Details Modal** | `7226:12547` | Full title, summary description, and numbered 5-lesson syllabus before creating | Review lessons, **Create topic** |
-| **10c · Topic Settings** | `3007:13865` | Post-creation visibility (`Only me` vs. `Public`), share link (`heyzuno.app/t/...`), and start CTA | Set visibility, share/copy link, **Start Lesson 1** |
+| **10c · Topic Settings** | `3007:13865` | Post-creation details (`Title`, `Category`, `Level`), visibility (`Only me` vs. `Public`), share link (`heyzuno.app/t/...`), and delete | Edit details, set visibility, share/copy link, delete topic |
 | **02 / 05 · Topic Detail** | `2677:27375` / `2677:27421` | Progress header, current lesson CTA, full 5-lesson syllabus (`05` advances to next lesson after completion) | Continue lesson, tap any lesson, open `⋮` menu |
 | **11 / 13 / 14 · Share & Overflow** | `2998:13327` / `3018:13926` / `3018:13969` | Visibility & share sheet (`11`); Owner overflow (`13`: Start next, Schedule, Pin, Share when public, Settings, Delete); Saved overflow (`14`: includes Report & Remove, no Settings) | Manage, schedule, share, report, or remove |
 
@@ -61,16 +61,16 @@ Topics List (01) or Empty (06)
 | **03a · Teach & Model** | `2677:27447` | Framing prompt + model phrase card + non-button stress guide (`au · to · BÚS`) + next-step cue | Listen, tap `0.75×` |
 | **03b · Shadow & Pronunciation** | `2677:27468` | Pronunciation feedback pill + tappable audio chunks + `Next →` | Repeat aloud, tap chunks, or type |
 | **03c · Building Blocks** | `2677:27492` | Pattern template + labeled new vocab audio chip (`la estación`) — plus Cloze (`UC-03`), Word-Order (`UC-04`), and Register Rewrite (`UC-06`) | Speak, tap tiles, or type |
-| **03d · Active Recall** | `2677:27518` | Target phrase hidden as labeled blank tiles + `Type answer` button | Speak or type from memory, or use rescue hint |
-| **03e / 03f · Mini-Roleplay** | `2677:27548` / `2677:27574` | In-character exchange with sequential goal tracker (`Goal 1` → `Goal 2`), optional written exact detail (`UC-07`), and `Idea`/`Rescue` | Complete roleplay goals by voice or text |
-| **UC-01–UC-14 · Hybrid Use Cases** | `11178:1695` | Dictation & comprehension (text hidden), Cloze, Word-Order, Speak→Write Lock-In, Register Rewrite, Quiet Mode, Native Rescue, Tap-a-Word Lookup, Quick Repair, Noise Fallback, Pause/Resume, and Reconnect | Full speaking + writing modality switching |
+| **03d · Active Recall** | `2677:27518` | Target phrase hidden as labeled blank tiles + `Type answer` button | Speak or type from memory, or tap **Hint** in bottom controls / **Reveal** |
+| **03e / 03f · Mini-Roleplay** | `2677:27548` / `2677:27574` | In-character exchange with sequential goal tracker (`Goal 1` → `Goal 2`) and optional written exact detail (`UC-07`) | Complete roleplay goals by voice or text, or tap **Hint** in bottom controls |
+| **UC-01–UC-16 · Hybrid Use Cases** | `11178:1695` | Dictation & comprehension (text hidden), Cloze, Word-Order, Speak→Write Lock-In, Register Rewrite, Quiet Mode, Native Rescue, Tap-a-Word Lookup, Quick Repair, Noise Fallback, Pause/Resume, Reconnect, Mic-Skipped Quiet Start, and Auto-Keyboard on Input Tap | Full speaking + writing modality switching without duplicated inline hints |
 | **04 · Lesson Complete — Evaluation** | `2677:27395` | Completion or partial summary (~5 min), `Speaking %` / `Writing %` / `Goals`, playable Speaking & Writing Coach Notes, and modality-tagged **Practiced phrases** with persisted 1-tap bookmarking (**Save** / **Save all**) | Save phrases to Vocabulary, continue or resume |
 
 ---
 
 ## 4. How It Works
 
-- **Hybrid Controls in Topic Sessions:** Captions and interactive Coach Cards are always active (no avatar-only `03g` flow). Bottom controls show `Mic`, `Video-off` (disabled at `25%` opacity), `End`, `Speaker`, and `Keyboard`.
+- **Hybrid Controls in Topic Sessions:** Captions and interactive Coach Cards are always active (no avatar-only `03g` flow). Bottom navigation (`Call Controls`) shows 3 actions: `Mic` (mute/unmute), `End` (end call / open Pause Sheet), and `Hint` (enabled only on turns where suggestions/clues apply; disabled at `25%` opacity otherwise). Video, captions, extra volume, and manual keyboard toggle icons are removed — tapping any inline text input opens the native OS keyboard automatically.
 - **Language-Agnostic Writing:** Native OS keyboard/IME with diacritic-tolerant grading and a 1-time OS keyboard settings tip when accents are missed (`UC-05`).
 - **Pause, Resume & Reconnect:** Tapping `End` or `Back` opens the 3-action Pause Sheet (`Save & continue later`, `Finish & see summary`, `Keep practicing`). Network drops show a non-destructive `Reconnect` banner without discarding state.
 - **One-tap Vocabulary capture:** Learners can tap any word mid-lesson (`UC-10`) or bookmark practiced phrases on `04 · Evaluation` to persist straight to their Vocabulary SRS deck.
