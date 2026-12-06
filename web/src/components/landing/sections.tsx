@@ -24,7 +24,8 @@ import {
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { HorizonGlow, SpeakingScreen } from "./app-screens";
-import { SectionHeader } from "./brand";
+import { Logo, SectionHeader } from "./brand";
+import { EarlyAccessForm } from "./early-access-form";
 import { Phone, ScaledScreen, ScreenImage } from "./phone";
 
 const cta = "max-md:h-11 max-md:w-full max-md:px-5";
@@ -452,38 +453,11 @@ export function Testimonial() {
 export function FinalCta() {
   return (
     <section id="get-the-app" className="scroll-mt-8 px-4 lg:px-8">
-      <div className="relative mx-auto flex max-w-[1376px] flex-col items-center justify-center gap-4 overflow-hidden rounded-3xl border border-input bg-card px-5 py-10 text-center md:min-h-[600px] md:gap-6 md:rounded-[40px] md:px-6 md:py-16">
+      <div className="relative mx-auto flex max-w-[1376px] flex-col items-center justify-center overflow-hidden rounded-3xl border border-input bg-card px-5 py-10 md:min-h-[600px] md:rounded-[40px] md:px-6 md:py-16">
         <HorizonGlow className="absolute inset-x-0 bottom-0 h-[320px] opacity-60" />
-        <Image
-          src="/logo-mark.svg"
-          alt=""
-          width={64}
-          height={64}
-          className="relative size-12 md:size-16"
-        />
-        <h2 className="relative text-[32px]/[38px] font-semibold tracking-[-1.1px] md:text-[56px]/[62px] md:tracking-[-1.5px] lg:text-hero lg:tracking-[-2.5px]">
-          Start your first
-          <br /> conversation today.
-        </h2>
-        <p className="relative text-body text-muted-foreground md:text-lead">
-          Free to try. Five minutes is all it takes.
-        </p>
-        <div className="relative flex w-full flex-col gap-2 md:w-auto md:flex-row md:gap-3">
-          <a
-            href="#get-the-app"
-            className={cn(buttonVariants({ size: "pill-lg" }), cta)}
-          >
-            Download for iOS
-          </a>
-          <a
-            href="#get-the-app"
-            className={cn(
-              buttonVariants({ variant: "outline", size: "pill-lg" }),
-              cta,
-            )}
-          >
-            Get it on Android
-          </a>
+
+        <div className="relative flex w-full max-w-[480px] flex-col gap-6">
+          <EarlyAccessForm className="bg-background/40 backdrop-blur-xl p-6 md:p-8 rounded-[32px] border border-border shadow-2xl" />
         </div>
       </div>
     </section>

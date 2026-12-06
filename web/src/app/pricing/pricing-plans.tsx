@@ -4,6 +4,7 @@ import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
 import { Sparkles } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { EarlyAccessModal } from "@/components/landing/early-access-modal";
 import { CheckItem } from "@/components/site/legal";
 import { Container } from "@/components/site/site-page";
 import { buttonVariants } from "@/components/ui/button";
@@ -57,34 +58,36 @@ export function PricingPlans() {
         <BillingToggle value={billing} onChange={setBilling} />
       </div>
       <Container className="flex flex-col items-center justify-center gap-6 pt-6 pb-14 md:pb-24 lg:flex-row lg:items-start">
-        <PlanCard
-          name="Free"
-          price="$0"
-          period="forever"
-          note="No credit card needed."
-          cta="Get the app"
-          ctaVariant="outline"
-          featuresTitle="Includes"
-          features={FREE_FEATURES}
-        />
-        <PlanCard
-          featured
-          name="Pro"
-          badge={
-            <span className="flex h-8 items-center gap-1.5 rounded-full border border-input bg-foreground/10 px-3 text-footnote font-medium text-foreground">
-              <Sparkles aria-hidden="true" className="size-3.5" />
-              Most popular
-            </span>
-          }
-          price={pro.price}
-          period="/ month"
-          note={pro.note}
-          cta="Start 7-day free trial"
-          ctaVariant="default"
-          featuresTitle="Everything in Free, plus"
-          features={PRO_FEATURES}
-          finePrint={pro.finePrint}
-        />
+        <div className="flex w-full flex-col gap-6 lg:flex-row lg:items-start justify-center">
+          <PlanCard
+            name="Free"
+            price="$0"
+            period="forever"
+            note="No credit card needed."
+            cta="Join closed beta"
+            ctaVariant="outline"
+            featuresTitle="Includes"
+            features={FREE_FEATURES}
+          />
+          <PlanCard
+            featured
+            name="Pro"
+            badge={
+              <span className="flex h-8 items-center gap-1.5 rounded-full border border-input bg-foreground/10 px-3 text-footnote font-medium text-foreground">
+                <Sparkles aria-hidden="true" className="size-3.5" />
+                Closed beta offer
+              </span>
+            }
+            price="$0"
+            period="/ 1st year"
+            note="Free 1-year Pro pass for beta testers"
+            cta="Get early access"
+            ctaVariant="default"
+            featuresTitle="Everything in Free, plus"
+            features={PRO_FEATURES}
+            finePrint="Join the beta and sign in to lock in your free year. No credit card required."
+          />
+        </div>
       </Container>
     </>
   );
@@ -174,15 +177,17 @@ function PlanCard({
         </p>
         <p className="text-sm leading-5 text-muted-foreground">{note}</p>
       </div>
-      <a
-        href={ROUTES.getTheApp}
-        className={cn(
-          buttonVariants({ variant: ctaVariant, size: "pill-md" }),
-          "w-full md:h-13 md:px-6",
-        )}
-      >
-        {cta}
-      </a>
+      <EarlyAccessModal>
+        <button
+          type="button"
+          className={cn(
+            buttonVariants({ variant: ctaVariant, size: "pill-md" }),
+            "w-full md:h-13 md:px-6 cursor-pointer",
+          )}
+        >
+          {cta}
+        </button>
+      </EarlyAccessModal>
       <div className="h-px w-full bg-border" />
       <div className="flex flex-col gap-3.5">
         <h3 className="text-eyebrow font-medium text-faint uppercase">

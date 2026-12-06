@@ -15,6 +15,7 @@ export const ROUTES = {
   home: "/",
   pricing: "/pricing",
   contact: "/contact",
+  beta: "/beta",
   faq: "/contact#faq",
   deleteAccount: "/delete-account",
   terms: "/terms",

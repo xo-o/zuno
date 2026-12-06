@@ -1006,3 +1006,17 @@ export const liveRoomMember = pgTable(
   },
   (table) => [primaryKey({ columns: [table.roomId, table.userId] })],
 );
+
+export const betaSignups = pgTable(
+  "beta_signups",
+  {
+    id: text("id").primaryKey(),
+    email: text("email").notNull(),
+    platform: text("platform", { enum: ["android", "ios"] }).notNull(),
+    targetLanguage: text("target_language"),
+    source: text("source"),
+    status: text("status", { enum: ["pending", "active", "converted"] }).default("pending").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("beta_signups_email_platform_idx").on(table.email, table.platform)],
+);

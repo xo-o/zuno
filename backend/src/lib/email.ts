@@ -74,6 +74,50 @@ function cardHtml(options: { heading: string; paragraphs: string[]; button?: { l
 </html>`;
 }
 
+export async function sendBetaWelcomeEmail({ to, platform }: { to: string; platform: "android" | "ios" }) {
+  const isAndroid = platform === "android";
+  const groupUrl = process.env.ANDROID_BETA_GROUP_URL ?? "https://groups.google.com/g/zuno-beta";
+  const testingUrl = process.env.ANDROID_BETA_TESTING_URL ?? "https://play.google.com/apps/testing/com.zuno.ai";
+  
+  const text = isAndroid
+    ? `Welcome to the Zuno Android Beta!\n\nTo get started:\n1. Join the beta group: ${groupUrl}\n2. Install the app on Google Play: ${testingUrl}\n\nSign in with this email (${to}) to keep the app installed during the beta, and your 1-year Pro pass will activate automatically at launch.`
+    : `You're on the list for the Zuno iOS Beta!\n\nWe'll send you a TestFlight invitation to ${to} as soon as it's ready. Sign in with this email when we launch, and your 1-year Pro pass will activate automatically.`;
+
+  const html = isAndroid
+    ? cardHtml({
+        heading: "Welcome to the Zuno Beta",
+        paragraphs: [
+          "Thank you for joining. Help us shape Zuno into the quiet space to master any language.",
+          "To get started right now:",
+          `1. Join our Google Group`,
+          `2. Install the app on Google Play`,
+          "Sign in with this email to keep the app installed during the beta, and your 1 year of Zuno Pro free will unlock automatically when we launch publicly."
+        ],
+        button: { label: "1. Join Beta Group", url: groupUrl },
+        footerHtml: `<a href="${testingUrl}" style="color:#ffffff;text-decoration:underline;">2. Install on Google Play</a>`
+      })
+    : cardHtml({
+        heading: "You're on the list",
+        paragraphs: [
+          "Thank you for joining the Zuno iOS waitlist.",
+          "We'll send you a TestFlight invitation as soon as it's ready. In the meantime, no further action is required.",
+          "Sign in with this email when we launch, and your 1 year of Zuno Pro free will unlock automatically."
+        ]
+      });
+
+  const { error } = await client().emails.send({
+    from: FROM,
+    to,
+    subject: isAndroid ? "Welcome to the Zuno Android Beta" : "You're on the Zuno iOS waitlist",
+    text,
+    html,
+  });
+
+  if (error) {
+    throw new Error(`Failed to send beta welcome email: ${error.message}`);
+  }
+}
+
 export async function sendMagicLinkEmail({ to, url }: { to: string; url: string }) {
   const resend = client();
   const { error } = await resend.emails.send({

@@ -47,6 +47,13 @@ export function sendContactMessage(body: {
   });
 }
 
+export function joinBeta(body: { email: string; platform: "android" | "ios" }) {
+  return request<{ ok: true }>("/api/beta/signup", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
 export function requestAccountDeletion(email: string) {
   return request<{ ok: true }>("/api/account/deletion/request", {
     method: "POST",

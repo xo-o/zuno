@@ -34,6 +34,7 @@ import { variety, voiceInstructions } from "./lib/tutor.js";
 import { resolveTutor, TUTOR_CATALOG } from "./lib/voices.js";
 import { accountDeletionRoutes } from "./routes/account.js";
 import { attachmentRoutes } from "./routes/attachments.js";
+import { betaRoutes } from "./routes/beta.js";
 import { chatRoutes } from "./routes/chats.js";
 import { communityRoutes } from "./routes/community.js";
 import { contactRoutes } from "./routes/contact.js";
@@ -129,6 +130,7 @@ app.route("/api/live-rooms", liveRoomRoutes);
 
 // Public endpoints for the website (heyzuno.app): account deletion by email link and the contact form.
 app.route("/api/account/deletion", accountDeletionRoutes);
+app.route("/api/beta", betaRoutes);
 app.route("/api/contact", contactRoutes);
 
 /** Learning languages (Settings · Learning language). Public so the app can cache it before sign-in. */

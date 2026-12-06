@@ -12,6 +12,7 @@ import {
 import { ROUTES } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import { Logo } from "./brand";
+import { EarlyAccessModal } from "./early-access-modal";
 
 export const NAV_LINKS = [
   { label: "Features", href: "/#features" },
@@ -38,27 +39,25 @@ export function SiteHeader() {
         ))}
       </nav>
       <div className="hidden items-center gap-2 lg:flex">
-        <a
-          href={ROUTES.getTheApp}
-          className={cn(buttonVariants({ variant: "ghost", size: "pill" }))}
-        >
-          Sign in
-        </a>
-        <a
-          href={ROUTES.getTheApp}
-          className={cn(buttonVariants({ size: "pill" }))}
-        >
-          Get the app
-        </a>
+        <EarlyAccessModal>
+          <button
+            type="button"
+            className={cn(buttonVariants({ size: "pill" }), "cursor-pointer")}
+          >
+            Join beta
+          </button>
+        </EarlyAccessModal>
       </div>
       <Sheet>
         <div className="flex items-center gap-1 lg:hidden">
-          <a
-            href={ROUTES.getTheApp}
-            className={cn(buttonVariants({ size: "pill" }))}
-          >
-            Get the app
-          </a>
+          <EarlyAccessModal>
+            <button
+              type="button"
+              className={cn(buttonVariants({ size: "pill" }), "cursor-pointer")}
+            >
+              Join beta
+            </button>
+          </EarlyAccessModal>
           <SheetTrigger
             render={
               <Button variant="ghost" size="icon" className="rounded-full" />
@@ -93,23 +92,20 @@ export function SiteHeader() {
           </nav>
           <Separator />
           <div className="flex flex-col gap-2 px-4">
-            <a
-              href={ROUTES.getTheApp}
-              className={cn(buttonVariants({ size: "pill-lg" }))}
+            <SheetClose
+              nativeButton={false}
+              render={
+                <a
+                  href={ROUTES.beta}
+                  className={cn(
+                    buttonVariants({ size: "pill-lg" }),
+                    "w-full cursor-pointer",
+                  )}
+                />
+              }
             >
-              Get the app
-            </a>
-            <a
-              href={ROUTES.getTheApp}
-              className={cn(
-                buttonVariants({
-                  variant: "outline",
-                  size: "pill-lg",
-                }),
-              )}
-            >
-              Sign in
-            </a>
+              Join beta
+            </SheetClose>
           </div>
         </SheetContent>
       </Sheet>

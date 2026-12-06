@@ -3,9 +3,10 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { HomeScreen } from "./app-screens";
+import { EarlyAccessModal } from "./early-access-modal";
 import { Phone, ScaledScreen, ScreenImage } from "./phone";
 
-const cta = "max-md:h-11 max-md:w-full max-md:px-5";
+const cta = "max-md:h-11 max-md:w-full max-md:px-5 cursor-pointer";
 
 export function Hero() {
   return (
@@ -29,13 +30,15 @@ export function Hero() {
             conversation at a time.
           </p>
           <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row md:gap-3">
-            <a
-              href="#get-the-app"
-              className={cn(buttonVariants({ size: "pill-lg" }), cta)}
-            >
-              Start talking — it’s free
-              <ArrowRight data-icon="inline-end" />
-            </a>
+            <EarlyAccessModal>
+              <button
+                type="button"
+                className={cn(buttonVariants({ size: "pill-lg" }), cta)}
+              >
+                Test Zuno free — 1 yr Pro at launch
+                <ArrowRight data-icon="inline-end" />
+              </button>
+            </EarlyAccessModal>
             <a
               href="#how-it-works"
               className={cn(
@@ -50,7 +53,8 @@ export function Hero() {
             </a>
           </div>
           <p className="text-footnote text-faint">
-            Available on iOS and Android · No credit card needed
+            Android closed testing open now · iOS coming soon · No credit card
+            needed
           </p>
         </div>
 
