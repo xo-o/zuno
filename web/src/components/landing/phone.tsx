@@ -16,11 +16,11 @@ export function Phone({
   return (
     <div
       className={cn(
-        "shrink-0 rounded-[calc(52px*var(--s))] border border-border-strong bg-elevated p-[calc(12px*var(--s))] shadow-[0_40px_80px_rgb(0_0_0/0.5)] [--s:0.86]",
+        "h-fit shrink-0 rounded-[calc(58px*var(--s))] border border-border-strong bg-[#16161b] p-[calc(12px*var(--s))] shadow-[0px_40px_80px_0px_rgba(0,0,0,0.5)] [--s:0.86]",
         className,
       )}
     >
-      <div className="relative h-[calc(874px*var(--s))] w-[calc(402px*var(--s))] overflow-hidden rounded-[calc(42px*var(--s))] bg-background">
+      <div className="relative h-[calc(874px*var(--s))] w-[calc(402px*var(--s))] overflow-hidden rounded-[calc(48px*var(--s))] bg-background">
         {children}
       </div>
     </div>

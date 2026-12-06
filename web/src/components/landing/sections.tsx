@@ -46,7 +46,7 @@ function IconChip({
         className,
       )}
     >
-      <Icon className="size-[45%]" strokeWidth={1.75} />
+      <Icon className="size-[22px]" strokeWidth={1.75} />
     </span>
   );
 }
@@ -138,27 +138,27 @@ export function Features() {
       />
       <div className="grid gap-4 md:grid-cols-3 lg:gap-6">
         {FEATURES.map((feature) => (
-          <Card
+          <div
             key={feature.title}
-            className="gap-0 rounded-3xl border py-0 ring-0 lg:rounded-[40px]"
+            className="flex flex-col overflow-hidden rounded-[16px] border border-border bg-card lg:rounded-[18px]"
           >
-            <div className="flex h-[300px] justify-center overflow-hidden rounded-t-[23px] bg-background pt-6 lg:h-[360px] lg:rounded-t-[39px] lg:pt-10">
-              <Phone className="[--s:0.559] md:[--s:0.48] lg:[--s:0.66]">
+            <div className="flex h-[300px] w-full items-start justify-center overflow-hidden pt-6 lg:h-[360px] lg:pt-10">
+              <Phone className="[--s:0.597] md:[--s:0.52] lg:[--s:0.66]">
                 {feature.screen}
               </Phone>
             </div>
-            <CardHeader className="gap-4 px-5 pt-5 pb-6 lg:px-8 lg:pt-6 lg:pb-8">
+            <div className="flex flex-col gap-4 p-6 lg:px-8 lg:pt-6 lg:pb-8">
               <IconChip icon={feature.icon} className="size-12" />
               <div className="flex flex-col gap-2">
-                <CardTitle className="text-[18px]/6 font-semibold tracking-[-0.3px] lg:text-title lg:tracking-[-0.4px]">
+                <h3 className="text-[20px]/7 font-semibold tracking-[-0.3px] text-foreground lg:text-[22px]/7 lg:tracking-[-0.4px]">
                   {feature.title}
-                </CardTitle>
-                <CardDescription className="text-body">
+                </h3>
+                <p className="text-[14px]/5 text-muted-foreground lg:text-[15px]/[22px]">
                   {feature.body}
-                </CardDescription>
+                </p>
               </div>
-            </CardHeader>
-          </Card>
+            </div>
+          </div>
         ))}
       </div>
     </section>
