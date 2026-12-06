@@ -15,7 +15,7 @@ import {
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardDescription,
@@ -25,7 +25,7 @@ import {
 import { cn } from "@/lib/utils";
 import { HorizonGlow, SpeakingScreen } from "./app-screens";
 import { Logo, SectionHeader } from "./brand";
-import { EarlyAccessForm } from "./early-access-form";
+import { EarlyAccessModal } from "./early-access-modal";
 import { Phone, ScaledScreen, ScreenImage } from "./phone";
 
 const cta = "max-md:h-11 max-md:w-full max-md:px-5";
@@ -453,11 +453,23 @@ export function Testimonial() {
 export function FinalCta() {
   return (
     <section id="get-the-app" className="scroll-mt-8 px-4 lg:px-8">
-      <div className="relative mx-auto flex max-w-[1376px] flex-col items-center justify-center overflow-hidden rounded-3xl border border-input bg-card px-5 py-10 md:min-h-[600px] md:rounded-[40px] md:px-6 md:py-16">
-        <HorizonGlow className="absolute inset-x-0 bottom-0 h-[320px] opacity-60" />
+      <div className="relative mx-auto flex max-w-[1376px] flex-col items-center justify-center overflow-hidden rounded-3xl border border-input bg-card px-5 py-[72px] md:min-h-[600px] md:rounded-[40px]">
+        <HorizonGlow className="absolute inset-x-0 bottom-0 h-[420px] opacity-60" />
 
-        <div className="relative flex w-full max-w-[480px] flex-col gap-6">
-          <EarlyAccessForm className="bg-background/40 backdrop-blur-xl p-6 md:p-8 rounded-[32px] border border-border shadow-2xl" />
+        <div className="relative z-10 flex w-full max-w-[620px] flex-col items-center text-center">
+          <Logo className="mb-6 size-16" responsive />
+          
+          <h2 className="mb-6 text-[40px] font-semibold leading-[1.1] tracking-[--tracking-tighter] text-foreground md:text-[68px] md:tracking-[-2.5px]">
+            Test Zuno early.<br />1 year of Pro on us.
+          </h2>
+          
+          <p className="mb-8 text-lg font-normal tracking-[--tracking-tight] text-muted-foreground md:text-[19px] md:leading-[30px] md:tracking-[-0.1px]">
+            Android closed testing is open & free. Get instant install steps — or reserve iOS.
+          </p>
+
+          <EarlyAccessModal>
+            <Button size="pill-lg">Join the closed beta</Button>
+          </EarlyAccessModal>
         </div>
       </div>
     </section>
