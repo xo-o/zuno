@@ -2,7 +2,7 @@
 
 import { Dialog } from "@base-ui/react/dialog";
 import { XIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { isValidElement, type ReactElement, type ReactNode, useState } from "react";
 import { EarlyAccessForm } from "./early-access-form";
 
 export function EarlyAccessModal({
@@ -16,11 +16,12 @@ export function EarlyAccessModal({
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
-      {children && (
-        <Dialog.Trigger render={<div className="contents" />}>
-          {children}
-        </Dialog.Trigger>
-      )}
+      {children &&
+        (isValidElement(children) ? (
+          <Dialog.Trigger render={children as ReactElement} />
+        ) : (
+          <Dialog.Trigger>{children}</Dialog.Trigger>
+        ))}
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-[100] bg-black/40 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-sm" />
         <Dialog.Popup className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 transition-all duration-200 data-ending-style:opacity-0 data-ending-style:scale-95 data-starting-style:opacity-0 data-starting-style:scale-95">
