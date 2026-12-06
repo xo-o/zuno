@@ -8,9 +8,11 @@ import { EarlyAccessForm } from "./early-access-form";
 export function EarlyAccessModal({
   children,
   defaultOpen = false,
+  defaultPlatform = "android",
 }: {
   children?: ReactNode;
   defaultOpen?: boolean;
+  defaultPlatform?: "android" | "ios";
 }) {
   const [open, setOpen] = useState(defaultOpen);
 
@@ -26,7 +28,7 @@ export function EarlyAccessModal({
               <span className="sr-only">Close</span>
             </Dialog.Close>
             <div className="p-6 md:p-8">
-              <EarlyAccessForm />
+              <EarlyAccessForm defaultPlatform={defaultPlatform} />
             </div>
           </div>
         </Dialog.Popup>

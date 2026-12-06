@@ -453,23 +453,39 @@ export function Testimonial() {
 export function FinalCta() {
   return (
     <section id="get-the-app" className="scroll-mt-8 px-4 lg:px-8">
-      <div className="relative mx-auto flex max-w-[1376px] flex-col items-center justify-center overflow-hidden rounded-3xl border border-input bg-card px-5 py-[72px] md:min-h-[600px] md:rounded-[40px]">
-        <HorizonGlow className="absolute inset-x-0 bottom-0 h-[420px] opacity-60" />
+      <div className="relative mx-auto flex max-w-[1376px] flex-col items-center justify-center overflow-hidden rounded-3xl border border-input bg-card px-5 py-[72px] md:min-h-[540px] md:rounded-[40px]">
+        <HorizonGlow className="pointer-events-none absolute inset-x-0 bottom-0 h-[420px] opacity-40" />
 
-        <div className="relative z-10 flex w-full max-w-[620px] flex-col items-center text-center">
-          <LogoMark className="mb-6 size-16" />
-          
-          <h2 className="mb-6 text-[40px] font-semibold leading-[1.1] tracking-[--tracking-tighter] text-foreground md:text-[68px] md:tracking-[-2.5px]">
-            Test Zuno early.<br />1 year of Pro on us.
+        <div className="relative z-10 flex w-full max-w-[700px] flex-col items-center text-center">
+          <div className="mb-6 inline-flex items-center rounded-full border border-input bg-muted/50 px-3.5 py-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+            ✦ Early Access Cohort #1
+          </div>
+
+          <h2 className="mb-6 text-[36px] font-semibold leading-[1.1] tracking-[--tracking-tighter] text-foreground sm:text-[44px] md:text-[68px] md:leading-[1.08] md:tracking-[-2.5px]">
+            Start speaking today.<br />1 year of Pro on us.
           </h2>
-          
-          <p className="mb-8 text-lg font-normal tracking-[--tracking-tight] text-muted-foreground md:text-[19px] md:leading-[30px] md:tracking-[-0.1px]">
-            Android closed testing is open & free. Get instant install steps — or reserve iOS.
+
+          <p className="mb-8 max-w-[620px] text-lg font-normal tracking-[--tracking-tight] text-muted-foreground md:text-[19px] md:leading-[30px] md:tracking-[-0.1px]">
+            Join the closed beta to practice real-world conversations with your personal AI voice tutor.
           </p>
 
-          <EarlyAccessModal>
-            <Button size="pill-lg">Join the closed beta</Button>
-          </EarlyAccessModal>
+          <div className="mb-5 flex w-full flex-col sm:w-auto sm:flex-row items-center gap-3 sm:gap-4">
+            <EarlyAccessModal defaultPlatform="android">
+              <Button size="pill-lg" className="w-full sm:w-auto">
+                Join Android Beta
+              </Button>
+            </EarlyAccessModal>
+
+            <EarlyAccessModal defaultPlatform="ios">
+              <Button size="pill-lg" variant="secondary" className="w-full sm:w-auto">
+                Reserve iOS Seat
+              </Button>
+            </EarlyAccessModal>
+          </div>
+
+          <p className="text-xs text-muted-foreground/70">
+            Instant Google Play invite • Zero commitment • 100% free for 1 year
+          </p>
         </div>
       </div>
     </section>

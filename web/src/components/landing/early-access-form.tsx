@@ -12,8 +12,14 @@ import { Logo } from "./brand";
 
 type Platform = "android" | "ios";
 
-export function EarlyAccessForm({ className }: { className?: string }) {
-  const [platform, setPlatform] = useState<Platform>("android");
+export function EarlyAccessForm({
+  className,
+  defaultPlatform = "android",
+}: {
+  className?: string;
+  defaultPlatform?: Platform;
+}) {
+  const [platform, setPlatform] = useState<Platform>(defaultPlatform);
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<
     "idle" | "loading" | "success" | "error"
