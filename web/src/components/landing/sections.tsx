@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { HorizonGlow, SpeakingScreen } from "./app-screens";
-import { Logo, SectionHeader } from "./brand";
+import { LogoMark, SectionHeader } from "./brand";
 import { EarlyAccessModal } from "./early-access-modal";
 import { Phone, ScaledScreen, ScreenImage } from "./phone";
 
@@ -457,7 +457,7 @@ export function FinalCta() {
         <HorizonGlow className="absolute inset-x-0 bottom-0 h-[420px] opacity-60" />
 
         <div className="relative z-10 flex w-full max-w-[620px] flex-col items-center text-center">
-          <Logo className="mb-6 size-16" responsive />
+          <LogoMark className="mb-6 size-16" />
           
           <h2 className="mb-6 text-[40px] font-semibold leading-[1.1] tracking-[--tracking-tighter] text-foreground md:text-[68px] md:tracking-[-2.5px]">
             Test Zuno early.<br />1 year of Pro on us.

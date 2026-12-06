@@ -2,6 +2,19 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
+export function LogoMark({ className }: { className?: string }) {
+  return (
+    <Image
+      src="/logo-mark.svg"
+      alt="Zuno Logo Mark"
+      width={64}
+      height={64}
+      priority
+      className={className}
+    />
+  );
+}
+
 /** `responsive` shrinks to the 78% mobile-nav lockup below `md`. */
 export function Logo({
   className,
