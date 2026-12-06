@@ -95,6 +95,7 @@ export function SiteHeader() {
             <SheetClose
               nativeButton={false}
               render={
+                // biome-ignore lint/a11y/useAnchorContent: SheetClose renders its children into the link.
                 <a
                   href={ROUTES.beta}
                   className={cn(

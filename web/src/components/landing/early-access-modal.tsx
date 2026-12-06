@@ -16,7 +16,11 @@ export function EarlyAccessModal({
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
-      {children && <Dialog.Trigger asChild>{children}</Dialog.Trigger>}
+      {children && (
+        <Dialog.Trigger render={<div className="contents" />}>
+          {children}
+        </Dialog.Trigger>
+      )}
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-sm" />
         <Dialog.Popup className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 transition-all duration-200 data-ending-style:opacity-0 data-ending-style:scale-95 data-starting-style:opacity-0 data-starting-style:scale-95">

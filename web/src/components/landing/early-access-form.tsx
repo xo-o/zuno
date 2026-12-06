@@ -5,7 +5,7 @@ import { ToggleGroup } from "@base-ui/react/toggle-group";
 import { ArrowRight, Check, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { Field, Input } from "@/components/site/form";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { joinBeta } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Logo } from "./brand";
@@ -49,24 +49,25 @@ export function EarlyAccessForm({ className }: { className?: string }) {
 
         {platform === "android" && (
           <div className="flex w-full flex-col gap-3">
-            <Button asChild size="pill-lg" className="w-full">
-              <a
-                href="https://groups.google.com/g/zuno-beta"
-                target="_blank"
-                rel="noreferrer"
-              >
-                1. Join Beta Group
-              </a>
-            </Button>
-            <Button asChild variant="outline" size="pill-lg" className="w-full">
-              <a
-                href="https://play.google.com/apps/testing/com.zuno.ai"
-                target="_blank"
-                rel="noreferrer"
-              >
-                2. Install on Google Play
-              </a>
-            </Button>
+            <a
+              href="https://groups.google.com/g/zuno-beta"
+              target="_blank"
+              rel="noreferrer"
+              className={cn(buttonVariants({ size: "pill-lg" }), "w-full")}
+            >
+              1. Join Beta Group
+            </a>
+            <a
+              href="https://play.google.com/apps/testing/com.zuno.ai"
+              target="_blank"
+              rel="noreferrer"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "pill-lg" }),
+                "w-full",
+              )}
+            >
+              2. Install on Google Play
+            </a>
             <p className="mt-4 text-footnote text-faint">
               Sign in with {email} to unlock 1 year of Pro free.
             </p>
