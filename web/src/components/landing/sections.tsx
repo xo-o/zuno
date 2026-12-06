@@ -142,7 +142,7 @@ export function Features() {
             key={feature.title}
             className="gap-0 rounded-3xl border py-0 ring-0 lg:rounded-[40px]"
           >
-            <div className="flex h-[300px] justify-center overflow-hidden bg-background pt-6 lg:h-[360px] lg:pt-10">
+            <div className="flex h-[300px] justify-center overflow-hidden rounded-t-[23px] bg-background pt-6 lg:h-[360px] lg:rounded-t-[39px] lg:pt-10">
               <Phone className="[--s:0.559] md:[--s:0.48] lg:[--s:0.66]">
                 {feature.screen}
               </Phone>
