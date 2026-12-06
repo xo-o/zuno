@@ -66,17 +66,29 @@ app.onError((err, c) => {
 
 // Middlewares
 app.use("*", logger());
+
+const configuredCorsOrigins = (process.env.CORS_ORIGINS ?? "https://heyzuno.app,https://www.heyzuno.app")
+  .split(",")
+  .map((value) => value.trim())
+  .filter(Boolean);
+
+const isDevOrigin = (origin: string) =>
+  /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+
 app.use(
   "*",
   cors({
-    // The app sends bearer tokens and needs no CORS; only Zuno's own web origins may call from a browser.
-    origin: (process.env.CORS_ORIGINS ?? "https://heyzuno.app")
-      .split(",")
-      .map((value) => value.trim())
-      .filter(Boolean),
+    origin: (origin) => {
+      if (!origin) return null;
+      if (configuredCorsOrigins.includes(origin) || isDevOrigin(origin)) {
+        return origin;
+      }
+      return null;
+    },
     allowHeaders: ["Content-Type", "Authorization"],
     allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     exposeHeaders: ["Content-Length"],
+    maxAge: 86400,
     credentials: true,
   })
 );

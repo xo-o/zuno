@@ -45,7 +45,7 @@ export default function BetaPage() {
               </p>
             </div>
 
-            <div className="flex h-[360px] justify-center overflow-hidden rounded-3xl border border-input bg-card pt-8 md:h-[480px] md:pt-12">
+            <div className="flex h-[360px] items-start justify-center overflow-hidden rounded-3xl border border-input bg-card pt-8 md:h-[480px] md:pt-12">
               <Phone className="[--s:0.6] md:[--s:0.75]">
                 <ScaledScreen>
                   <SpeakingScreen />

@@ -39,7 +39,12 @@ export const betaRoutes = new Hono().post("/signup", async (c) => {
       })
       .onConflictDoNothing({ target: [betaSignups.email, betaSignups.platform] });
 
-    await sendBetaWelcomeEmail({ to: lowerEmail, platform });
+    try {
+      await sendBetaWelcomeEmail({ to: lowerEmail, platform });
+    } catch (emailError) {
+      console.error("Failed to send beta welcome email:", emailError);
+    }
+
     return c.json({ ok: true });
   } catch (error) {
     console.error("Failed to sign up for beta:", error);

@@ -171,6 +171,22 @@ export async function ensureRuntimeSchema(): Promise<void> {
     `);
     await pool.query(`ALTER TABLE "message" ADD COLUMN IF NOT EXISTS "explanation_data" jsonb;`);
 
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS "beta_signups" (
+        "id" text PRIMARY KEY,
+        "email" text NOT NULL,
+        "platform" text NOT NULL,
+        "target_language" text,
+        "source" text,
+        "status" text NOT NULL DEFAULT 'pending',
+        "created_at" timestamp NOT NULL DEFAULT now()
+      );
+    `);
+    await pool.query(`
+      CREATE UNIQUE INDEX IF NOT EXISTS "beta_signups_email_platform_idx"
+      ON "beta_signups" ("email", "platform");
+    `);
+
     // One-time idempotent cleanup of legacy synthetic seed:* accounts, fake peer threads, and fake live room members.
     await pool.query(`UPDATE "live_room" SET "host_user_id" = NULL WHERE "source_kind" = 'system' AND "host_user_id" LIKE 'seed:%';`);
     await pool.query(`DELETE FROM "live_room" WHERE "id" LIKE 'pub-food-%' AND ("host_user_id" LIKE 'seed:%' OR "host_user_id" IS NULL);`);
