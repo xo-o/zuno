@@ -16,9 +16,15 @@ export function isUserOnline(lastSeenAt: Date, nowMs = Date.now()): boolean {
   return nowMs - lastSeenAt.getTime() <= ONLINE_WINDOW_MS;
 }
 
-export function formatActiveLabel(lastSeenAt: Date, openToSpeak: boolean, nowMs = Date.now()): string {
+export function formatActiveLabel(
+  lastSeenAt: Date,
+  openToSpeak: boolean,
+  nowMs = Date.now(),
+  onlineOverride?: boolean,
+): string {
   const diffMs = Math.max(0, nowMs - lastSeenAt.getTime());
-  if (diffMs <= ONLINE_WINDOW_MS) {
+  const online = onlineOverride ?? diffMs <= ONLINE_WINDOW_MS;
+  if (online) {
     return openToSpeak ? "Open to speak" : "Online";
   }
   const diffMin = Math.max(1, Math.round(diffMs / 60_000));

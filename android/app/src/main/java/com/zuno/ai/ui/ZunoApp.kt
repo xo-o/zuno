@@ -652,21 +652,32 @@ fun ZunoApp(
 
     LaunchedEffect(Unit) { zunoViewModel.messages.collect { toast(it) } }
 
-    // Foreground presence heartbeat (45s) + live sync of unread counts, online peers, and streaks.
+    // Foreground real-time WebSocket presence (instant online/offline + live People updates)
+    // with automatic HTTP heartbeat fallback while the socket is disconnected.
     val lifecycleOwner = LocalLifecycleOwner.current
     val signedInReady = profile != null
     LaunchedEffect(signedInReady, lifecycleOwner) {
-        if (!signedInReady) return@LaunchedEffect
+        if (!signedInReady) {
+            zunoViewModel.disconnectPresence()
+            return@LaunchedEffect
+        }
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                zunoViewModel.heartbeatPresence("online")
-                kotlinx.coroutines.delay(45_000)
+            zunoViewModel.connectPresence()
+            try {
+                while (true) {
+                    if (!zunoViewModel.isPresenceConnected.value) {
+                        zunoViewModel.heartbeatPresence("online")
+                    }
+                    kotlinx.coroutines.delay(45_000)
+                }
+            } finally {
+                zunoViewModel.disconnectPresence()
             }
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         if (profile != null) {
-            zunoViewModel.heartbeatPresence("online")
+            zunoViewModel.connectPresence()
             zunoViewModel.refreshProfileStats()
             zunoViewModel.loadChatsOverview(silent = true)
             zunoViewModel.loadLiveRooms(silent = true)
@@ -674,6 +685,7 @@ fun ZunoApp(
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         if (profile != null) {
+            zunoViewModel.disconnectPresence()
             zunoViewModel.heartbeatPresence("away")
         }
     }
@@ -2314,8 +2326,11 @@ fun ZunoApp(
                         requestChatsNotificationsOnce()
                         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                             while (true) {
-                                kotlinx.coroutines.delay(3_000)
-                                zunoViewModel.loadChatsOverview(silent = true)
+                                kotlinx.coroutines.delay(5_000)
+                                // When the presence WebSocket is connected, online/offline deltas arrive in real time.
+                                if (!zunoViewModel.isPresenceConnected.value) {
+                                    zunoViewModel.loadChatsOverview(silent = true)
+                                }
                             }
                         }
                     }

@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
+import type { Server as HttpServer } from "node:http";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
@@ -29,6 +30,8 @@ import {
 } from "./lib/share-page.js";
 import { completeFlow, consumeFlow, getFlow } from "./lib/magic-link-flows.js";
 import { renderVerifyLandingPage, renderVerifyResultPage } from "./lib/verify-page.js";
+import { loadLearner } from "./lib/peers.js";
+import { presenceHub } from "./lib/presence-hub.js";
 import { getProfile, getProfileForLanguage, type LearnerProfile } from "./lib/profile.js";
 import { variety, voiceInstructions } from "./lib/tutor.js";
 import { resolveTutor, TUTOR_CATALOG } from "./lib/voices.js";
@@ -608,10 +611,12 @@ app.get("/", (c) => c.json({ name: "Zuno Backend API", status: "running" }));
 const port = Number(process.env.PORT) || 3000;
 console.log(`Server is running on port ${port}`);
 
-serve({
+const server = serve({
   fetch: app.fetch,
   port,
 });
+presenceHub.setLearnerLoader(loadLearner);
+presenceHub.attachToServer(server as HttpServer);
 void ensureRuntimeSchema();
 startAttachmentJobs();
 // The queue only runs in production (or with RUN_JOBS=1), so a local dev server pointed at the same

@@ -32,8 +32,11 @@ import com.zuno.ai.data.LiveRoom
 import com.zuno.ai.data.LiveRoomsBrowse
 import com.zuno.ai.data.MaterialPart
 import com.zuno.ai.data.PeerConversationThread
+import com.zuno.ai.data.PeerLearner
 import com.zuno.ai.data.PeerMessage
 import com.zuno.ai.data.PreparedFile
+import com.zuno.ai.data.PresenceEvent
+import com.zuno.ai.data.PresenceSocketClient
 import com.zuno.ai.data.PrivacySettings
 import com.zuno.ai.data.ProgressOverview
 import com.zuno.ai.data.RoleplayDraft
@@ -180,7 +183,18 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
 
     private val tokenStore = SessionTokenStore(application)
     private val api = ZunoApi(tokenProvider = tokenStore::read)
+    private val presenceSocket = PresenceSocketClient(tokenProvider = tokenStore::read, scope = viewModelScope)
     private val draftStore = DraftStore(application)
+
+    val isPresenceConnected: StateFlow<Boolean> = presenceSocket.isConnected
+
+    init {
+        viewModelScope.launch {
+            presenceSocket.events.collect { event ->
+                applyPresenceEvent(event)
+            }
+        }
+    }
 
     private val _profile = MutableStateFlow<Profile?>(null)
     val profile: StateFlow<Profile?> = _profile.asStateFlow()
@@ -575,6 +589,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshRecent() = launchSafely(silent = true) { _recent.value = api.recentSessions() }
 
     fun clear() {
+        presenceSocket.disconnect()
         profileJob?.cancel()
         profileJob = null
         _profile.value = null
@@ -2119,10 +2134,99 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun connectPresence() {
+        if (_profile.value != null) {
+            presenceSocket.connect()
+        }
+    }
+
+    fun disconnectPresence() {
+        presenceSocket.disconnect()
+    }
+
     fun heartbeatPresence(status: String = "online") = launchSafely(silent = true) {
         if (_profile.value != null) {
             api.heartbeatPresence(status)
         }
+    }
+
+    private fun applyPresenceEvent(event: PresenceEvent) {
+        when (event) {
+            PresenceEvent.Connected,
+            is PresenceEvent.ChannelChanged,
+            -> {
+                if (_profile.value != null) {
+                    loadChatsOverview(silent = true)
+                }
+            }
+            is PresenceEvent.LearnerOnline,
+            is PresenceEvent.LearnerUpdated,
+            -> {
+                val incoming = when (event) {
+                    is PresenceEvent.LearnerOnline -> event.learner
+                    is PresenceEvent.LearnerUpdated -> event.learner
+                    else -> return
+                }
+                _chatsOverview.update { state ->
+                    val current = state.items ?: return@update state
+                    val isPartner = current.partners.any { it.id == incoming.id }
+                    val updatedLearner = incoming.copy(isPartner = isPartner, online = true)
+                    val nextOpenSpeakers = if (updatedLearner.openToSpeak) {
+                        val without = current.openSpeakers.filterNot { it.id == updatedLearner.id }
+                        listOf(updatedLearner) + without
+                    } else {
+                        current.openSpeakers.filterNot { it.id == updatedLearner.id }
+                    }
+                    val nextPartners = current.partners.map { partner ->
+                        if (partner.id == updatedLearner.id) updatedLearner else partner
+                    }
+                    val nextConvs = current.conversations.map { item ->
+                        if (item.partnerId == updatedLearner.id) {
+                            item.copy(openToSpeak = updatedLearner.openToSpeak)
+                        } else {
+                            item
+                        }
+                    }
+                    state.copy(
+                        items = current.copy(
+                            onlineSpeakersCount = nextOpenSpeakers.size,
+                            openSpeakers = nextOpenSpeakers,
+                            partners = nextPartners,
+                            conversations = nextConvs,
+                        ),
+                    )
+                }
+            }
+            is PresenceEvent.LearnerOffline -> {
+                _chatsOverview.update { state ->
+                    val current = state.items ?: return@update state
+                    val nextOpenSpeakers = current.openSpeakers.filterNot { it.id == event.userId }
+                    val nextPartners = current.partners.map { partner ->
+                        if (partner.id == event.userId) {
+                            partner.copy(online = false, activeLabel = "Active 1m ago")
+                        } else {
+                            partner
+                        }
+                    }
+                    val nextConvs = current.conversations.map { item ->
+                        if (item.partnerId == event.userId) item.copy(openToSpeak = false) else item
+                    }
+                    state.copy(
+                        items = current.copy(
+                            onlineSpeakersCount = nextOpenSpeakers.size,
+                            openSpeakers = nextOpenSpeakers,
+                            partners = nextPartners,
+                            conversations = nextConvs,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onCleared() {
+        presenceSocket.disconnect()
+        super.onCleared()
     }
 
     fun loadProgress(silent: Boolean = false) {

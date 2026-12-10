@@ -14,6 +14,7 @@ import { parseBody, rateLimit, requireAuth, type AuthEnv } from "../lib/http.js"
 import { APP_LANGUAGE_CODES, LANGUAGE_CODES, LEVELS } from "../lib/languages.js";
 import { getNotificationPrefs, serializeNotificationPrefs, updateNotificationPrefs } from "../lib/notifications.js";
 import { recordPresenceHeartbeat } from "../lib/presence.js";
+import { presenceHub } from "../lib/presence-hub.js";
 import {
   DAILY_GOALS,
   FOCUSES,
@@ -174,6 +175,15 @@ export const profileRoutes = new Hono<AuthEnv>()
       throw err;
     }
     const [row] = await db.select().from(user).where(eq(user.id, current.id));
+    if (
+      name !== undefined ||
+      patch.targetLanguage !== undefined ||
+      patch.nativeLanguage !== undefined ||
+      patch.level !== undefined ||
+      patch.interests !== undefined
+    ) {
+      void presenceHub.notifyUserChanged(current.id);
+    }
     return c.json(await profileResponse(row));
   })
   /** Conversational onboarding turn parser (Name / Level / Goals). */
@@ -240,6 +250,7 @@ export const profileRoutes = new Hono<AuthEnv>()
     ]);
 
     const [row] = await db.select().from(user).where(eq(user.id, current.id));
+    void presenceHub.notifyUserChanged(current.id);
     return c.json({
       ...(await profileResponse(row ?? current)),
       starterTopic: serializeTopicDetail(starterRow, starterRow.lessons),
@@ -274,6 +285,7 @@ export const profileRoutes = new Hono<AuthEnv>()
     const [previous] = await db.select({ image: user.image }).from(user).where(eq(user.id, current.id));
     const [row] = await db.update(user).set({ image: `${R2_PREFIX}${key}` }).where(eq(user.id, current.id)).returning();
     if (previous?.image?.startsWith(R2_PREFIX)) await deleteObjects([previous.image.slice(R2_PREFIX.length)]);
+    void presenceHub.notifyUserChanged(current.id);
     return c.json({ user: await serializeUser(row) });
   })
   .delete("/avatar", async (c) => {
@@ -281,6 +293,7 @@ export const profileRoutes = new Hono<AuthEnv>()
     const [previous] = await db.select({ image: user.image }).from(user).where(eq(user.id, current.id));
     const [row] = await db.update(user).set({ image: null }).where(eq(user.id, current.id)).returning();
     if (previous?.image?.startsWith(R2_PREFIX)) await deleteObjects([previous.image.slice(R2_PREFIX.length)]);
+    void presenceHub.notifyUserChanged(current.id);
     return c.json({ user: await serializeUser(row) });
   })
   /**
@@ -309,6 +322,9 @@ export const profileRoutes = new Hono<AuthEnv>()
       .from(blockedLearner)
       .innerJoin(user, eq(blockedLearner.blockedUserId, user.id))
       .where(eq(blockedLearner.userId, userId));
+    if (patch.openToSpeak !== undefined) {
+      void presenceHub.notifyUserChanged(userId);
+    }
     return c.json({
       privacy: {
         openToSpeak: row?.openToSpeak ?? true,
@@ -336,6 +352,9 @@ export const profileRoutes = new Hono<AuthEnv>()
       .from(blockedLearner)
       .innerJoin(user, eq(blockedLearner.blockedUserId, user.id))
       .where(eq(blockedLearner.userId, userId));
+    if (patch.openToSpeak !== undefined) {
+      void presenceHub.notifyUserChanged(userId);
+    }
     return c.json({
       privacy: {
         openToSpeak: updated?.openToSpeak ?? true,
@@ -347,9 +366,11 @@ export const profileRoutes = new Hono<AuthEnv>()
   })
   .delete("/blocked/:blockedUserId", async (c) => {
     const userId = c.get("user").id;
+    const otherId = c.req.param("blockedUserId");
     await db
       .delete(blockedLearner)
-      .where(and(eq(blockedLearner.userId, userId), eq(blockedLearner.blockedUserId, c.req.param("blockedUserId"))));
+      .where(and(eq(blockedLearner.userId, userId), eq(blockedLearner.blockedUserId, otherId)));
+    void presenceHub.notifyBlockChanged(userId, otherId);
     return c.body(null, 204);
   })
   .post("/export", async (c) => {

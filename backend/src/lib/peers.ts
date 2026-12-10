@@ -23,6 +23,7 @@ import { generateJson } from "./gemini.js";
 import { languageName, type LanguageCode } from "./languages.js";
 import { displayLanguage } from "./notifications.js";
 import { formatActiveLabel, isUserOnline, ONLINE_WINDOW_MS } from "./presence.js";
+import { presenceHub } from "./presence-hub.js";
 import { getProfile, type LearnerProfile } from "./profile.js";
 import { sendToUser } from "./push.js";
 import { resolveTutor } from "./voices.js";
@@ -64,8 +65,12 @@ async function serializeLearner(
   isPartner: boolean,
   stats?: { streakDays: number; sessionsCount: number },
 ) {
-  const online = isUserOnline(row.lastSeenAt);
-  const activeLabel = formatActiveLabel(row.lastSeenAt, row.openToSpeak);
+  const online = presenceHub.isOnlineSync(row.id)
+    ? true
+    : presenceHub.wasExplicitlyDisconnected(row.id)
+      ? false
+      : isUserOnline(row.lastSeenAt);
+  const activeLabel = formatActiveLabel(row.lastSeenAt, row.openToSpeak, Date.now(), online);
   const image = await resolveUserImageUrl(row.image);
   return {
     id: row.id,
@@ -172,19 +177,21 @@ export async function getChatsOverview(userId: string) {
 
   await db.update(userProfile).set({ lastSeenAt: now }).where(eq(userProfile.userId, userId));
 
-  const [[viewerRow], partnerRows, blockedIds] = await Promise.all([
+  const [[viewerRow], partnerRows, blockedIds, hubOnlineIds] = await Promise.all([
     db.select({ openToSpeak: userProfile.openToSpeak }).from(userProfile).where(eq(userProfile.userId, userId)),
     db
       .select({ partnerUserId: learnerPartner.partnerUserId })
       .from(learnerPartner)
       .where(eq(learnerPartner.userId, userId)),
     getBlockedUserIds(userId),
+    presenceHub.getOnlineUserIdsForLanguage(profile.targetLanguage),
   ]);
 
   const partnerIds = new Set(partnerRows.map((r) => r.partnerUserId).filter((id) => !blockedIds.has(id)));
   const partnerIdList = [...partnerIds];
+  const activeOnlineIds = hubOnlineIds.filter((id) => id !== userId && !blockedIds.has(id));
 
-  // Real connected learners open to speak right now (within ONLINE_WINDOW_MS) + viewer's saved partners.
+  // Real connected learners open to speak right now (WS-connected or within ONLINE_WINDOW_MS) + viewer's saved partners.
   const learnerRows = await db
     .select({
       id: user.id,
@@ -208,7 +215,9 @@ export async function getChatsOverview(userId: string) {
             eq(userProfile.targetLanguage, profile.targetLanguage),
             eq(userProfile.openToSpeak, true),
             isNotNull(userProfile.onboardingCompletedAt),
-            gte(userProfile.lastSeenAt, onlineCutoff),
+            activeOnlineIds.length > 0
+              ? or(inArray(user.id, activeOnlineIds), gte(userProfile.lastSeenAt, onlineCutoff))
+              : gte(userProfile.lastSeenAt, onlineCutoff),
           ),
           partnerIdList.length > 0 ? inArray(user.id, partnerIdList) : sql`false`,
         ),
@@ -375,6 +384,7 @@ export async function setOpenToSpeak(userId: string, openToSpeak: boolean) {
     .update(userProfile)
     .set({ openToSpeak, lastSeenAt: new Date() })
     .where(eq(userProfile.userId, userId));
+  void presenceHub.notifyUserChanged(userId);
   return openToSpeak;
 }
 
