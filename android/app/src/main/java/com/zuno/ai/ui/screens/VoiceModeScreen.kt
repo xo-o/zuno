@@ -97,14 +97,11 @@ import com.zuno.ai.ui.components.ZunoScramblePromptBubble
 import com.zuno.ai.data.WritingEvalUi
 import com.zuno.ai.model.ChatMessage
 import com.zuno.ai.model.Speaker
-import com.zuno.ai.ui.components.AgentGlowState
 import com.zuno.ai.ui.components.BubbleActionChip
 import com.zuno.ai.ui.components.CallAvatarItem
-import com.zuno.ai.ui.components.GlowTheme
 import com.zuno.ai.ui.components.LiveKitVideoFeed
 import com.zuno.ai.ui.components.TurnPillState
 import com.zuno.ai.ui.components.VoiceOrbState
-import com.zuno.ai.ui.components.ZunoAgentGlow
 import com.zuno.ai.ui.components.ZunoAssistantBubble
 import com.zuno.ai.ui.components.ZunoAudioPromptBubble
 import com.zuno.ai.ui.components.ZunoOpenToSpeakAvatar
@@ -322,10 +319,10 @@ fun VoiceModeScreen(
     ) {
         ZunoCallTopBar(
             sessionLabel = topBarLabel,
-            elapsed = elapsed,
+            elapsed = if (status == VoiceCallStatus.Connecting) "" else elapsed,
             showAvatars = if (effectiveIsLesson || effectiveAudioOnly) false else captionsOn,
             avatars = topAvatars,
-            showZunoLogo = effectiveAudioOnly && captionsOn,
+            showZunoLogo = false,
             onBack = handleExitRequest,
             trailing = {
                 if (menu.isNotEmpty()) {
@@ -744,52 +741,43 @@ private fun PortraitVoiceCallBody(
                         )
                     }
 
-                    // `Home · 6 / 6a / 6b` (`7383:13309`, `11015:14525`, `11015:14576`) — V3 Wide Horizon states (Home only)
+                    // `Home · 6 / 6a / 6b` (`7383:13309`, `11015:14525`, `11015:14576`) — Blue Voice Orb states
                     else -> {
-                        val glowState = when (status) {
-                            VoiceCallStatus.Speaking -> AgentGlowState.Speaking
-                            VoiceCallStatus.Listening -> AgentGlowState.Listening
-                            VoiceCallStatus.Connecting -> AgentGlowState.Connecting
-                            VoiceCallStatus.Thinking -> AgentGlowState.Thinking
-                            VoiceCallStatus.Muted -> AgentGlowState.Disabled
-                        }
-                        val glowTheme = if (status == VoiceCallStatus.Muted) {
-                            GlowTheme.Mono
-                        } else {
-                            GlowTheme.Cobalt
+                        val orbState = when (status) {
+                            VoiceCallStatus.Speaking -> VoiceOrbState.Speaking
+                            VoiceCallStatus.Listening -> VoiceOrbState.Listening
+                            VoiceCallStatus.Connecting -> VoiceOrbState.Connecting
+                            VoiceCallStatus.Thinking -> VoiceOrbState.Thinking
+                            VoiceCallStatus.Muted -> VoiceOrbState.Listening
                         }
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(start = ZunoSpace.s8, end = ZunoSpace.s8, top = 70.dp)
+                                .padding(horizontal = zunoLayout.screenPaddingH)
                                 .clickable(
                                     enabled = tutorSpeaking,
                                     role = Role.Button,
                                     onClick = onInterrupt,
                                 )
-                                .semantics { contentDescription = "ZunoAI — ${if (tutorSpeaking) "tap to interrupt" else "active"}" },
+                                .semantics { contentDescription = "Zuno — ${if (tutorSpeaking) "tap to interrupt" else "active"}" },
                             contentAlignment = Alignment.Center,
                         ) {
-                            ZunoAgentGlow(
-                                state = glowState,
-                                audioLevel = level,
-                                theme = glowTheme,
-                                canvasColor = ZunoColors.BgCanvas,
-                                shape = RoundedCornerShape(40.dp),
-                                modifier = Modifier.fillMaxSize(),
-                            )
                             Column(
-                                modifier = Modifier
-                                    .padding(horizontal = zunoLayout.screenPaddingH)
-                                    .padding(bottom = 72.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
                             ) {
+                                ZunoVoiceOrb(
+                                    state = orbState,
+                                    size = 204.dp,
+                                    audioLevel = level,
+                                    isMuted = status == VoiceCallStatus.Muted,
+                                )
+                                Spacer(Modifier.height(ZunoSpace.s24))
                                 Text(
-                                    text = "ZunoAI",
-                                    style = ZunoType.WebTitle.copy(fontWeight = FontWeight.Medium, fontSize = 22.sp),
+                                    text = "Zuno",
+                                    style = ZunoType.TitleLarge,
                                     color = ZunoColors.TextPrimary,
                                 )
+                                Spacer(Modifier.height(ZunoSpace.s8))
                                 Text(
                                     text = stringResource(
                                         when (status) {
@@ -800,8 +788,8 @@ private fun PortraitVoiceCallBody(
                                             VoiceCallStatus.Speaking -> R.string.voice_speak_anytime_interrupt
                                         },
                                     ),
-                                    style = ZunoType.LabelSmall.copy(fontWeight = FontWeight.Normal),
-                                    color = ZunoColors.TextTertiary,
+                                    style = ZunoType.CaptionRegular,
+                                    color = ZunoColors.TextSecondary,
                                     textAlign = TextAlign.Center,
                                 )
                             }
@@ -829,6 +817,7 @@ private fun PortraitVoiceCallBody(
             isCaptionsOn = captionsOn,
             cameraAvailable = !isAudioOnly && !captionsOn,
             allowDisabledCameraClick = isAudioOnly,
+            showCameraAndSpeaker = !isAudioOnly,
             endCallLabel = stringResource(R.string.voice_end_call),
             rightSlotIcon = R.drawable.zuno_ic_captions,
             onToggleMute = {
@@ -2079,7 +2068,7 @@ private fun CallButton(
     }
 }
 
-@Preview(backgroundColor = 0xFF0B0B0D, showBackground = true, widthDp = 402, heightDp = 874)
+@Preview(backgroundColor = 0xFF121212, showBackground = true, widthDp = 402, heightDp = 874)
 @Composable
 private fun VoiceModeScreenNoCaptionsPreview() {
     ZunoTheme {
@@ -2098,7 +2087,7 @@ private fun VoiceModeScreenNoCaptionsPreview() {
     }
 }
 
-@Preview(backgroundColor = 0xFF0B0B0D, showBackground = true, widthDp = 402, heightDp = 874)
+@Preview(backgroundColor = 0xFF121212, showBackground = true, widthDp = 402, heightDp = 874)
 @Composable
 private fun VoiceModeScreenCaptionsPreview() {
     ZunoTheme {

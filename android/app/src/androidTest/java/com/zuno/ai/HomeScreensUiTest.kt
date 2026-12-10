@@ -649,7 +649,7 @@ class HomeScreensUiTest {
             // 1. Home · 1 · Active — Continue with Zuno (`7365:20293` Agent Horizon)
             waitForText("22")
             waitForText("Spanish · B1")
-            waitForText("Hold the glow to talk")
+            waitForText("Hold the orb to talk")
             waitForText("Hey Noah, ask or practice anything")
             waitForText("Type instead")
             saveScreenshot(scenario, "01_home_active")
@@ -688,14 +688,14 @@ class HomeScreensUiTest {
 
             // 4. Home empty state
             stage = "home_empty"
-            waitForText("Hold the glow to talk")
+            waitForText("Hold the orb to talk")
             waitForText("Type instead")
             saveScreenshot(scenario, "04_home_empty")
 
             // 5. Home · 6 / 6a / 6b — Connecting, Listening, Speaking (No captions, V3 Wide Horizon)
             stage = "voice_connecting"
             waitForText("Free talk")
-            waitForText("ZunoAI")
+            waitForText("Zuno")
             waitForText("Connecting…")
             Thread.sleep(950)
             saveScreenshot(scenario, "05a_voice_connecting")
@@ -710,21 +710,15 @@ class HomeScreensUiTest {
             stage = "voice"
             waitForText("Free talk")
             waitForText("· 00:", substring = true)
-            waitForText("ZunoAI")
+            waitForText("Zuno")
             waitForText("Speak anytime to interrupt")
             waitForText("End")
             waitForText("Show captions")
-            Thread.sleep(950) // allow smooth Horizon transition to complete
+            Thread.sleep(950) // allow smooth orb transition to complete
             saveScreenshot(scenario, "05_voice_no_captions")
-
-            // 5c. Home · 6c · Tap Video → Audio-only Hint
-            tapText("Toggle camera")
-            waitForText("Audio-only on Home · Video in Chats & Lessons")
-            saveScreenshot(scenario, "05c_voice_audio_only_hint")
 
             // 6. Home · 7 · Speaking — Captions
             tapText("Show captions")
-            waitForText("Zuno")
             waitForText("Zuno · Free talk")
             waitForText("¿Qué vas a pedir?", substring = true)
             waitForText("Translate")

@@ -68,7 +68,9 @@ import androidx.core.content.edit
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zuno.ai.BuildConfig
 import com.zuno.ai.R
@@ -651,12 +653,15 @@ fun ZunoApp(
     LaunchedEffect(Unit) { zunoViewModel.messages.collect { toast(it) } }
 
     // Foreground presence heartbeat (45s) + live sync of unread counts, online peers, and streaks.
+    val lifecycleOwner = LocalLifecycleOwner.current
     val signedInReady = profile != null
-    LaunchedEffect(signedInReady) {
+    LaunchedEffect(signedInReady, lifecycleOwner) {
         if (!signedInReady) return@LaunchedEffect
-        while (true) {
-            zunoViewModel.heartbeatPresence("online")
-            kotlinx.coroutines.delay(45_000)
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                zunoViewModel.heartbeatPresence("online")
+                kotlinx.coroutines.delay(45_000)
+            }
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
@@ -2304,12 +2309,14 @@ fun ZunoApp(
                 )
 
                 is ZunoRoute.Chats -> {
-                    LaunchedEffect(Unit) {
+                    LaunchedEffect(lifecycleOwner) {
                         zunoViewModel.loadChatsOverview()
                         requestChatsNotificationsOnce()
-                        while (true) {
-                            kotlinx.coroutines.delay(3_000)
-                            zunoViewModel.loadChatsOverview(silent = true)
+                        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                            while (true) {
+                                kotlinx.coroutines.delay(3_000)
+                                zunoViewModel.loadChatsOverview(silent = true)
+                            }
                         }
                     }
                     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {

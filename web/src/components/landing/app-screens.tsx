@@ -18,10 +18,11 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { VoiceOrb, type VoiceOrbState } from "./voice-orb";
 
 /* Native 402×874 app screens from the Figma "02 · Home" section, rendered inside <ScaledScreen>. */
 
-type HorizonState = "idle" | "listening" | "thinking";
+type OrbInteractionState = Extract<VoiceOrbState, "idle" | "listening" | "thinking">;
 
 function StatusBar() {
   return (
@@ -77,15 +78,15 @@ export function HorizonGlow({
   );
 }
 
-const CAPTION: Record<HorizonState, string> = {
-  idle: "Hold the glow to talk",
+const CAPTION: Record<OrbInteractionState, string> = {
+  idle: "Hold the orb to talk",
   listening: "Listening…",
   thinking: "Opening Free Talk…",
 };
 
-/** Home · 1 · Active — Continue with Zuno. Press and hold the Horizon glow to preview listening. */
+/** Home · 1 · Active — Continue with Zuno. Press and hold the orb to preview listening. */
 export function HomeScreen() {
-  const [state, setState] = useState<HorizonState>("idle");
+  const [state, setState] = useState<OrbInteractionState>("idle");
   const timer = useRef<number | undefined>(undefined);
   const holding = useRef(false);
 
@@ -121,15 +122,10 @@ export function HomeScreen() {
         </div>
       </div>
 
-      <HorizonGlow
-        active={state !== "idle"}
-        className="absolute inset-x-2 top-[170px] h-[600px] rounded-[28px]"
-      />
-
       <button
         type="button"
-        aria-label="Hold the glow to talk"
-        className="absolute inset-x-2 top-[170px] h-[600px] cursor-pointer touch-none rounded-[28px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label="Hold the orb to talk"
+        className="absolute inset-x-4 top-[180px] flex h-[430px] cursor-pointer touch-none flex-col items-center justify-start pt-14 rounded-[28px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           start();
@@ -145,16 +141,17 @@ export function HomeScreen() {
         onKeyUp={(e) => {
           if (e.key === " " || e.key === "Enter") end();
         }}
-      />
-
-      <div className="pointer-events-none absolute top-[418px] left-[51px] flex w-[300px] flex-col items-center gap-2.5 text-center">
-        <p aria-live="polite" className="text-[13px] leading-[18px] text-faint">
-          {CAPTION[state]}
-        </p>
-        <p className="text-[28px] leading-[34px] font-semibold tracking-[-1px]">
-          Hey Noah, ask or practice anything
-        </p>
-      </div>
+      >
+        <VoiceOrb state={state} size={188} />
+        <div className="mt-6 flex w-[288px] flex-col items-center gap-2 text-center">
+          <p aria-live="polite" className="text-[12px] leading-4 font-medium text-muted-foreground">
+            {CAPTION[state]}
+          </p>
+          <p className="text-[24px] leading-[30px] font-semibold tracking-[-0.7px]">
+            Hey Noah, ask or practice anything
+          </p>
+        </div>
+      </button>
 
       <div className="absolute top-[790px] left-1/2 flex h-9 -translate-x-1/2 items-center px-3 text-[13px] leading-4 font-medium text-muted-foreground">
         Type instead
@@ -222,16 +219,10 @@ export function SpeakingScreen() {
           <span className="flex size-11 items-center justify-center rounded-full bg-muted">
             <Mic className="size-5" strokeWidth={1.75} />
           </span>
-          <span className="flex size-11 items-center justify-center rounded-full bg-muted opacity-25">
-            <VideoOff className="size-5" strokeWidth={1.75} />
-          </span>
           <span className="flex h-11 items-center rounded-full border border-input bg-card px-5 text-[15px] leading-5 font-semibold tracking-[-0.2px]">
             End
           </span>
           <span className="flex size-11 items-center justify-center rounded-full bg-muted">
-            <Volume2 className="size-5" strokeWidth={1.75} />
-          </span>
-          <span className="flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground">
             <Captions className="size-5" strokeWidth={1.75} />
           </span>
         </div>

@@ -181,7 +181,7 @@ fun ZunoInputDialog(
     }
 }
 
-@Preview(backgroundColor = 0xFF0B0B0D, showBackground = true)
+@Preview(backgroundColor = 0xFF121212, showBackground = true)
 @Composable
 private fun ZunoDialogPreview() {
     ZunoTheme {
@@ -200,7 +200,7 @@ private fun ZunoDialogPreview() {
     }
 }
 
-@Preview(backgroundColor = 0xFF0B0B0D, showBackground = true)
+@Preview(backgroundColor = 0xFF121212, showBackground = true)
 @Composable
 private fun ZunoInputDialogPreview() {
     ZunoTheme {

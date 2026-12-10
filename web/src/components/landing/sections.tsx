@@ -316,7 +316,7 @@ const HIGHLIGHTS: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: Mic,
     title: "Voice or text",
-    body: "Hold the glow to talk, send voice notes or type.",
+    body: "Hold the orb to talk, send voice notes or type.",
   },
   {
     icon: Volume2,
@@ -374,7 +374,7 @@ const STEPS = [
   },
   {
     title: "Talk or type",
-    body: "Hold the glow to speak, or just type. Zuno replies in seconds — out loud if you like.",
+    body: "Hold the orb to speak, or just type. Zuno replies in seconds — out loud if you like.",
   },
   {
     title: "Get better every day",

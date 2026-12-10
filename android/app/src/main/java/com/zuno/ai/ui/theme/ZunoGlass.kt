@@ -43,12 +43,12 @@ val ZunoGlassHairlineBrush: Brush = SolidColor(ZunoColors.DividerSubtle)
 val ZunoGlassVerticalHairlineBrush: Brush = SolidColor(ZunoColors.DividerSubtle)
 
 /**
- * Full-screen `bg/canvas` (`#0B0B0D`).
+ * Full-screen `bg/canvas` (`#121212`).
  */
 fun Modifier.zunoCanvasBackground(): Modifier = this.background(ZunoColors.BgCanvas)
 
 /**
- * Subtle surface card/pill (`surface/subtle` 2.5% carbon-alpha + `border/subtle` 8% carbon-alpha).
+ * Subtle surface card/pill (`surface/subtle` neutral-alpha/2-5 + `border/subtle` neutral-alpha/8).
  */
 fun Modifier.zunoGlassSubtle(
     shape: Shape,
@@ -63,7 +63,7 @@ fun Modifier.zunoGlassSubtle(
     )
 
 /**
- * Default/elevated control surface (`surface/default` 4.3% carbon-alpha + `border/default` 14% carbon-alpha).
+ * Default/elevated control surface (`surface/default` neutral-alpha/4-5 + `border/default` neutral-alpha/14).
  */
 fun Modifier.zunoGlassElevated(
     shape: Shape,
@@ -78,7 +78,7 @@ fun Modifier.zunoGlassElevated(
     )
 
 /**
- * Elevated overlay surface (`bg/elevated` `#16161B` + `border/subtle` + elevation shadow).
+ * Elevated overlay surface (`bg/elevated` `#181818` + `border/subtle` + elevation shadow).
  * Used for Drawer, Bottom Sheets, Dialogs, Dropdown Menus, and Floating Banners.
  */
 fun Modifier.zunoGlassOverlay(
@@ -117,13 +117,13 @@ fun Modifier.zunoGlassMediaPill(
     .border(borderWidth, ZunoColors.BorderSubtle, shape)
 
 /**
- * Progress bar track (`surface/strong` 9% carbon-alpha).
+ * Progress bar track (`surface/strong` neutral-alpha/9).
  */
 fun Modifier.zunoRecessedTrack(shape: Shape): Modifier = this
     .clip(shape)
     .background(ZunoColors.SurfaceStrong)
 
-/** Horizontal hairline divider (`divider/subtle` 8% carbon-alpha). */
+/** Horizontal hairline divider (`divider/subtle` neutral-alpha/8). */
 @Composable
 fun ZunoGlassHairline(modifier: Modifier = Modifier) {
     Box(

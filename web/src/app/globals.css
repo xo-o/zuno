@@ -84,30 +84,30 @@
   --text-eyebrow--letter-spacing: 1.6px;
 }
 
-/* Zuno is dark-only: both scopes share the Foundations palette. */
+/* Zuno is dark-only: both scopes share the Foundations V2 (Libraries.dev Material Dark) palette. */
 :root,
 .dark {
-  --background: #0b0b0d;
-  --foreground: rgb(255 255 255 / 0.92);
-  --card: rgb(255 255 255 / 0.04);
-  --card-foreground: rgb(255 255 255 / 0.92);
-  --popover: #131316;
-  --popover-foreground: rgb(255 255 255 / 0.92);
-  --primary: rgb(255 255 255 / 0.92);
-  --primary-foreground: #0b0b0d;
-  --secondary: rgb(255 255 255 / 0.06);
-  --secondary-foreground: rgb(255 255 255 / 0.92);
-  --muted: rgb(255 255 255 / 0.06);
-  --muted-foreground: rgb(255 255 255 / 0.64);
+  --background: #121212;
+  --foreground: #ffffff;
+  --card: rgb(255 255 255 / 0.045);
+  --card-foreground: #ffffff;
+  --popover: #181818;
+  --popover-foreground: #ffffff;
+  --primary: #ededed;
+  --primary-foreground: #121212;
+  --secondary: rgb(255 255 255 / 0.08);
+  --secondary-foreground: #ffffff;
+  --muted: rgb(255 255 255 / 0.08);
+  --muted-foreground: #b1b1b1;
   --accent: rgb(255 255 255 / 0.08);
-  --accent-foreground: rgb(255 255 255 / 0.92);
+  --accent-foreground: #ffffff;
   --destructive: #ff8b8b;
-  --border: rgb(255 255 255 / 0.06);
-  --input: rgb(255 255 255 / 0.08);
-  --ring: rgb(255 255 255 / 0.44);
-  --faint: rgb(255 255 255 / 0.44);
-  --elevated: #131316;
-  --border-strong: rgb(255 255 255 / 0.14);
+  --border: #ffffff0f;
+  --input: #ffffff1c;
+  --ring: #ffffff70;
+  --faint: #979797;
+  --elevated: #181818;
+  --border-strong: #ffffff2e;
   --danger: #d15555;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
@@ -115,14 +115,14 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   --radius: 0.75rem;
-  --sidebar: #131316;
-  --sidebar-foreground: rgb(255 255 255 / 0.92);
-  --sidebar-primary: rgb(255 255 255 / 0.92);
-  --sidebar-primary-foreground: #0b0b0d;
+  --sidebar: #181818;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #ededed;
+  --sidebar-primary-foreground: #121212;
   --sidebar-accent: rgb(255 255 255 / 0.08);
-  --sidebar-accent-foreground: rgb(255 255 255 / 0.92);
-  --sidebar-border: rgb(255 255 255 / 0.06);
-  --sidebar-ring: rgb(255 255 255 / 0.44);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #ffffff0f;
+  --sidebar-ring: #ffffff70;
 }
 
 @layer base {

@@ -16,7 +16,7 @@ export function Phone({
   return (
     <div
       className={cn(
-        "h-fit shrink-0 rounded-[calc(58px*var(--s))] border border-border-strong bg-[#16161b] p-[calc(12px*var(--s))] shadow-[0px_40px_80px_0px_rgba(0,0,0,0.5)] [--s:0.86]",
+        "h-fit shrink-0 rounded-[calc(58px*var(--s))] border border-border-strong bg-elevated p-[calc(12px*var(--s))] shadow-[0px_40px_80px_0px_rgba(0,0,0,0.5)] [--s:0.86]",
         className,
       )}
     >

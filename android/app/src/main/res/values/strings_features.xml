@@ -721,8 +721,8 @@
     <string name="auth_account_load_error_title">Couldn’t load your account</string>
     <string name="auth_account_load_error_body">Check your connection and try again.</string>
 
-    <!-- Home Horizon & Voice Updates -->
-    <string name="home_hold_glow_to_talk">Hold the glow to talk</string>
+    <!-- Home Voice Orb & Voice Updates -->
+    <string name="home_hold_glow_to_talk">Hold the orb to talk</string>
     <string name="home_listening_release">Listening… release to send</string>
     <string name="home_release_to_cancel">Release to cancel</string>
     <string name="call_video_label">Video Call</string>

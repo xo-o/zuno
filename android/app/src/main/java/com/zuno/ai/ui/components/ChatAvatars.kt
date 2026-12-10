@@ -350,6 +350,7 @@ fun ZunoCallControlsBar(
     endCallLabel: String = stringResource(R.string.voice_end_call),
     cameraAvailable: Boolean = true,
     allowDisabledCameraClick: Boolean = false,
+    showCameraAndSpeaker: Boolean = true,
     @DrawableRes rightSlotIcon: Int = R.drawable.zuno_ic_captions,
     rightSlotContentDescription: String? = null,
 ) {
@@ -367,15 +368,17 @@ fun ZunoCallControlsBar(
                 onClick = onToggleMute,
                 contentDescription = stringResource(if (isMuted) R.string.voice_unmute else R.string.voice_mute),
             )
-            RoundCallControlButton(
-                icon = if (cameraAvailable && isCameraOn) R.drawable.zuno_ic_t_video else R.drawable.zuno_ic_t_video_off,
-                active = cameraAvailable && isCameraOn,
-                activeSubtle = true,
-                disabled = !cameraAvailable,
-                allowDisabledClick = !cameraAvailable && allowDisabledCameraClick,
-                onClick = onToggleCamera,
-                contentDescription = stringResource(R.string.call_toggle_camera),
-            )
+            if (showCameraAndSpeaker) {
+                RoundCallControlButton(
+                    icon = if (cameraAvailable && isCameraOn) R.drawable.zuno_ic_t_video else R.drawable.zuno_ic_t_video_off,
+                    active = cameraAvailable && isCameraOn,
+                    activeSubtle = true,
+                    disabled = !cameraAvailable,
+                    allowDisabledClick = !cameraAvailable && allowDisabledCameraClick,
+                    onClick = onToggleCamera,
+                    contentDescription = stringResource(R.string.call_toggle_camera),
+                )
+            }
         }
 
         ZunoButton(
@@ -386,12 +389,14 @@ fun ZunoCallControlsBar(
         )
 
         Row(horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8)) {
-            RoundCallControlButton(
-                icon = R.drawable.zuno_ic_t_volume,
-                active = !isSpeakerOn,
-                onClick = onToggleSpeaker,
-                contentDescription = stringResource(R.string.call_toggle_speaker),
-            )
+            if (showCameraAndSpeaker) {
+                RoundCallControlButton(
+                    icon = R.drawable.zuno_ic_t_volume,
+                    active = !isSpeakerOn,
+                    onClick = onToggleSpeaker,
+                    contentDescription = stringResource(R.string.call_toggle_speaker),
+                )
+            }
             RoundCallControlButton(
                 icon = rightSlotIcon,
                 active = isCaptionsOn,

@@ -61,11 +61,10 @@ import com.zuno.ai.data.LearningLanguages
 import com.zuno.ai.data.RecentSession
 import com.zuno.ai.data.UiSoundEffects
 import kotlinx.coroutines.delay
-import com.zuno.ai.ui.components.AgentGlowState
 import com.zuno.ai.ui.components.ContinueSessionUi
-import com.zuno.ai.ui.components.GlowTheme
-import com.zuno.ai.ui.components.ZunoAgentGlow
+import com.zuno.ai.ui.components.VoiceOrbState
 import com.zuno.ai.ui.components.ZunoSidebarHomeTopBar
+import com.zuno.ai.ui.components.ZunoVoiceOrb
 import com.zuno.ai.ui.theme.ZunoColors
 import com.zuno.ai.ui.theme.ZunoSpace
 import com.zuno.ai.ui.theme.ZunoTheme
@@ -170,8 +169,8 @@ fun HomeScreen(
         }
     }
 
-    // Hold-the-glow speech capture + tap-to-talk state
-    var holdState by remember { mutableStateOf(AgentGlowState.Idle) }
+    // Hold-the-orb speech capture + tap-to-talk state
+    var holdState by remember { mutableStateOf(VoiceOrbState.Idle) }
     var voiceLevel by remember { mutableFloatStateOf(0f) }
     var liveTranscript by remember { mutableStateOf("") }
     var recognizerActive by remember { mutableStateOf(false) }
@@ -189,9 +188,9 @@ fun HomeScreen(
     }
 
     LaunchedEffect(holdState) {
-        if (holdState == AgentGlowState.Thinking) {
+        if (holdState == VoiceOrbState.Thinking) {
             delay(2500L)
-            holdState = AgentGlowState.Idle
+            holdState = VoiceOrbState.Idle
         }
     }
 
@@ -251,7 +250,7 @@ fun HomeScreen(
             recognizerActive = false
             liveTranscript = ""
             voiceLevel = 0f
-            holdState = AgentGlowState.Idle
+            holdState = VoiceOrbState.Idle
             return
         }
         if (recognizerActive) {
@@ -259,7 +258,7 @@ fun HomeScreen(
             recognizerActive = false
         }
         voiceLevel = 0f
-        holdState = AgentGlowState.Thinking
+        holdState = VoiceOrbState.Thinking
         UiSoundEffects.playHorizonSweep(context)
         val captured = liveTranscript.trim()
         liveTranscript = ""
@@ -341,15 +340,15 @@ fun HomeScreen(
                 }
             }
 
-            Spacer(Modifier.height(if (ongoingCallBanner != null) ZunoSpace.s12 else 70.dp))
+            Spacer(Modifier.height(if (ongoingCallBanner != null) ZunoSpace.s12 else ZunoSpace.s24))
 
-            // Agent Horizon (`7297:11494` in `7365:20293`)
+            // Voice Orb (`7365:20293` Home · 1 · Active — Continue with Zuno)
             val holdLabel = stringResource(R.string.home_hold_glow_to_talk)
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = ZunoSpace.s8)
+                    .padding(horizontal = zunoLayout.screenPaddingH)
                     .semantics { contentDescription = holdLabel }
                     .pointerInput(Unit) {
                         awaitEachGesture {
@@ -361,7 +360,7 @@ fun HomeScreen(
                                     if (event.changes.all { !it.pressed }) break
                                 }
                                 latestRequestMic {
-                                    holdState = AgentGlowState.Thinking
+                                    holdState = VoiceOrbState.Thinking
                                     UiSoundEffects.playHorizonSweep(context)
                                     latestOnStartVoice()
                                 }
@@ -369,7 +368,7 @@ fun HomeScreen(
                             }
 
                             val startTime = System.currentTimeMillis()
-                            holdState = AgentGlowState.Listening
+                            holdState = VoiceOrbState.Listening
                             startSpeechCapture()
                             var cancelled = false
                             val cancelThresholdPx = 110.dp.toPx()
@@ -385,7 +384,7 @@ fun HomeScreen(
                                 val shouldCancel = dist > cancelThresholdPx && change.position.y < down.position.y
                                 if (shouldCancel != cancelled) {
                                     cancelled = shouldCancel
-                                    holdState = if (cancelled) AgentGlowState.Cancelling else AgentGlowState.Listening
+                                    holdState = if (cancelled) VoiceOrbState.Cancelling else VoiceOrbState.Listening
                                 }
                             }
                             finishSpeechCapture(
@@ -396,37 +395,30 @@ fun HomeScreen(
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                ZunoAgentGlow(
-                    state = holdState,
-                    audioLevel = { voiceLevel },
-                    theme = GlowTheme.Mono,
-                    canvasColor = ZunoColors.BgCanvas,
-                    shape = RoundedCornerShape(40.dp),
-                    modifier = Modifier.fillMaxSize(),
-                )
-
                 val captionText = when (holdState) {
-                    AgentGlowState.Listening -> liveTranscript.ifBlank { stringResource(R.string.home_listening_release) }
-                    AgentGlowState.Cancelling -> stringResource(R.string.home_release_to_cancel)
+                    VoiceOrbState.Listening -> liveTranscript.ifBlank { stringResource(R.string.home_listening_release) }
+                    VoiceOrbState.Cancelling -> stringResource(R.string.home_release_to_cancel)
                     else -> holdLabel
                 }
                 val captionColor by animateColorAsState(
                     targetValue = when (holdState) {
-                        AgentGlowState.Listening -> ZunoColors.TextPrimary
-                        AgentGlowState.Cancelling -> ZunoColors.TextTertiary
+                        VoiceOrbState.Listening -> ZunoColors.TextPrimary
+                        VoiceOrbState.Cancelling -> ZunoColors.TextTertiary
                         else -> ZunoColors.TextSecondary
                     },
                     animationSpec = tween(durationMillis = 360),
                     label = "homePromptCaptionColor",
                 )
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = zunoLayout.screenPaddingH)
-                        .padding(bottom = 20.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    ZunoVoiceOrb(
+                        state = holdState,
+                        size = 188.dp,
+                        audioLevel = { voiceLevel },
+                    )
+                    Spacer(Modifier.height(ZunoSpace.s24))
                     AnimatedContent(
                         targetState = captionText,
                         transitionSpec = {
@@ -442,6 +434,7 @@ fun HomeScreen(
                             maxLines = 2,
                         )
                     }
+                    Spacer(Modifier.height(ZunoSpace.s8))
                     val localizedGreeting = if (copy.firstName.isNotBlank()) {
                         stringResource(R.string.home_greeting_named, copy.firstName)
                     } else {
@@ -449,10 +442,10 @@ fun HomeScreen(
                     }
                     Text(
                         text = localizedGreeting,
-                        style = ZunoType.Display,
+                        style = ZunoType.TitleLarge,
                         color = ZunoColors.TextPrimary,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.widthIn(max = 300.dp),
+                        modifier = Modifier.widthIn(max = 288.dp),
                     )
                 }
             }
@@ -475,7 +468,7 @@ fun HomeScreen(
     }
 }
 
-@Preview(backgroundColor = 0xFF0B0B0D, showBackground = true, widthDp = 402, heightDp = 874)
+@Preview(backgroundColor = 0xFF121212, showBackground = true, widthDp = 402, heightDp = 874)
 @Composable
 private fun HomeScreenActivePreview() {
     ZunoTheme {

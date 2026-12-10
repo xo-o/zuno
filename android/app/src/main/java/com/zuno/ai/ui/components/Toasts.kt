@@ -180,7 +180,7 @@ fun ZunoToastHost(controller: ToastController, modifier: Modifier = Modifier) {
     }
 }
 
-@Preview(backgroundColor = 0xFF0B0B0D, showBackground = true)
+@Preview(backgroundColor = 0xFF121212, showBackground = true)
 @Composable
 private fun ZunoToastPreview() {
     ZunoTheme {

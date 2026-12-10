@@ -419,7 +419,7 @@
     <string name="auth_account_load_error_body">Comprueba tu conexión e inténtalo de nuevo.</string>
 
     <!-- Home Horizon & Voice Updates -->
-    <string name="home_hold_glow_to_talk">Mantén el brillo para hablar</string>
+    <string name="home_hold_glow_to_talk">Mantén el orbe para hablar</string>
     <string name="home_listening_release">Escuchando… suelta para enviar</string>
     <string name="home_release_to_cancel">Suelta para cancelar</string>
     <string name="call_video_label">Videollamada</string>

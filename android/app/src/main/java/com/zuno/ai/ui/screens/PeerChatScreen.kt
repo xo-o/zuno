@@ -45,6 +45,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.zuno.ai.R
 import com.zuno.ai.data.PeerCallRoom
 import com.zuno.ai.data.PeerConversationThread
@@ -101,11 +104,14 @@ fun PeerChatScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     var bannerDismissedCallId by rememberSaveable { mutableStateOf<String?>(null) }
 
-    // Poll every 2 seconds while on screen for real-time replies & incoming call invites
-    LaunchedEffect(thread?.conversation?.id) {
-        while (true) {
-            delay(2_000)
-            onRefresh()
+    // Poll every 2 seconds while in the foreground for real-time replies & incoming call invites
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(thread?.conversation?.id, lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(2_000)
+                onRefresh()
+            }
         }
     }
 

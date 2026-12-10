@@ -25,33 +25,33 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zuno.ai.R
 
-/** Zuno foundations — Smoked Carbon tokens from Figma "Foundations" (`5:2`). */
+/** Zuno foundations — Libraries.dev Material Dark tokens from Figma "Foundations" (`5:2`). */
 object ZunoColors {
-    // Primitives — Gray (Smoked Carbon cool-zinc)
-    val Gray1 = Color(0xFF050506)
-    val Gray2 = Color(0xFF08080A)
+    // Primitives — Gray (Material Dark)
+    val Gray1 = Color(0xFF0A0A0A)
+    val Gray2 = Color(0xFF0D0D0D)
     // Matches Figma gray/3 (`bg/canvas`) & gray/3-5 (`bg/elevated`). Keep res/values/colors.xml `background` and the inverse zuno_ic_* drawables in sync.
-    val Gray3 = Color(0xFF0B0B0D)
-    val Gray3_5 = Color(0xFF16161B)
-    val Gray4 = Color(0xFF1A1A20)
-    val Gray5 = Color(0xFF24242C)
-    val Gray6 = Color(0xFF2E2E37)
-    val Gray7 = Color(0xFF3B3B46)
-    val Gray8 = Color(0xFF52525B)
-    val Gray9 = Color(0xFF6E6E78)
-    val Gray10 = Color(0xFFA1A1AA)
-    val Gray11 = Color(0xFFE4E4E7)
-    val Gray12 = Color(0xFFF4F4F5)
+    val Gray3 = Color(0xFF121212)
+    val Gray3_5 = Color(0xFF181818)
+    val Gray4 = Color(0xFF1C1C1C)
+    val Gray5 = Color(0xFF202020)
+    val Gray6 = Color(0xFF2A2A2A)
+    val Gray7 = Color(0xFF383838)
+    val Gray8 = Color(0xFF767676)
+    val Gray9 = Color(0xFF979797)
+    val Gray10 = Color(0xFFB1B1B1)
+    val Gray11 = Color(0xFFEDEDED)
+    val Gray12 = Color(0xFFFFFFFF)
 
-    // Primitives — Carbon Alpha (#DDDDFB)
-    val CarbonAlpha2_5 = Color(0x06DDDDFB) // ~2.5%
-    val CarbonAlpha4_5 = Color(0x0BDDDDFB) // ~4.5%
-    val CarbonAlpha8 = Color(0x14DDDDFB)   // 8%
-    val CarbonAlpha9 = Color(0x17DDDDFB)   // 9%
-    val CarbonAlpha14 = Color(0x24DDDDFB)  // 14%
-    val CarbonAlpha20 = Color(0x33DDDDFB)  // 20%
-    val CarbonAlpha44 = Color(0x70DDDDFB)  // 44%
-    val CarbonAlpha56 = Color(0x8FDDDDFB)  // 56%
+    // Primitives — Neutral Alpha (#FFFFFF)
+    val NeutralAlpha2_5 = Color(0x08FFFFFF) // ~3% (#FFFFFF08)
+    val NeutralAlpha4_5 = Color(0x0DFFFFFF) // ~5% (#FFFFFF0D)
+    val NeutralAlpha8 = Color(0x0FFFFFFF)   // ~6% (#FFFFFF0F)
+    val NeutralAlpha9 = Color(0x14FFFFFF)   // ~8% (#FFFFFF14)
+    val NeutralAlpha14 = Color(0x1CFFFFFF)  // ~11% (#FFFFFF1C)
+    val NeutralAlpha20 = Color(0x2EFFFFFF)  // ~18% (#FFFFFF2E)
+    val NeutralAlpha44 = Color(0x70FFFFFF)  // ~44% (#FFFFFF70)
+    val NeutralAlpha56 = Color(0x8FFFFFFF)  // ~56% (#FFFFFF8F)
 
     // Primitives — Emerald
     val Emerald400 = Color(0xFF4ADE80)
@@ -68,7 +68,20 @@ object ZunoColors {
     val Amber400 = Color(0xFFFBBF24)
     val Teal400 = Color(0xFF14C8B4)
 
-    // Primitives — Glow & Accent Palette (Figma `Primitives`)
+    // Primitives — Accent & Voice Glow (Libraries.dev)
+    val Cyan400 = Color(0xFF55CFFF)
+    val Cyan300 = Color(0xFF74D8FF)
+    val Blue300 = Color(0xFF7DB4FF)
+    val BlueAlpha18 = Color(0x2E0071FC) // #0071FC @18%
+    val GlowRose = Color(0xFFFF4678)
+    val GlowSky = Color(0xFF3CBEFF)
+    val GlowViolet = Color(0xFFAF46FF)
+    val GlowMint = Color(0xFF3CDC82)
+    val GlowAmber = Color(0xFFFF9628)
+    val GlowIndigo = Color(0xFF5A64FF)
+    val GlowTeal = Color(0xFF28C8BE)
+
+    // Primitives — Glow & Accent Palette (legacy modes)
     val Blue200 = Color(0xFF9EC9FF)
     val Blue400 = Color(0xFF6E8BFF)
     val Blue500 = Color(0xFF3D6BFF)
@@ -96,19 +109,19 @@ object ZunoColors {
     val BgElevated = Gray3_5
     val BgOverlay = Gray3_5
     val BgScrim = Color(0xB8000000) // black-alpha/72
-    val ScrimVideoMid = Color(0x910B0B0D)    // bg/canvas @57%
-    val ScrimVideoBottom = Color(0xE00B0B0D) // bg/canvas @88%
+    val ScrimVideoMid = Color(0x91121212)    // bg/canvas @57%
+    val ScrimVideoBottom = Color(0xE0121212) // bg/canvas @88%
 
     // Surface
-    val SurfaceSubtle = CarbonAlpha2_5
-    val SurfaceDefault = CarbonAlpha4_5
-    val SurfaceStrong = CarbonAlpha9
-    val SurfaceStronger = CarbonAlpha14
+    val SurfaceSubtle = NeutralAlpha2_5
+    val SurfaceDefault = NeutralAlpha4_5
+    val SurfaceStrong = NeutralAlpha9
+    val SurfaceStronger = NeutralAlpha14
     val SurfaceInverse = Gray11
-    val SurfaceInverseMuted = CarbonAlpha44
-    val SurfaceOverlayPill = Color(0xE018181E) // #18181E @88%
+    val SurfaceInverseMuted = NeutralAlpha44
+    val SurfaceOverlayPill = Color(0xE0181818) // #181818 @88%
     val SurfaceControlTrack = SurfaceSubtle
-    val SurfaceControlActive = CarbonAlpha8
+    val SurfaceControlActive = NeutralAlpha8
     val SurfaceSuccessSubtle = EmeraldAlpha14
 
     // Text
@@ -121,22 +134,28 @@ object ZunoColors {
     val TextSuccess = Emerald400
 
     // Border
-    val BorderSubtle = CarbonAlpha8
-    val BorderDefault = CarbonAlpha14
-    val BorderStrong = CarbonAlpha20
-    val BorderFocus = CarbonAlpha44
+    val BorderSubtle = NeutralAlpha8
+    val BorderDefault = NeutralAlpha14
+    val BorderStrong = NeutralAlpha20
+    val BorderFocus = NeutralAlpha44
     val BorderInverse = Gray3
     val BorderControlActive = BorderStrong
     val BorderSuccessSubtle = EmeraldAlpha34
 
     // Icon
     val IconPrimary = Gray12
-    val IconSecondary = CarbonAlpha56
+    val IconSecondary = NeutralAlpha56
     val IconTertiary = Gray8
     val IconOnInverse = Gray3
     val IconBrand = Gray12
     val IconDanger = Red300
     val IconSuccess = Emerald400
+
+    // Accent
+    val AccentPrimary = Cyan400
+    val AccentHover = Cyan300
+    val AccentTintBg = BlueAlpha18
+    val AccentTintInk = Blue300
 
     // Status
     val StatusListening = Color(0xFF60A5FA)
@@ -151,8 +170,8 @@ object ZunoColors {
     val NotificationsThumbStart = Color(0xFF1A265C)
     val NotificationsThumbEnd = Color(0xFF476BD9)
 
-    val Divider = CarbonAlpha9
-    val DividerSubtle = CarbonAlpha8
+    val Divider = NeutralAlpha9
+    val DividerSubtle = NeutralAlpha8
 
     // Danger (destructive confirm, "Delete" menu item, Error status pill)
     val SurfaceDanger = Red500
@@ -326,17 +345,11 @@ object ZunoRadius {
     val full = 999.dp
 }
 
-@OptIn(ExperimentalTextApi::class)
-private fun lexend(weight: FontWeight) = Font(
-    resId = R.font.lexend,
-    weight = weight,
-    variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight))
-)
-
 val Lexend = FontFamily(
-    lexend(FontWeight.Normal),
-    lexend(FontWeight.Medium),
-    lexend(FontWeight.SemiBold),
+    Font(resId = R.font.lexend_regular, weight = FontWeight.Normal),
+    Font(resId = R.font.lexend_medium, weight = FontWeight.Medium),
+    Font(resId = R.font.lexend_semibold, weight = FontWeight.SemiBold),
+    Font(resId = R.font.lexend_bold, weight = FontWeight.Bold),
 )
 
 val Outfit = FontFamily(
