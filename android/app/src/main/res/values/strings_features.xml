@@ -489,6 +489,26 @@
     <string name="member_call_decline">Decline</string>
     <string name="member_call_join">Join</string>
     <string name="member_invite_banner_body">1:1 %1$s %2$s · Tap to join call room</string>
+    <string name="member_muted_banner">Notifications muted for this chat</string>
+    <string name="member_muted_unmute">Unmute</string>
+    <string name="member_translation_header">%1$s translation</string>
+    <string name="member_report_sheet_title">Report &amp; block %1$s</string>
+    <string name="member_report_sheet_subtitle">Reports are private. %1$s won\'t know you reported them.</string>
+    <string name="member_report_reason_spam">Spam or unwanted messages</string>
+    <string name="member_report_reason_inappropriate">Inappropriate language</string>
+    <string name="member_report_reason_harassment">Harassment or abuse</string>
+    <string name="member_report_reason_other">Other</string>
+    <string name="member_report_also_block">Also block %1$s</string>
+    <string name="member_report_also_block_sub">Stop messages and call invites</string>
+    <string name="member_report_submit_and_block">Submit &amp; block</string>
+    <string name="member_report_submitted_title">Report submitted</string>
+    <string name="member_report_submitted_subtitle">Thank you for helping keep ZunoAI safe. Our team will review this chat.</string>
+    <string name="member_report_submitted_card_title">Reported for %1$s</string>
+    <string name="member_report_submitted_card_sub_unblocked">You can still block %1$s anytime from chat options.</string>
+    <string name="member_report_submitted_card_sub_blocked">%1$s has been blocked and can no longer message or call you.</string>
+    <string name="member_call_summary_sub">Practiced %1$s %2$s · Today at %3$s</string>
+    <string name="call_ringing_waiting">Ringing… Waiting to join</string>
+    <string name="call_mic_ready_lang">Mic ready · %1$s %2$s</string>
 
     <!-- Call room & Coach HUD -->
     <string name="call_returned_summary_sub">Saved to chat · %1$d coaching tips</string>

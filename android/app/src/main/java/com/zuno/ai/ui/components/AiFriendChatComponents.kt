@@ -424,6 +424,8 @@ fun AiFriendVoiceNoteBubble(
     isEvaluating: Boolean = false,
     onTogglePlay: () -> Unit,
     modifier: Modifier = Modifier,
+    horizontalAlignment: Alignment.Horizontal = Alignment.End,
+    senderLabel: String? = null,
 ) {
     val shape = RoundedCornerShape(ZunoRadius.xxl)
     val bars = remember(voiceNote.waveform) {
@@ -433,9 +435,16 @@ fun AiFriendVoiceNoteBubble(
     val durationLabel = "%d:%02d".format(voiceNote.durationSec / 60, voiceNote.durationSec % 60)
     Column(
         modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.End,
+        horizontalAlignment = horizontalAlignment,
         verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
     ) {
+        if (!senderLabel.isNullOrBlank()) {
+            Text(
+                text = senderLabel,
+                style = ZunoType.FootnoteRegular,
+                color = ZunoColors.TextTertiary,
+            )
+        }
         Row(
             modifier = Modifier
                 .zunoGlassSubtle(

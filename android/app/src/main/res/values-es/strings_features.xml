@@ -682,4 +682,24 @@
     <string name="member_interests_line">Intereses · %1$s</string>
     <string name="lesson_hint_cd">Pista</string>
     <string name="lesson_type_reply_placeholder">Toca para escribir una respuesta…</string>
+    <string name="member_muted_banner">Notificaciones silenciadas para este chat</string>
+    <string name="member_muted_unmute">Activar</string>
+    <string name="member_translation_header">Traducción al %1$s</string>
+    <string name="member_report_sheet_title">Reportar y bloquear a %1$s</string>
+    <string name="member_report_sheet_subtitle">Los reportes son privados. %1$s no sabrá que lo reportaste.</string>
+    <string name="member_report_reason_spam">Spam o mensajes no deseados</string>
+    <string name="member_report_reason_inappropriate">Lenguaje inapropiado</string>
+    <string name="member_report_reason_harassment">Acoso o abuso</string>
+    <string name="member_report_reason_other">Otro</string>
+    <string name="member_report_also_block">También bloquear a %1$s</string>
+    <string name="member_report_also_block_sub">Detener mensajes e invitaciones de llamada</string>
+    <string name="member_report_submit_and_block">Enviar y bloquear</string>
+    <string name="member_report_submitted_title">Reporte enviado</string>
+    <string name="member_report_submitted_subtitle">Gracias por ayudar a mantener seguro a ZunoAI. Nuestro equipo revisará este chat.</string>
+    <string name="member_report_submitted_card_title">Reportado por %1$s</string>
+    <string name="member_report_submitted_card_sub_unblocked">Aún puedes bloquear a %1$s en cualquier momento desde las opciones del chat.</string>
+    <string name="member_report_submitted_card_sub_blocked">%1$s ha sido bloqueado y ya no podrá enviarte mensajes ni llamarte.</string>
+    <string name="member_call_summary_sub">Practicaste %1$s %2$s · Hoy a las %3$s</string>
+    <string name="call_ringing_waiting">Sonando… Esperando a que se una</string>
+    <string name="call_mic_ready_lang">Micrófono listo · %1$s %2$s</string>
 </resources>

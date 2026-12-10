@@ -1494,3 +1494,195 @@ internal fun ChatRouteHost(
         )
     }
 }
+
+@Composable
+internal fun PeerChatRouteContainer(
+    peerConversationId: String,
+    partnerId: String,
+    thread: com.zuno.ai.data.PeerConversationThread?,
+    drafts: List<DraftAttachment>,
+    language: LearningLanguage,
+    appLanguage: AppLanguage,
+    activeTutorId: String,
+    zunoViewModel: ZunoViewModel,
+    tts: CartesiaAudioPlayer,
+    toasts: ToastController,
+    localizedContext: Context,
+    withMicrophone: (() -> Unit) -> Unit,
+    onRequestChatsNotificationsOnce: () -> Unit,
+    onAttach: () -> Unit,
+    onOpenAttachment: (Attachment) -> Unit,
+    onStartCall: () -> Unit,
+    onJoinCall: (String) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val lastIncomingMsg = thread?.messages?.lastOrNull { !it.isMine && it.kind == "text" && it.text.isNotBlank() }
+    var translatingIds by remember(peerConversationId) { mutableStateOf<Set<String>>(emptySet()) }
+    var peerIdeas by remember(peerConversationId, lastIncomingMsg?.id) { mutableStateOf<CoachPrompts?>(null) }
+    var peerIdeasLoading by remember(peerConversationId, lastIncomingMsg?.id) { mutableStateOf(false) }
+
+    val peerVoiceRecorder = remember(localizedContext) { VoiceNoteRecorder(localizedContext) }
+    val peerIsRecording by peerVoiceRecorder.isRecording.collectAsStateWithLifecycle()
+    val peerRecordingElapsed by peerVoiceRecorder.elapsedSec.collectAsStateWithLifecycle()
+    val peerRecordingBars by peerVoiceRecorder.liveBars.collectAsStateWithLifecycle()
+    val activeVoiceNoteKey by tts.activeUrlKey.collectAsStateWithLifecycle()
+    val voiceNoteProgress by tts.urlPlaybackProgress.collectAsStateWithLifecycle()
+
+    DisposableEffect(peerConversationId) {
+        onDispose { peerVoiceRecorder.cancel() }
+    }
+
+    fun submitPeerVoiceNote(recorded: com.zuno.ai.data.VoiceNoteRecordingResult?) {
+        if (recorded == null) {
+            toasts.show(ToastEvent(localizedContext.getString(R.string.aifriend_voice_note_too_short)))
+            return
+        }
+        zunoViewModel.sendPeerVoiceNote(
+            conversationId = peerConversationId,
+            audioFile = recorded.file,
+            durationSec = recorded.durationSec,
+            waveform = recorded.waveform,
+        )
+    }
+
+    LaunchedEffect(peerConversationId) {
+        zunoViewModel.loadPeerChat(peerConversationId)
+        zunoViewModel.markPeerChatRead(peerConversationId)
+        onRequestChatsNotificationsOnce()
+    }
+    LaunchedEffect(peerConversationId, thread?.messages?.size) {
+        if (thread != null) {
+            zunoViewModel.markPeerChatRead(peerConversationId)
+        }
+    }
+
+    com.zuno.ai.ui.screens.PeerChatScreen(
+        thread = thread,
+        nativeLanguageName = appLanguage.nativeLabel,
+        drafts = drafts,
+        peerIdeas = peerIdeas,
+        peerIdeasLoading = peerIdeasLoading,
+        translatingMessageIds = translatingIds,
+        activeVoiceNoteId = activeVoiceNoteKey,
+        voiceNoteProgress = voiceNoteProgress,
+        isRecordingVoiceNote = peerIsRecording,
+        recordingElapsedSec = peerRecordingElapsed,
+        recordingLiveBars = peerRecordingBars,
+        onRefresh = { zunoViewModel.loadPeerChat(peerConversationId, silent = true) },
+        onBack = {
+            peerVoiceRecorder.cancel()
+            tts.stop()
+            onBack()
+        },
+        onSendMessage = { text -> zunoViewModel.sendPeerMessage(peerConversationId, text) },
+        onListen = { text ->
+            tts.speak(
+                text = text,
+                language = thread?.conversation?.language ?: language.code,
+                nativeLanguage = appLanguage.code,
+                voiceKey = activeTutorId,
+            )
+        },
+        onRequestTranslation = { msg ->
+            if (msg.id !in translatingIds) {
+                translatingIds = translatingIds + msg.id
+                zunoViewModel.translatePeerMessage(peerConversationId, msg.id) {
+                    translatingIds = translatingIds - msg.id
+                }
+            }
+        },
+        onRequestIdeas = {
+            if (peerIdeas == null && !peerIdeasLoading) {
+                peerIdeasLoading = true
+                scope.launch {
+                    val loaded = zunoViewModel.loadPeerIdeas(
+                        conversationId = peerConversationId,
+                        lastIncomingMessageId = lastIncomingMsg?.id,
+                        targetLanguage = thread?.conversation?.language ?: language.code,
+                        partnerName = thread?.partner?.name,
+                        lastLine = lastIncomingMsg?.text,
+                    )
+                    peerIdeas = loaded
+                    peerIdeasLoading = false
+                }
+            }
+        },
+        onAttach = onAttach,
+        onRemoveAttachment = { zunoViewModel.removeAttachment(peerConversationId, it.localId) },
+        onRetryAttachment = { zunoViewModel.retryAttachment(peerConversationId, it.localId) },
+        onOpenAttachment = onOpenAttachment,
+        onStartVoiceNote = {
+            withMicrophone {
+                tts.stop()
+                val started = peerVoiceRecorder.start { autoResult ->
+                    submitPeerVoiceNote(autoResult)
+                }
+                if (!started) {
+                    toasts.show(ToastEvent(localizedContext.getString(R.string.aifriend_voice_note_too_short)))
+                }
+            }
+        },
+        onCancelVoiceNoteRecording = { peerVoiceRecorder.cancel() },
+        onSendVoiceNoteRecording = { submitPeerVoiceNote(peerVoiceRecorder.stop()) },
+        onTogglePlayVoiceNote = { msgId, url ->
+            tts.togglePlayUrl(playbackKey = msgId, url = url)
+        },
+        onStartCall = {
+            peerVoiceRecorder.cancel()
+            onStartCall()
+        },
+        onJoinCall = { callId ->
+            peerVoiceRecorder.cancel()
+            onJoinCall(callId)
+        },
+        onDeclineCall = { callId ->
+            zunoViewModel.declinePeerCall(peerConversationId, callId)
+        },
+        onTogglePartner = { partner, add ->
+            zunoViewModel.togglePartner(partner.id, add) { added ->
+                toasts.show(
+                    ToastEvent(
+                        message = localizedContext.getString(
+                            if (added) R.string.member_partner_added_toast else R.string.member_partner_removed_toast,
+                            partner.name,
+                        ),
+                        icon = ToastIcon.Check,
+                        actionLabel = localizedContext.getString(R.string.common_undo),
+                        onAction = { zunoViewModel.togglePartner(partner.id, !added) },
+                    ),
+                )
+            }
+        },
+        onToggleMute = { muted ->
+            zunoViewModel.mutePeerChat(peerConversationId, muted) {
+                toasts.show(
+                    ToastEvent(
+                        localizedContext.getString(
+                            if (it) R.string.member_chat_muted_toast else R.string.member_chat_unmuted_toast,
+                        ),
+                        ToastIcon.Check,
+                    ),
+                )
+            }
+        },
+        onReportUser = { reason, details, alsoBlock, onDone ->
+            zunoViewModel.reportPeerUser(peerConversationId, reason, details, alsoBlock) { blocked ->
+                onDone(blocked)
+            }
+        },
+        onDeleteChat = {
+            zunoViewModel.deletePeerChat(peerConversationId) {
+                onBack()
+                toasts.show(
+                    ToastEvent(
+                        localizedContext.getString(R.string.member_chat_deleted_toast),
+                        ToastIcon.Trash,
+                    ),
+                )
+            }
+        },
+        modifier = modifier,
+    )
+}

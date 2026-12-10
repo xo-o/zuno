@@ -5,7 +5,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,8 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -49,15 +49,23 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.zuno.ai.R
+import com.zuno.ai.data.Attachment
+import com.zuno.ai.data.CoachPrompts
 import com.zuno.ai.data.PeerCallRoom
 import com.zuno.ai.data.PeerConversationThread
 import com.zuno.ai.data.PeerLearner
 import com.zuno.ai.data.PeerMessage
+import com.zuno.ai.ui.components.AiFriendVoiceNoteBubble
+import com.zuno.ai.ui.components.InComposerVoiceRecorder
+import com.zuno.ai.ui.components.TabbedIdeasLoadingCard
 import com.zuno.ai.ui.components.ZunoButton
 import com.zuno.ai.ui.components.ZunoButtonSize
 import com.zuno.ai.ui.components.ZunoButtonVariant
+import com.zuno.ai.ui.components.ZunoChip
 import com.zuno.ai.ui.components.ZunoComposer
 import com.zuno.ai.ui.components.ZunoDialog
+import com.zuno.ai.ui.components.ZunoDivider
+import com.zuno.ai.ui.components.ZunoDraftAttachment
 import com.zuno.ai.ui.components.ZunoIcon
 import com.zuno.ai.ui.components.ZunoIconButton
 import com.zuno.ai.ui.components.ZunoIconButtonSize
@@ -65,13 +73,15 @@ import com.zuno.ai.ui.components.ZunoIconButtonStyle
 import com.zuno.ai.ui.components.ZunoLoadState
 import com.zuno.ai.ui.components.ZunoLogoMark
 import com.zuno.ai.ui.components.ZunoMenuAction
+import com.zuno.ai.ui.components.ZunoMessageAttachments
 import com.zuno.ai.ui.components.ZunoOpenToSpeakAvatar
 import com.zuno.ai.ui.components.ZunoOverflowMenu
 import com.zuno.ai.ui.components.ZunoRadioRow
 import com.zuno.ai.ui.components.ZunoSheet
-import com.zuno.ai.ui.components.ZunoTextField
+import com.zuno.ai.ui.components.ZunoTabbedCoachCard
 import com.zuno.ai.ui.components.ZunoUserBubble
 import com.zuno.ai.ui.theme.ZunoColors
+import com.zuno.ai.ui.theme.ZunoGlassHairline
 import com.zuno.ai.ui.theme.ZunoRadius
 import com.zuno.ai.ui.theme.ZunoSpace
 import com.zuno.ai.ui.theme.ZunoType
@@ -80,8 +90,15 @@ import com.zuno.ai.ui.theme.zunoGlassElevated
 import com.zuno.ai.ui.theme.zunoGlassOverlay
 import com.zuno.ai.ui.theme.zunoGlassSubtle
 import com.zuno.ai.ui.theme.zunoLayout
+import com.zuno.ai.viewmodel.DraftAttachment
+import com.zuno.ai.viewmodel.DraftUploadState
 import kotlinx.coroutines.delay
 import java.util.Date
+
+private data class SubmittedReportState(
+    val reasonLabel: String,
+    val blocked: Boolean,
+)
 
 @Composable
 fun PeerChatScreen(
@@ -94,15 +111,40 @@ fun PeerChatScreen(
     onDeclineCall: (String) -> Unit,
     onTogglePartner: (PeerLearner, Boolean) -> Unit,
     onToggleMute: (Boolean) -> Unit,
-    onReportUser: (String, String) -> Unit,
+    onReportUser: (reason: String, details: String, alsoBlock: Boolean, onDone: (blocked: Boolean) -> Unit) -> Unit,
     onDeleteChat: () -> Unit,
     modifier: Modifier = Modifier,
+    nativeLanguageName: String = "English",
+    drafts: List<DraftAttachment> = emptyList(),
+    peerIdeas: CoachPrompts? = null,
+    peerIdeasLoading: Boolean = false,
+    translatingMessageIds: Set<String> = emptySet(),
+    activeVoiceNoteId: String? = null,
+    voiceNoteProgress: Float = 0f,
+    isRecordingVoiceNote: Boolean = false,
+    recordingElapsedSec: Int = 0,
+    recordingLiveBars: List<Float> = emptyList(),
+    onListen: (String) -> Unit = {},
+    onRequestTranslation: (PeerMessage) -> Unit = {},
+    onRequestIdeas: () -> Unit = {},
+    onAttach: () -> Unit = {},
+    onRemoveAttachment: (DraftAttachment) -> Unit = {},
+    onRetryAttachment: (DraftAttachment) -> Unit = {},
+    onOpenAttachment: (Attachment) -> Unit = {},
+    onStartVoiceNote: () -> Unit = {},
+    onCancelVoiceNoteRecording: () -> Unit = {},
+    onSendVoiceNoteRecording: () -> Unit = {},
+    onTogglePlayVoiceNote: (messageId: String, audioUrl: String) -> Unit = { _, _ -> },
 ) {
-    var draft by rememberSaveable { mutableStateOf("") }
+    var draft by rememberSaveable(thread?.conversation?.id) { mutableStateOf("") }
+    var ideasCardOpen by rememberSaveable(thread?.conversation?.id) { mutableStateOf(false) }
+    var revealedTranslations by remember(thread?.conversation?.id) { mutableStateOf(emptySet<String>()) }
     var showProfileSheet by remember { mutableStateOf(false) }
     var showReportSheet by remember { mutableStateOf(false) }
+    var submittedReport by remember { mutableStateOf<SubmittedReportState?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     var bannerDismissedCallId by rememberSaveable { mutableStateOf<String?>(null) }
+    val composerFocusRequester = remember { FocusRequester() }
 
     // Poll every 2 seconds while in the foreground for real-time replies & incoming call invites
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -119,6 +161,7 @@ fun PeerChatScreen(
     val messages = thread?.messages
     val activeCall = thread?.activeCall
     val listState = rememberLazyListState()
+    val attachmentsReady = drafts.all { it.state == DraftUploadState.Ready }
 
     LaunchedEffect(messages?.size) {
         if (!messages.isNullOrEmpty()) {
@@ -191,6 +234,11 @@ fun PeerChatScreen(
                 onStartCall = onStartCall,
             )
 
+            // `PC-05 · 1`: Muted chat banner directly under top bar
+            AnimatedVisibility(visible = thread?.conversation?.muted == true) {
+                MutedChatBanner(onUnmute = { onToggleMute(false) })
+            }
+
             if (messages == null) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     ZunoLoadState(error = null, onRetry = onRefresh)
@@ -211,12 +259,17 @@ fun PeerChatScreen(
                         } else {
                             formatDayTime(System.currentTimeMillis())
                         }
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Text(
-                                text = headerText,
-                                style = ZunoType.FootnoteRegular,
-                                color = ZunoColors.TextTertiary,
-                            )
+                        if (messages.isEmpty()) {
+                            // `PC-01 · 1`: Empty new 1:1 chat shows hairline divider with timestamp
+                            ZunoDivider(label = headerText)
+                        } else {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = headerText,
+                                    style = ZunoType.FootnoteRegular,
+                                    color = ZunoColors.TextTertiary,
+                                )
+                            }
                         }
                     }
 
@@ -236,15 +289,65 @@ fun PeerChatScreen(
                             )
                             "call_summary" -> PeerCallSummaryCard(
                                 message = msg,
+                                languageName = partner?.languageName ?: "English",
+                                level = partner?.level ?: "B1",
                                 onTapToCall = onStartCall,
                             )
+                            "voice_note" -> {
+                                val vn = msg.voiceNote
+                                if (vn != null) {
+                                    AiFriendVoiceNoteBubble(
+                                        voiceNote = vn,
+                                        isPlaying = activeVoiceNoteId == msg.id,
+                                        playbackProgress = if (activeVoiceNoteId == msg.id) voiceNoteProgress else 0f,
+                                        isEvaluating = msg.id.startsWith("temp-vn-"),
+                                        onTogglePlay = {
+                                            val url = vn.audioUrl
+                                            if (!url.isNullOrBlank()) {
+                                                onTogglePlayVoiceNote(msg.id, url)
+                                            }
+                                        },
+                                        horizontalAlignment = if (msg.isMine) Alignment.End else Alignment.Start,
+                                        senderLabel = if (msg.isMine) null else (partner?.name ?: "Partner"),
+                                    )
+                                }
+                            }
                             else -> {
                                 if (msg.isMine) {
-                                    ZunoUserBubble(message = msg.text)
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalAlignment = Alignment.End,
+                                        verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
+                                    ) {
+                                        if (msg.attachments.isNotEmpty()) {
+                                            ZunoMessageAttachments(msg.attachments, onOpenAttachment)
+                                        }
+                                        if (msg.text.isNotBlank()) {
+                                            ZunoUserBubble(message = msg.text, showSender = false)
+                                        }
+                                    }
                                 } else {
+                                    val isTranslationRevealed = msg.id in revealedTranslations
                                     IncomingMemberBubble(
                                         senderName = partner?.name ?: "Partner",
                                         text = msg.text,
+                                        attachments = msg.attachments,
+                                        translation = msg.translation.takeIf { isTranslationRevealed },
+                                        nativeLanguageName = nativeLanguageName,
+                                        translateSelected = isTranslationRevealed,
+                                        translateLoading = msg.id in translatingMessageIds,
+                                        onOpenAttachment = onOpenAttachment,
+                                        onListen = { onListen(msg.text) },
+                                        onTranslate = {
+                                            if (isTranslationRevealed) {
+                                                revealedTranslations = revealedTranslations - msg.id
+                                            } else {
+                                                revealedTranslations = revealedTranslations + msg.id
+                                                if (msg.translation.isNullOrBlank()) {
+                                                    onRequestTranslation(msg)
+                                                }
+                                            }
+                                        },
                                     )
                                 }
                             }
@@ -253,32 +356,95 @@ fun PeerChatScreen(
                 }
             }
 
-            Box(
-                modifier = Modifier.padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s8),
-            ) {
-                ZunoComposer(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    onSend = {
-                        val trimmed = draft.trim()
-                        if (trimmed.isNotEmpty()) {
-                            onSendMessage(trimmed)
-                            draft = ""
-                        }
-                    },
-                    onAttach = { },
-                    onVoice = onStartCall,
-                    showAttach = true,
-                    placeholder = stringResource(
-                        R.string.member_message_placeholder,
-                        partner?.shortName ?: "Partner",
-                    ),
-                    enabled = thread != null,
+            // `PC-02 · 2 & 3`: On-request Coach Ideas loading / tabbed card above composer
+            if (!isRecordingVoiceNote && ideasCardOpen) {
+                val prompts = peerIdeas
+                if (prompts != null && (prompts.answers.isNotEmpty() || prompts.followUps.isNotEmpty() || prompts.questions.isNotEmpty())) {
+                    ZunoTabbedCoachCard(
+                        prompts = prompts,
+                        onSpeakPhrase = onListen,
+                        defaultTab = 0,
+                        onSelectPhrase = { phrase ->
+                            draft = phrase
+                            ideasCardOpen = false
+                            runCatching { composerFocusRequester.requestFocus() }
+                        },
+                        modifier = Modifier.padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s6),
+                    )
+                } else if (peerIdeasLoading) {
+                    TabbedIdeasLoadingCard(
+                        onDismiss = { ideasCardOpen = false },
+                        modifier = Modifier.padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s6),
+                    )
+                }
+            }
+
+            // `PC-04 · 4`: Live voice note recording bar or `ZunoComposer` with Ideas + Attachments
+            if (isRecordingVoiceNote) {
+                InComposerVoiceRecorder(
+                    elapsedSec = recordingElapsedSec,
+                    liveBars = recordingLiveBars,
+                    onCancel = onCancelVoiceNoteRecording,
+                    onSend = onSendVoiceNoteRecording,
+                    modifier = Modifier.padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s8),
                 )
+            } else {
+                Box(
+                    modifier = Modifier.padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s8),
+                ) {
+                    ZunoComposer(
+                        value = draft,
+                        onValueChange = { draft = it },
+                        onSend = {
+                            val trimmed = draft.trim()
+                            if ((trimmed.isNotEmpty() || drafts.isNotEmpty()) && thread != null && attachmentsReady) {
+                                ideasCardOpen = false
+                                onSendMessage(trimmed)
+                                draft = ""
+                            }
+                        },
+                        onAttach = onAttach,
+                        onVoice = onStartVoiceNote,
+                        focusRequester = composerFocusRequester,
+                        showAttach = true,
+                        attachments = if (drafts.isEmpty()) null else {
+                            {
+                                drafts.forEach { attachment ->
+                                    key(attachment.localId) {
+                                        ZunoDraftAttachment(
+                                            draft = attachment,
+                                            onRemove = { onRemoveAttachment(attachment) },
+                                            onRetry = { onRetryAttachment(attachment) },
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        sendEnabled = attachmentsReady,
+                        leadingToolbarContent = {
+                            ZunoChip(
+                                label = stringResource(R.string.aifriend_action_ideas),
+                                leadingIcon = R.drawable.zuno_ic_lightbulb,
+                                selected = ideasCardOpen,
+                                onClick = {
+                                    val next = !ideasCardOpen
+                                    ideasCardOpen = next
+                                    if (next) onRequestIdeas()
+                                },
+                            )
+                        },
+                        inverseSendButton = true,
+                        placeholder = stringResource(
+                            R.string.member_message_placeholder,
+                            partner?.shortName ?: "Partner",
+                        ),
+                        enabled = thread != null,
+                    )
+                }
             }
         }
 
-        // In-app Call Invite Banner (`Chats · 17`)
+        // In-app Call Invite Banner (`PC-03 · 1`)
         AnimatedVisibility(
             visible = incomingWaitingCall != null && partner != null,
             enter = fadeIn(),
@@ -319,12 +485,30 @@ fun PeerChatScreen(
     if (showReportSheet && partner != null) {
         ReportPeerSheet(
             partnerName = partner.name,
+            partnerShortName = partner.shortName,
             onDismiss = { showReportSheet = false },
-            onSubmit = { reason, details ->
+            onSubmit = { reasonCode, reasonLabel, alsoBlock ->
                 showReportSheet = false
-                onReportUser(reason, details)
+                onReportUser(reasonCode, "", alsoBlock) { blocked ->
+                    submittedReport = SubmittedReportState(reasonLabel = reasonLabel, blocked = blocked)
+                }
             },
         )
+    }
+
+    submittedReport?.let { reportState ->
+        if (partner != null) {
+            ReportSubmittedSheet(
+                partnerName = partner.name,
+                reasonLabel = reportState.reasonLabel,
+                blocked = reportState.blocked,
+                onDone = {
+                    val wasBlocked = reportState.blocked
+                    submittedReport = null
+                    if (wasBlocked) onBack()
+                },
+            )
+        }
     }
 
     if (confirmDelete && partner != null) {
@@ -340,6 +524,42 @@ fun PeerChatScreen(
             },
             onDismiss = { confirmDelete = false },
         )
+    }
+}
+
+@Composable
+private fun MutedChatBanner(
+    onUnmute: () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(36.dp)
+                .background(ZunoColors.SurfaceSubtle)
+                .padding(horizontal = zunoLayout.screenPaddingH),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.member_muted_banner),
+                style = ZunoType.FootnoteRegular,
+                color = ZunoColors.TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = stringResource(R.string.member_muted_unmute),
+                style = ZunoType.FootnoteStrong,
+                color = ZunoColors.TextPrimary,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(ZunoRadius.sm))
+                    .clickable(role = Role.Button, onClick = onUnmute)
+                    .padding(horizontal = ZunoSpace.s6, vertical = ZunoSpace.s4),
+            )
+        }
+        ZunoGlassHairline()
     }
 }
 
@@ -440,34 +660,104 @@ private fun MemberTopBar(
 private fun IncomingMemberBubble(
     senderName: String,
     text: String,
+    attachments: List<Attachment>,
+    translation: String?,
+    nativeLanguageName: String,
+    translateSelected: Boolean,
+    translateLoading: Boolean,
+    onOpenAttachment: (Attachment) -> Unit,
+    onListen: () -> Unit,
+    onTranslate: () -> Unit,
 ) {
     val shape = RoundedCornerShape(
         topStart = ZunoRadius.xs,
-        topEnd = ZunoRadius.xxl,
-        bottomEnd = ZunoRadius.xxl,
-        bottomStart = ZunoRadius.xxl,
+        topEnd = ZunoRadius.xl,
+        bottomEnd = ZunoRadius.xl,
+        bottomStart = ZunoRadius.xl,
     )
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(ZunoSpace.s4),
+        verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
     ) {
-        Text(
-            text = senderName,
-            style = ZunoType.FootnoteRegular,
-            color = ZunoColors.TextTertiary,
-        )
-        Box(
-            modifier = Modifier
-                .widthIn(max = 290.dp)
-                .zunoGlassSubtle(shape)
-                .padding(horizontal = ZunoSpace.s14, vertical = ZunoSpace.s12),
+        Column(
+            horizontalAlignment = Alignment.Start,
+            verticalArrangement = Arrangement.spacedBy(ZunoSpace.s4),
         ) {
             Text(
-                text = text,
-                style = ZunoType.BodyMedium,
-                color = ZunoColors.TextPrimary,
+                text = senderName,
+                style = ZunoType.FootnoteRegular,
+                color = ZunoColors.TextTertiary,
             )
+            if (attachments.isNotEmpty()) {
+                ZunoMessageAttachments(attachments, onOpenAttachment)
+            }
+            if (text.isNotBlank()) {
+                Box(
+                    modifier = Modifier
+                        .widthIn(max = 290.dp)
+                        .zunoGlassSubtle(
+                            shape = shape,
+                            fillColor = ZunoColors.SurfaceDefault,
+                            borderBrush = SolidColor(ZunoColors.BorderSubtle),
+                        )
+                        .padding(horizontal = ZunoSpace.s14, vertical = ZunoSpace.s12),
+                ) {
+                    Text(
+                        text = text,
+                        style = ZunoType.BodyMedium,
+                        color = ZunoColors.TextPrimary,
+                    )
+                }
+            }
+        }
+
+        // `PC-04 · 1`: On-demand Listen & Translate chips
+        if (text.isNotBlank()) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ZunoChip(
+                    label = stringResource(R.string.chat_action_listen),
+                    leadingIcon = R.drawable.zuno_ic_volume,
+                    onClick = onListen,
+                )
+                ZunoChip(
+                    label = stringResource(
+                        if (translateLoading) R.string.aifriend_action_translating else R.string.aifriend_action_translate,
+                    ),
+                    leadingIcon = R.drawable.zuno_ic_languages,
+                    selected = translateSelected,
+                    onClick = onTranslate,
+                )
+            }
+        }
+
+        // `PC-04 · 2`: Inline translation revealed below peer bubble
+        if (!translation.isNullOrBlank()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .zunoGlassSubtle(
+                        shape = RoundedCornerShape(ZunoRadius.lg),
+                        fillColor = ZunoColors.SurfaceSubtle,
+                        borderBrush = SolidColor(ZunoColors.BorderSubtle),
+                    )
+                    .padding(horizontal = ZunoSpace.s12, vertical = ZunoSpace.s10),
+                verticalArrangement = Arrangement.spacedBy(ZunoSpace.s4),
+            ) {
+                Text(
+                    text = stringResource(R.string.member_translation_header, nativeLanguageName),
+                    style = ZunoType.Micro,
+                    color = ZunoColors.TextSecondary,
+                )
+                Text(
+                    text = translation,
+                    style = ZunoType.BodySmall,
+                    color = ZunoColors.TextPrimary,
+                )
+            }
         }
     }
 }
@@ -486,7 +776,11 @@ private fun CallRoomInviteCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .zunoGlassSubtle(shape)
+            .zunoGlassSubtle(
+                shape = shape,
+                fillColor = ZunoColors.SurfaceDefault,
+                borderBrush = SolidColor(ZunoColors.BorderDefault),
+            )
             .padding(ZunoSpace.s14),
         verticalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
     ) {
@@ -580,13 +874,29 @@ private fun MissedInviteCard(
 @Composable
 private fun PeerCallSummaryCard(
     message: PeerMessage,
+    languageName: String,
+    level: String,
     onTapToCall: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val timeText = DateFormat.getTimeFormat(context).format(Date(message.createdAtMillis))
     val shape = RoundedCornerShape(ZunoRadius.xl)
+    val title = message.durationSec?.let { dur ->
+        val mm = "%02d".format(dur / 60)
+        val ss = "%02d".format(dur % 60)
+        val label = if (message.isVideo) "Video call" else "Voice call"
+        "$label · $mm:$ss · Ended"
+    } ?: message.text
+
+    // `PC-01 · 4`: Call Summary Card
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .zunoGlassSubtle(shape)
+            .zunoGlassSubtle(
+                shape = shape,
+                fillColor = ZunoColors.SurfaceDefault,
+                borderBrush = SolidColor(ZunoColors.BorderDefault),
+            )
             .clickable(role = Role.Button, onClick = onTapToCall)
             .padding(ZunoSpace.s14),
         horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
@@ -594,22 +904,20 @@ private fun PeerCallSummaryCard(
     ) {
         Box(
             modifier = Modifier
-                .size(34.dp)
-                .zunoGlassSubtle(CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            ZunoIcon(R.drawable.zuno_ic_t_phone, 16.dp, tint = ZunoColors.IconPrimary)
-        }
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(ZunoColors.IconTertiary),
+        )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ZunoSpace.s2)) {
             Text(
-                text = message.text,
+                text = title,
                 style = ZunoType.LabelMedium,
                 color = ZunoColors.TextPrimary,
             )
             Text(
-                text = "Tap to start another 1:1 practice",
+                text = stringResource(R.string.member_call_summary_sub, languageName, level, timeText),
                 style = ZunoType.FootnoteRegular,
-                color = ZunoColors.TextSecondary,
+                color = ZunoColors.TextTertiary,
             )
         }
     }
@@ -678,46 +986,171 @@ private fun IncomingInviteNotificationBanner(
 @Composable
 private fun ReportPeerSheet(
     partnerName: String,
+    partnerShortName: String,
     onDismiss: () -> Unit,
-    onSubmit: (String, String) -> Unit,
+    onSubmit: (reasonCode: String, reasonLabel: String, alsoBlock: Boolean) -> Unit,
 ) {
     val reasons = listOf(
-        "harassment" to "Harassment or inappropriate behaviour",
-        "spam" to "Spam or off-topic",
-        "no_show" to "Not responding or fake profile",
-        "other" to "Something else",
+        "spam" to stringResource(R.string.member_report_reason_spam),
+        "inappropriate" to stringResource(R.string.member_report_reason_inappropriate),
+        "harassment" to stringResource(R.string.member_report_reason_harassment),
+        "other" to stringResource(R.string.member_report_reason_other),
     )
-    var selected by remember { mutableStateOf<String?>(null) }
-    var details by remember { mutableStateOf("") }
+    var selected by remember { mutableStateOf<Pair<String, String>?>(reasons.first()) }
+    var alsoBlock by remember { mutableStateOf(true) }
 
+    // `PC-05 · 2`: Report & block sheet
     ZunoSheet(
         onDismiss = onDismiss,
-        title = stringResource(R.string.member_menu_report_user),
-        description = "Report $partnerName to the Zuno safety team.",
+        title = stringResource(R.string.member_report_sheet_title, partnerName),
+        description = stringResource(R.string.member_report_sheet_subtitle, partnerShortName),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = ZunoSpace.s8),
-            verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
+            verticalArrangement = Arrangement.spacedBy(ZunoSpace.s16),
         ) {
-            reasons.forEach { (code, label) ->
-                ZunoRadioRow(
-                    label = label,
-                    selected = selected == code,
-                    onClick = { selected = code },
+            Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s2)) {
+                reasons.forEach { pair ->
+                    ZunoRadioRow(
+                        label = pair.second,
+                        selected = selected?.first == pair.first,
+                        onClick = { selected = pair },
+                    )
+                }
+            }
+
+            // Block Option toggle card
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .zunoGlassSubtle(
+                        shape = RoundedCornerShape(ZunoRadius.xxl),
+                        fillColor = ZunoColors.SurfaceSubtle,
+                        borderBrush = SolidColor(ZunoColors.BorderSubtle),
+                    )
+                    .clickable(role = Role.Switch, onClick = { alsoBlock = !alsoBlock })
+                    .padding(horizontal = ZunoSpace.s16, vertical = ZunoSpace.s12),
+                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ZunoIcon(
+                    icon = R.drawable.zuno_ic_t_lock,
+                    size = 18.dp,
+                    tint = ZunoColors.IconPrimary,
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(ZunoSpace.s2),
+                ) {
+                    Text(
+                        text = stringResource(R.string.member_report_also_block, partnerName),
+                        style = ZunoType.BodyMedium,
+                        color = ZunoColors.TextPrimary,
+                    )
+                    Text(
+                        text = stringResource(R.string.member_report_also_block_sub),
+                        style = ZunoType.FootnoteRegular,
+                        color = ZunoColors.TextTertiary,
+                    )
+                }
+                ZunoSwitch(
+                    checked = alsoBlock,
+                    onCheckedChange = { alsoBlock = it },
                 )
             }
-            ZunoTextField(
-                value = details,
-                onValueChange = { details = it },
-                placeholder = stringResource(R.string.report_details_hint),
-            )
-            Spacer(Modifier.height(ZunoSpace.s4))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s10),
+            ) {
+                ZunoButton(
+                    label = stringResource(R.string.common_cancel),
+                    onClick = onDismiss,
+                    variant = ZunoButtonVariant.Secondary,
+                    size = ZunoButtonSize.Large,
+                    modifier = Modifier.weight(1f),
+                )
+                ZunoButton(
+                    label = stringResource(
+                        if (alsoBlock) R.string.member_report_submit_and_block else R.string.report_submit,
+                    ),
+                    onClick = {
+                        selected?.let { (code, label) -> onSubmit(code, label, alsoBlock) }
+                    },
+                    enabled = selected != null,
+                    variant = ZunoButtonVariant.Primary,
+                    size = ZunoButtonSize.Large,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReportSubmittedSheet(
+    partnerName: String,
+    reasonLabel: String,
+    blocked: Boolean,
+    onDone: () -> Unit,
+) {
+    // `PC-05 · 3`: Report submitted confirmation sheet
+    ZunoSheet(
+        onDismiss = onDone,
+        title = stringResource(R.string.member_report_submitted_title),
+        description = stringResource(R.string.member_report_submitted_subtitle),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ZunoSpace.s8),
+            verticalArrangement = Arrangement.spacedBy(ZunoSpace.s16),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .zunoGlassSubtle(
+                        shape = RoundedCornerShape(ZunoRadius.xxl),
+                        fillColor = ZunoColors.SurfaceDefault,
+                        borderBrush = SolidColor(ZunoColors.BorderSubtle),
+                    )
+                    .padding(horizontal = ZunoSpace.s16, vertical = ZunoSpace.s14),
+                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ZunoIcon(
+                    icon = R.drawable.zuno_ic_t_check_circle,
+                    size = 24.dp,
+                    tint = ZunoColors.IconPrimary,
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(ZunoSpace.s2),
+                ) {
+                    Text(
+                        text = stringResource(R.string.member_report_submitted_card_title, reasonLabel),
+                        style = ZunoType.LabelMedium,
+                        color = ZunoColors.TextPrimary,
+                    )
+                    Text(
+                        text = stringResource(
+                            if (blocked) R.string.member_report_submitted_card_sub_blocked
+                            else R.string.member_report_submitted_card_sub_unblocked,
+                            partnerName,
+                        ),
+                        style = ZunoType.CaptionRegular,
+                        color = ZunoColors.TextSecondary,
+                    )
+                }
+            }
+
             ZunoButton(
-                label = stringResource(R.string.report_submit),
-                onClick = { selected?.let { onSubmit(it, details) } },
-                enabled = selected != null,
+                label = stringResource(R.string.common_done),
+                onClick = onDone,
+                variant = ZunoButtonVariant.Primary,
+                size = ZunoButtonSize.Large,
                 modifier = Modifier.fillMaxWidth(),
             )
         }

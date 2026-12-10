@@ -806,7 +806,7 @@ export const peerMessage = pgTable(
     senderId: text("sender_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    kind: text("kind", { enum: ["text", "call_invite", "missed_invite", "call_summary"] })
+    kind: text("kind", { enum: ["text", "voice_note", "call_invite", "missed_invite", "call_summary"] })
       .default("text")
       .notNull(),
     text: text("text").notNull(),

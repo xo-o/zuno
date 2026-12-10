@@ -1972,11 +1972,15 @@ data class PeerMessage(
     val peerConversationId: String,
     val senderId: String,
     val isMine: Boolean,
-    val kind: String, // "text" | "call_invite" | "missed_invite" | "call_summary"
+    val kind: String, // "text" | "voice_note" | "call_invite" | "missed_invite" | "call_summary"
     val text: String,
+    val translation: String? = null,
+    val attachments: List<Attachment> = emptyList(),
+    val voiceNote: VoiceNoteUi? = null,
     val callRoomId: String?,
     val cameraEnabled: Boolean,
     val durationSec: Int?,
+    val isVideo: Boolean = false,
     val createdAtMillis: Long,
 )
 
@@ -2093,6 +2097,18 @@ internal fun JSONObject.toChatsOverview(): ChatsOverview {
 
 internal fun JSONObject.toPeerMessage(): PeerMessage {
     val meta = optJSONObject("metadata")
+    val vnObj = optJSONObject("voiceNote")
+    val voiceNote = vnObj?.let { obj ->
+        val bars = obj.optJSONArray("waveform")?.let { arr ->
+            List(arr.length()) { arr.optDouble(it, 0.25).toFloat().coerceIn(0.05f, 1f) }
+        }.orEmpty()
+        VoiceNoteUi(
+            audioUrl = obj.optStringOrNull("audioUrl"),
+            durationSec = obj.optInt("durationSec", 1).coerceAtLeast(1),
+            waveform = bars,
+        )
+    }
+    val attachments = optJSONArray("attachments")?.objects()?.map { it.toAttachment() }.orEmpty()
     return PeerMessage(
         id = getString("id"),
         peerConversationId = optString("peerConversationId"),
@@ -2100,9 +2116,13 @@ internal fun JSONObject.toPeerMessage(): PeerMessage {
         isMine = optBoolean("isMine", false),
         kind = optString("kind", "text"),
         text = optString("text"),
+        translation = optStringOrNull("translation"),
+        attachments = attachments,
+        voiceNote = voiceNote,
         callRoomId = optStringOrNull("callRoomId"),
         cameraEnabled = meta?.optBoolean("cameraEnabled", false) ?: false,
         durationSec = meta?.let { if (it.has("durationSec")) it.optInt("durationSec") else null },
+        isVideo = meta?.optBoolean("isVideo", false) ?: false,
         createdAtMillis = parseInstant(optString("createdAt")) ?: System.currentTimeMillis(),
     )
 }

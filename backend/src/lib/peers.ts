@@ -4,6 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import { AccessToken } from "livekit-server-sdk";
 import { z } from "zod";
 import {
+  attachment,
   blockedLearner,
   conversation,
   learnerPartner,
@@ -17,6 +18,7 @@ import {
 import { user } from "../db/auth-schema.js";
 import { db } from "../db/index.js";
 import { getBatchLearnerStats, recordPracticeActivity } from "./activity.js";
+import { attachmentsForSend, serializeAttachment, type SerializedAttachment } from "./attachments.js";
 import { resolveUserImageUrl } from "./avatars.js";
 import { quote, t } from "./copy.js";
 import { generateJson } from "./gemini.js";
@@ -26,6 +28,8 @@ import { formatActiveLabel, isUserOnline, ONLINE_WINDOW_MS } from "./presence.js
 import { presenceHub } from "./presence-hub.js";
 import { getProfile, type LearnerProfile } from "./profile.js";
 import { sendToUser } from "./push.js";
+import { presignDownload, putObjectBytes } from "./storage.js";
+import { translateMessageText } from "./tutor.js";
 import { resolveTutor } from "./voices.js";
 
 export function shortName(fullName: string) {
@@ -480,7 +484,8 @@ export async function getPeerConversationDetail(userId: string, peerConversation
       .where(eq(peerConversation.id, conv.id));
   }
 
-  const [partnerRow, partnerLink, msgs, activeCall] = await Promise.all([
+  const [viewerProfile, partnerRow, partnerLink, msgs, activeCall] = await Promise.all([
+    getProfile(userId),
     loadLearner(partnerId, conv.language, false),
     db.query.learnerPartner.findFirst({
       where: and(eq(learnerPartner.userId, userId), eq(learnerPartner.partnerUserId, partnerId)),
@@ -500,6 +505,7 @@ export async function getPeerConversationDetail(userId: string, peerConversation
   ]);
 
   const partner = partnerRow ? { ...partnerRow, isPartner: Boolean(partnerLink) } : null;
+  const serializedMessages = await serializePeerMessages(msgs, userId, viewerProfile.nativeLanguage);
 
   return {
     conversation: {
@@ -510,9 +516,101 @@ export async function getPeerConversationDetail(userId: string, peerConversation
       updatedAt: conv.updatedAt.toISOString(),
     },
     partner,
-    messages: msgs.map((m) => serializePeerMessage(m, userId)),
+    messages: serializedMessages,
     activeCall: activeCall ? serializePeerCall(activeCall) : null,
   };
+}
+
+type PeerVoiceNoteMeta = {
+  storageKey?: string;
+  mimeType?: string;
+  durationSec?: number;
+  waveform?: number[];
+};
+
+function extractAttachmentIds(metadata: Record<string, unknown> | null | undefined): string[] {
+  const raw = metadata?.attachmentIds;
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((id): id is string => typeof id === "string" && id.length > 0);
+}
+
+async function serializePeerMessages(
+  rows: Array<typeof peerMessage.$inferSelect>,
+  viewerId: string,
+  viewerNativeLanguage?: string,
+) {
+  const allAttachmentIds = Array.from(
+    new Set(rows.flatMap((m) => extractAttachmentIds(m.metadata))),
+  );
+  const attachmentMap = new Map<string, SerializedAttachment>();
+  if (allAttachmentIds.length > 0) {
+    const attRows = await db
+      .select()
+      .from(attachment)
+      .where(inArray(attachment.id, allAttachmentIds));
+    const serialized = await Promise.all(attRows.map((a) => serializeAttachment(a)));
+    for (const item of serialized) {
+      attachmentMap.set(item.id, item);
+    }
+  }
+
+  return Promise.all(
+    rows.map(async (m) => {
+      const meta = (m.metadata ?? {}) as Record<string, unknown>;
+      const attIds = extractAttachmentIds(meta);
+      const attachments = attIds
+        .map((id) => attachmentMap.get(id))
+        .filter((a): a is SerializedAttachment => Boolean(a));
+
+      let voiceNote: {
+        audioUrl: string | null;
+        durationSec: number;
+        waveform: number[];
+      } | null = null;
+      const vnRaw = meta.voiceNote as PeerVoiceNoteMeta | undefined;
+      if (m.kind === "voice_note" && vnRaw && typeof vnRaw === "object") {
+        let audioUrl: string | null = null;
+        if (typeof vnRaw.storageKey === "string" && vnRaw.storageKey.length > 0) {
+          audioUrl = await presignDownload(vnRaw.storageKey).catch(() => null);
+        }
+        const waveform = Array.isArray(vnRaw.waveform)
+          ? vnRaw.waveform
+              .map((v) => Number(v))
+              .filter((v) => Number.isFinite(v))
+              .slice(0, 48)
+          : [];
+        voiceNote = {
+          audioUrl,
+          durationSec: Math.max(1, Math.round(Number(vnRaw.durationSec) || 1)),
+          waveform,
+        };
+      }
+
+      const translations =
+        meta.translations && typeof meta.translations === "object" && !Array.isArray(meta.translations)
+          ? (meta.translations as Record<string, unknown>)
+          : null;
+      const cachedTranslation =
+        viewerNativeLanguage && translations && typeof translations[viewerNativeLanguage] === "string"
+          ? (translations[viewerNativeLanguage] as string)
+          : null;
+
+      return {
+        id: m.id,
+        peerConversationId: m.peerConversationId,
+        senderId: m.senderId,
+        isMine: m.senderId === viewerId,
+        kind: m.kind,
+        text: m.text,
+        translation: cachedTranslation,
+        attachments,
+        voiceNote,
+        callRoomId: m.callRoomId ?? null,
+        metadata: m.metadata ?? null,
+        createdAt: m.createdAt.toISOString(),
+      };
+    }),
+  );
 }
 
 function serializePeerMessage(m: typeof peerMessage.$inferSelect, viewerId: string) {
@@ -523,6 +621,9 @@ function serializePeerMessage(m: typeof peerMessage.$inferSelect, viewerId: stri
     isMine: m.senderId === viewerId,
     kind: m.kind,
     text: m.text,
+    translation: null as string | null,
+    attachments: [] as SerializedAttachment[],
+    voiceNote: null as { audioUrl: string | null; durationSec: number; waveform: number[] } | null,
     callRoomId: m.callRoomId ?? null,
     metadata: m.metadata ?? null,
     createdAt: m.createdAt.toISOString(),
@@ -549,7 +650,12 @@ function isRecipientMuted(conv: typeof peerConversation.$inferSelect, recipientI
   return conv.userAId === recipientId ? conv.mutedByUserA : conv.mutedByUserB;
 }
 
-export async function sendPeerMessage(userId: string, peerConversationId: string, text: string) {
+export async function sendPeerMessage(
+  userId: string,
+  peerConversationId: string,
+  text: string,
+  attachmentIds: string[] = [],
+) {
   const conv = await db.query.peerConversation.findFirst({
     where: and(
       eq(peerConversation.id, peerConversationId),
@@ -562,6 +668,10 @@ export async function sendPeerMessage(userId: string, peerConversationId: string
   const partnerId = isA ? conv.userBId : conv.userAId;
   await assertCanMessage(userId, partnerId, true);
 
+  const attachedRows = attachmentIds.length > 0 ? await attachmentsForSend(userId, attachmentIds) : [];
+  const validAttachmentIds = attachedRows.map((a) => a.id);
+  const metadata = validAttachmentIds.length > 0 ? { attachmentIds: validAttachmentIds } : undefined;
+
   const [saved] = await db
     .insert(peerMessage)
     .values({
@@ -570,13 +680,23 @@ export async function sendPeerMessage(userId: string, peerConversationId: string
       senderId: userId,
       kind: "text",
       text,
+      metadata,
     })
     .returning();
+
+  const hasImage = attachedRows.some((a) => a.kind === "image");
+  const snippet = text.trim()
+    ? text.trim()
+    : hasImage
+      ? "Photo"
+      : validAttachmentIds.length > 0
+        ? "Attachment"
+        : "";
 
   await db
     .update(peerConversation)
     .set({
-      lastMessageText: text,
+      lastMessageText: snippet,
       lastMessageAt: new Date(),
       deletedByUserA: false,
       deletedByUserB: false,
@@ -596,12 +716,159 @@ export async function sendPeerMessage(userId: string, peerConversationId: string
     sendToUser(partnerId, {
       type: "peer_message",
       title: sender?.name?.trim() || t(recipientProfile.nativeLanguage, "peerMessageNewTitle"),
-      body: quote(text, 120),
+      body: quote(snippet || "Sent an attachment", 120),
       data: { peerConversationId: conv.id, partnerId: userId, messageId: saved.id },
     }).catch(() => {});
   }
 
-  return serializePeerMessage(saved, userId);
+  const [serialized] = await serializePeerMessages([saved], userId);
+  return serialized;
+}
+
+export async function sendPeerVoiceNote(
+  userId: string,
+  peerConversationId: string,
+  params: {
+    audioBytes: Buffer;
+    mimeType: string;
+    ext: string;
+    durationSec: number;
+    waveform: number[];
+  },
+) {
+  const conv = await db.query.peerConversation.findFirst({
+    where: and(
+      eq(peerConversation.id, peerConversationId),
+      or(eq(peerConversation.userAId, userId), eq(peerConversation.userBId, userId)),
+    ),
+  });
+  if (!conv) return null;
+
+  const isA = conv.userAId === userId;
+  const partnerId = isA ? conv.userBId : conv.userAId;
+  await assertCanMessage(userId, partnerId, true);
+
+  const safeDur = Math.max(1, Math.min(300, Math.round(params.durationSec || 1)));
+  const cleanWaveform = params.waveform
+    .map((v) => Math.max(0.05, Math.min(1, Number(v) || 0.2)))
+    .slice(0, 48);
+  const msgId = randomUUID();
+  const storageKey = `peer-voice-notes/${conv.id}/${msgId}.${params.ext}`;
+
+  await putObjectBytes(storageKey, params.audioBytes, params.mimeType);
+
+  const [saved] = await db
+    .insert(peerMessage)
+    .values({
+      id: msgId,
+      peerConversationId: conv.id,
+      senderId: userId,
+      kind: "voice_note",
+      text: "",
+      metadata: {
+        voiceNote: {
+          storageKey,
+          mimeType: params.mimeType,
+          durationSec: safeDur,
+          waveform: cleanWaveform,
+        },
+      },
+    })
+    .returning();
+
+  const mm = Math.floor(safeDur / 60);
+  const ss = String(safeDur % 60).padStart(2, "0");
+  const snippet = `Voice note · ${mm}:${ss}`;
+
+  await db
+    .update(peerConversation)
+    .set({
+      lastMessageText: snippet,
+      lastMessageAt: new Date(),
+      deletedByUserA: false,
+      deletedByUserB: false,
+      ...(isA
+        ? { unreadCountB: sql`${peerConversation.unreadCountB} + 1` }
+        : { unreadCountA: sql`${peerConversation.unreadCountA} + 1` }),
+    })
+    .where(eq(peerConversation.id, conv.id));
+
+  await recordPracticeActivity(userId, conv.language, { messagesCount: 1, spokenSec: safeDur }).catch(() => {});
+
+  if (!isRecipientMuted(conv, partnerId)) {
+    const [[sender], recipientProfile] = await Promise.all([
+      db.select({ name: user.name }).from(user).where(eq(user.id, userId)),
+      getProfile(partnerId),
+    ]);
+    sendToUser(partnerId, {
+      type: "peer_message",
+      title: sender?.name?.trim() || t(recipientProfile.nativeLanguage, "peerMessageNewTitle"),
+      body: snippet,
+      data: { peerConversationId: conv.id, partnerId: userId, messageId: saved.id },
+    }).catch(() => {});
+  }
+
+  const [serialized] = await serializePeerMessages([saved], userId);
+  return serialized;
+}
+
+export async function translatePeerMessage(
+  userId: string,
+  peerConversationId: string,
+  messageId: string,
+) {
+  const conv = await db.query.peerConversation.findFirst({
+    where: and(
+      eq(peerConversation.id, peerConversationId),
+      or(eq(peerConversation.userAId, userId), eq(peerConversation.userBId, userId)),
+    ),
+  });
+  if (!conv) return null;
+
+  const [msg] = await db
+    .select()
+    .from(peerMessage)
+    .where(and(eq(peerMessage.id, messageId), eq(peerMessage.peerConversationId, conv.id)));
+  if (!msg || !msg.text.trim()) return null;
+
+  const profile = await getProfile(userId);
+  const nativeLang = profile.nativeLanguage || "en";
+  const existingMeta = (msg.metadata ?? {}) as Record<string, unknown>;
+  const existingTranslations =
+    existingMeta.translations && typeof existingMeta.translations === "object" && !Array.isArray(existingMeta.translations)
+      ? ({ ...(existingMeta.translations as Record<string, string>) })
+      : {};
+
+  if (existingTranslations[nativeLang]) {
+    return {
+      translation: existingTranslations[nativeLang],
+      nativeLanguage: nativeLang,
+    };
+  }
+
+  const translation = await translateMessageText(msg.text, {
+    ...profile,
+    targetLanguage: conv.language,
+  });
+
+  if (translation) {
+    existingTranslations[nativeLang] = translation;
+    await db
+      .update(peerMessage)
+      .set({
+        metadata: {
+          ...existingMeta,
+          translations: existingTranslations,
+        },
+      })
+      .where(eq(peerMessage.id, msg.id))
+      .catch(() => {});
+  }
+
+  return {
+    translation,
+    nativeLanguage: nativeLang,
+  };
 }
 
 export async function updatePeerConversation(userId: string, peerConversationId: string, muted: boolean) {
@@ -636,7 +903,13 @@ export async function deletePeerConversation(userId: string, peerConversationId:
   return true;
 }
 
-export async function reportPeerUser(userId: string, peerConversationId: string, reason: string, details?: string) {
+export async function reportPeerUser(
+  userId: string,
+  peerConversationId: string,
+  reason: string,
+  details?: string,
+  alsoBlock = false,
+) {
   const conv = await db.query.peerConversation.findFirst({
     where: and(
       eq(peerConversation.id, peerConversationId),
@@ -654,7 +927,23 @@ export async function reportPeerUser(userId: string, peerConversationId: string,
     reason,
     details: details?.trim() || null,
   });
-  return { id };
+  if (alsoBlock) {
+    await db
+      .insert(blockedLearner)
+      .values({ userId, blockedUserId: partnerId })
+      .onConflictDoNothing();
+    await db
+      .delete(learnerPartner)
+      .where(
+        or(
+          and(eq(learnerPartner.userId, userId), eq(learnerPartner.partnerUserId, partnerId)),
+          and(eq(learnerPartner.userId, partnerId), eq(learnerPartner.partnerUserId, userId)),
+        ),
+      )
+      .catch(() => {});
+    presenceHub.notifyBlockChanged(userId, partnerId).catch(() => {});
+  }
+  return { id, blocked: Boolean(alsoBlock) };
 }
 
 // ── LiveKit Peer Call Rooms ──────────────────────────────────────────────────
@@ -922,8 +1211,9 @@ export async function endPeerCall(userId: string, callId: string, durationSec: n
     await recordPracticeActivity(userId, conv.language, { spokenSec: safeDur }).catch(() => {});
   }
 
-  const mins = Math.max(1, Math.round(safeDur / 60));
-  const summaryLabel = `${isVideo ? "Video" : "Voice"} practice · ${mins} min`;
+  const mm = String(Math.floor(safeDur / 60)).padStart(2, "0");
+  const ss = String(safeDur % 60).padStart(2, "0");
+  const summaryLabel = `${isVideo ? "Video" : "Voice"} call · ${mm}:${ss} · Ended`;
 
   // Convert pending call_invite into call_summary (or insert summary)
   const existingInvites = await db

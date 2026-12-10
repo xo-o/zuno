@@ -505,7 +505,7 @@ class ChatsScreensUiTest {
                                 onDeclineCall = {},
                                 onTogglePartner = { _, _ -> },
                                 onToggleMute = {},
-                                onReportUser = { _, _ -> },
+                                onReportUser = { _, _, blocked, onDone -> onDone(blocked) },
                                 onDeleteChat = {},
                                 modifier = Modifier.fillMaxSize(),
                             )

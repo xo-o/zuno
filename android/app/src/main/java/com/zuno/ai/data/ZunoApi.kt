@@ -707,18 +707,58 @@ class ZunoApi(
         send("POST", "/chats/people/$conversationId/read")
     }
 
-    suspend fun sendPeerMessage(conversationId: String, text: String): PeerMessage =
-        send("POST", "/chats/people/$conversationId/messages", JSONObject().put("text", text))
+    suspend fun sendPeerMessage(
+        conversationId: String,
+        text: String,
+        attachmentIds: List<String> = emptyList(),
+    ): PeerMessage {
+        val body = JSONObject().put("text", text)
+        if (attachmentIds.isNotEmpty()) {
+            body.put("attachmentIds", JSONArray(attachmentIds))
+        }
+        return send("POST", "/chats/people/$conversationId/messages", body)
             .getJSONObject("message")
             .toPeerMessage()
+    }
+
+    suspend fun sendPeerVoiceNote(
+        conversationId: String,
+        audioFile: File,
+        durationSec: Int,
+        waveform: List<Float>,
+    ): PeerMessage {
+        val builder = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart(
+                "audio",
+                audioFile.name,
+                audioFile.asRequestBody("audio/mp4".toMediaType()),
+            )
+            .addFormDataPart("durationSec", durationSec.toString())
+            .addFormDataPart("waveform", JSONArray(waveform.map { it.toDouble() }).toString())
+        val res = execute(request("/chats/people/$conversationId/voice-note").post(builder.build()).build())
+        return res.getJSONObject("message").toPeerMessage()
+    }
+
+    suspend fun translatePeerMessage(conversationId: String, messageId: String): String =
+        send("POST", "/chats/people/$conversationId/messages/$messageId/translate")
+            .optString("translation")
+            .trim()
 
     suspend fun mutePeerChat(conversationId: String, muted: Boolean): Boolean =
         send("PATCH", "/chats/people/$conversationId", JSONObject().put("muted", muted)).optBoolean("muted", muted)
 
-    suspend fun reportPeerUser(conversationId: String, reason: String, details: String) {
-        val body = JSONObject().put("reason", reason)
+    suspend fun reportPeerUser(
+        conversationId: String,
+        reason: String,
+        details: String,
+        alsoBlock: Boolean = false,
+    ): Boolean {
+        val body = JSONObject()
+            .put("reason", reason)
+            .put("alsoBlock", alsoBlock)
         if (details.isNotBlank()) body.put("details", details.trim())
-        send("POST", "/chats/people/$conversationId/report", body)
+        return send("POST", "/chats/people/$conversationId/report", body).optBoolean("blocked", alsoBlock)
     }
 
     suspend fun deletePeerChat(conversationId: String) {

@@ -2346,10 +2346,61 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private val peerIdeasCache = mutableMapOf<String, CoachPrompts>()
+
+    suspend fun loadPeerIdeas(
+        conversationId: String,
+        lastIncomingMessageId: String?,
+        targetLanguage: String?,
+        partnerName: String?,
+        lastLine: String?,
+    ): CoachPrompts? {
+        val cacheKey = "$conversationId|${lastIncomingMessageId.orEmpty()}"
+        peerIdeasCache[cacheKey]?.let { return it }
+        return try {
+            val prompts = api.coachPrompts(
+                mode = "peer",
+                targetLanguage = targetLanguage,
+                partnerName = partnerName,
+                lastLine = lastLine,
+            )
+            if (prompts.answers.isNotEmpty() || prompts.followUps.isNotEmpty() || prompts.questions.isNotEmpty()) {
+                peerIdeasCache[cacheKey] = prompts
+            }
+            prompts
+        } catch (e: ApiException) {
+            handleAuth(e)
+            null
+        }
+    }
+
     fun sendPeerMessage(conversationId: String, text: String, onSent: () -> Unit = {}) {
         val trimmed = text.trim()
-        if (trimmed.isEmpty()) return
+        val currentDrafts = _drafts.value[conversationId].orEmpty()
+        val readyIds = currentDrafts.mapNotNull { it.serverId }
+        if (trimmed.isEmpty() && readyIds.isEmpty()) return
         val tempId = "temp-${System.currentTimeMillis()}"
+        val optimisticAttachments = currentDrafts.mapNotNull { draft ->
+            val id = draft.serverId ?: return@mapNotNull null
+            Attachment(
+                id = id,
+                kind = when {
+                    draft.isImage -> AttachmentKind.Image
+                    draft.isLink -> AttachmentKind.Link
+                    else -> AttachmentKind.Document
+                },
+                mimeType = draft.mimeType,
+                fileName = draft.name,
+                sizeBytes = draft.sizeBytes,
+                width = null,
+                height = null,
+                status = AttachmentStatus.Ready,
+                error = null,
+                url = draft.preview?.toString() ?: draft.url,
+                pageCount = draft.pageCount,
+                sectionCount = draft.sectionCount,
+            )
+        }
         val optimistic = PeerMessage(
             id = tempId,
             peerConversationId = conversationId,
@@ -2357,9 +2408,69 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
             isMine = true,
             kind = "text",
             text = trimmed,
+            attachments = optimisticAttachments,
             callRoomId = null,
             cameraEnabled = false,
             durationSec = null,
+            createdAtMillis = System.currentTimeMillis(),
+        )
+        if (currentDrafts.isNotEmpty()) {
+            _drafts.update { it - conversationId }
+        }
+        _peerChats.update { map ->
+            val current = map[conversationId] ?: return@update map
+            map + (conversationId to current.copy(messages = current.messages + optimistic))
+        }
+        viewModelScope.launch {
+            try {
+                val saved = api.sendPeerMessage(conversationId, trimmed, readyIds)
+                _peerChats.update { map ->
+                    val current = map[conversationId] ?: return@update map
+                    map + (conversationId to current.copy(
+                        messages = current.messages.map { if (it.id == tempId) saved else it },
+                    ))
+                }
+                loadChatsOverview(silent = true)
+                onSent()
+            } catch (e: ApiException) {
+                handleAuth(e)
+                _peerChats.update { map ->
+                    val current = map[conversationId] ?: return@update map
+                    map + (conversationId to current.copy(
+                        messages = current.messages.filterNot { it.id == tempId },
+                    ))
+                }
+                if (currentDrafts.isNotEmpty()) {
+                    _drafts.update { it + (conversationId to currentDrafts) }
+                }
+                if (!e.unauthorized) e.message?.let { _messages.tryEmit(it) }
+            }
+        }
+    }
+
+    fun sendPeerVoiceNote(
+        conversationId: String,
+        audioFile: java.io.File,
+        durationSec: Int,
+        waveform: List<Float>,
+        onSent: () -> Unit = {},
+    ) {
+        val tempId = "temp-vn-${System.currentTimeMillis()}"
+        val optimistic = PeerMessage(
+            id = tempId,
+            peerConversationId = conversationId,
+            senderId = "me",
+            isMine = true,
+            kind = "voice_note",
+            text = "",
+            voiceNote = VoiceNoteUi(
+                audioUrl = audioFile.absolutePath,
+                durationSec = durationSec.coerceAtLeast(1),
+                waveform = waveform,
+            ),
+            callRoomId = null,
+            cameraEnabled = false,
+            durationSec = durationSec.coerceAtLeast(1),
             createdAtMillis = System.currentTimeMillis(),
         )
         _peerChats.update { map ->
@@ -2368,7 +2479,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             try {
-                val saved = api.sendPeerMessage(conversationId, trimmed)
+                val saved = api.sendPeerVoiceNote(conversationId, audioFile, durationSec, waveform)
                 _peerChats.update { map ->
                     val current = map[conversationId] ?: return@update map
                     map + (conversationId to current.copy(
@@ -2390,6 +2501,33 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun translatePeerMessage(
+        conversationId: String,
+        messageId: String,
+        onDone: (String?) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            try {
+                val translation = api.translatePeerMessage(conversationId, messageId)
+                if (translation.isNotBlank()) {
+                    _peerChats.update { map ->
+                        val current = map[conversationId] ?: return@update map
+                        map + (conversationId to current.copy(
+                            messages = current.messages.map { m ->
+                                if (m.id == messageId) m.copy(translation = translation) else m
+                            },
+                        ))
+                    }
+                }
+                onDone(translation.ifBlank { null })
+            } catch (e: ApiException) {
+                handleAuth(e)
+                if (!e.unauthorized) e.message?.let { _messages.tryEmit(it) }
+                onDone(null)
+            }
+        }
+    }
+
     fun mutePeerChat(conversationId: String, muted: Boolean, onDone: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
             try {
@@ -2406,9 +2544,19 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun reportPeerUser(conversationId: String, reason: String, details: String, onSent: () -> Unit) = launchSafely {
-        api.reportPeerUser(conversationId, reason, details)
-        onSent()
+    fun reportPeerUser(
+        conversationId: String,
+        reason: String,
+        details: String,
+        alsoBlock: Boolean = false,
+        onSent: (blocked: Boolean) -> Unit,
+    ) = launchSafely {
+        val blocked = api.reportPeerUser(conversationId, reason, details, alsoBlock)
+        if (blocked) {
+            _peerChats.update { it - conversationId }
+            loadChatsOverview(silent = true)
+        }
+        onSent(blocked)
     }
 
     fun deletePeerChat(conversationId: String, onDeleted: () -> Unit) = launchSafely {

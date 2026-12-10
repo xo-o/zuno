@@ -15,11 +15,14 @@ import {
   pingPeerCall,
   reportPeerUser,
   sendPeerMessage,
+  sendPeerVoiceNote,
   setOpenToSpeak,
   setPartner,
   startPeerCall,
+  translatePeerMessage,
   updatePeerConversation,
 } from "../lib/peers.js";
+import { MAX_ATTACHMENTS_PER_MESSAGE } from "../lib/attachments.js";
 import { resolveTutor, TUTOR_IDS } from "../lib/voices.js";
 import { getProfile } from "../lib/profile.js";
 
@@ -27,9 +30,14 @@ const openToSpeakSchema = z.object({
   openToSpeak: z.boolean(),
 });
 
-const peerMessageSchema = z.object({
-  text: z.string().trim().min(1).max(2000),
-});
+const peerMessageSchema = z
+  .object({
+    text: z.string().trim().max(2000).default(""),
+    attachmentIds: z.array(z.string().min(1).max(64)).max(MAX_ATTACHMENTS_PER_MESSAGE).default([]),
+  })
+  .refine((body) => body.text.length > 0 || body.attachmentIds.length > 0, {
+    message: "Message must include text or at least one attachment",
+  });
 
 const peerUpdateSchema = z.object({
   muted: z.boolean(),
@@ -38,7 +46,20 @@ const peerUpdateSchema = z.object({
 const peerReportSchema = z.object({
   reason: z.string().trim().min(1).max(60),
   details: z.string().trim().max(1000).optional(),
+  alsoBlock: z.boolean().optional().default(false),
 });
+
+const PEER_VOICE_NOTE_MIMES: Record<string, string> = {
+  "audio/mp4": "m4a",
+  "audio/m4a": "m4a",
+  "audio/x-m4a": "m4a",
+  "audio/aac": "aac",
+  "audio/wav": "wav",
+  "audio/x-wav": "wav",
+  "audio/webm": "webm",
+  "audio/ogg": "ogg",
+};
+const MAX_PEER_VOICE_NOTE_BYTES = 10 * 1024 * 1024;
 
 const startCallSchema = z.object({
   cameraEnabled: z.boolean().default(false),
@@ -99,10 +120,59 @@ export const chatRoutes = new Hono<AuthEnv>()
     return c.body(null, 204);
   })
   .post("/people/:conversationId/messages", messageLimit, async (c) => {
-    const { text } = await parseBody(c, peerMessageSchema);
-    const saved = await sendPeerMessage(c.get("user").id, c.req.param("conversationId"), text);
+    const { text, attachmentIds } = await parseBody(c, peerMessageSchema);
+    const saved = await sendPeerMessage(c.get("user").id, c.req.param("conversationId"), text, attachmentIds);
     if (!saved) throw new HTTPException(404, { message: "Conversation not found" });
     return c.json({ message: saved }, 201);
+  })
+  .post("/people/:conversationId/voice-note", messageLimit, async (c) => {
+    const form = await c.req.formData().catch(() => {
+      throw new HTTPException(400, { message: "Expected multipart form data" });
+    });
+    const audioField = form.get("audio");
+    if (!(audioField instanceof File)) {
+      throw new HTTPException(400, { message: "Missing audio file" });
+    }
+    const rawMime = (audioField.type || "audio/mp4").split(";")[0].trim().toLowerCase();
+    const ext = PEER_VOICE_NOTE_MIMES[rawMime];
+    if (!ext) {
+      throw new HTTPException(415, { message: "Unsupported audio format" });
+    }
+    if (audioField.size === 0 || audioField.size > MAX_PEER_VOICE_NOTE_BYTES) {
+      throw new HTTPException(413, { message: "Voice note exceeds maximum size" });
+    }
+    const durationSec = Math.max(1, Math.min(300, Math.round(Number(form.get("durationSec") ?? 1) || 1)));
+    let waveform: number[] = [];
+    const rawWaveform = form.get("waveform");
+    if (typeof rawWaveform === "string" && rawWaveform.trim()) {
+      try {
+        const parsed = JSON.parse(rawWaveform);
+        if (Array.isArray(parsed)) {
+          waveform = parsed.map((v) => Number(v)).filter((v) => Number.isFinite(v));
+        }
+      } catch {
+        waveform = [];
+      }
+    }
+    const audioBytes = Buffer.from(await audioField.arrayBuffer());
+    const saved = await sendPeerVoiceNote(c.get("user").id, c.req.param("conversationId"), {
+      audioBytes,
+      mimeType: rawMime === "audio/m4a" || rawMime === "audio/x-m4a" ? "audio/mp4" : rawMime,
+      ext,
+      durationSec,
+      waveform,
+    });
+    if (!saved) throw new HTTPException(404, { message: "Conversation not found" });
+    return c.json({ message: saved }, 201);
+  })
+  .post("/people/:conversationId/messages/:messageId/translate", messageLimit, async (c) => {
+    const result = await translatePeerMessage(
+      c.get("user").id,
+      c.req.param("conversationId"),
+      c.req.param("messageId"),
+    );
+    if (!result) throw new HTTPException(404, { message: "Message not found" });
+    return c.json(result);
   })
   .patch("/people/:conversationId", async (c) => {
     const { muted } = await parseBody(c, peerUpdateSchema);
@@ -112,7 +182,13 @@ export const chatRoutes = new Hono<AuthEnv>()
   })
   .post("/people/:conversationId/report", async (c) => {
     const body = await parseBody(c, peerReportSchema);
-    const reported = await reportPeerUser(c.get("user").id, c.req.param("conversationId"), body.reason, body.details);
+    const reported = await reportPeerUser(
+      c.get("user").id,
+      c.req.param("conversationId"),
+      body.reason,
+      body.details,
+      body.alsoBlock,
+    );
     if (!reported) throw new HTTPException(404, { message: "Conversation not found" });
     return c.json(reported, 201);
   })

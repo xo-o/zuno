@@ -176,69 +176,33 @@ fun PeerCallScreen(
             verticalArrangement = Arrangement.spacedBy(ZunoSpace.s10),
         ) {
             if (!partnerJoined) {
-                // `Chats · 13`: 2-up Lobby Tiles + Call room invite card + Tabbed Coach Card
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s10),
+                // `PC-03 · 2`: Call Room — Waiting for Partner (2 vertically stacked full-width tiles, no coach card)
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
                 ) {
-                    ParticipantTile(
+                    WaitingParticipantTile(
                         name = partnerName,
                         initial = partnerInitial,
                         imageUrl = partner?.imageUrl,
-                        subtitle = stringResource(R.string.call_waiting_to_join),
-                        badgeText = null,
-                        highlightColor = null,
-                        isSpeaking = false,
-                        isMuted = false,
-                        audioLevel = { 0f },
+                        subtitle = stringResource(R.string.call_ringing_waiting),
+                        avatarSize = 72.dp,
                         room = room,
                         videoTrack = null,
-                        dimmed = true,
-                        modifier = Modifier.weight(1f).height(204.dp),
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
                     )
-                    ParticipantTile(
+                    WaitingParticipantTile(
                         name = stringResource(R.string.call_you_name, userName.ifBlank { "You" }),
                         initial = userInitial,
                         imageUrl = userImageUrl,
-                        subtitle = if (isCameraOn) stringResource(R.string.call_camera_on) else stringResource(R.string.call_camera_off_ready),
-                        badgeText = stringResource(R.string.call_in_room),
-                        highlightColor = ZunoColors.StatusListening,
-                        isSpeaking = false,
-                        isMuted = isMuted,
-                        audioLevel = audioLevel,
+                        subtitle = stringResource(R.string.call_mic_ready_lang, languageName, userLevel),
+                        avatarSize = 64.dp,
                         room = room,
                         videoTrack = localVideoTrack,
                         mirrorVideo = true,
-                        modifier = Modifier.weight(1f).height(204.dp),
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
                     )
                 }
-
-                val hudShape = RoundedCornerShape(ZunoRadius.xxxl)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .zunoGlassSubtle(hudShape)
-                        .padding(horizontal = ZunoSpace.s16, vertical = ZunoSpace.s12),
-                    verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
-                ) {
-                    Text(
-                        text = stringResource(R.string.call_invite_sent),
-                        style = ZunoType.FootnoteStrong,
-                        color = ZunoColors.TextSecondary,
-                    )
-                    Text(
-                        text = stringResource(R.string.call_waiting_for_join, partnerName),
-                        style = ZunoType.BodyMediumStrong,
-                        color = ZunoColors.TextPrimary,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6)) {
-                        ZunoChip(
-                            label = stringResource(R.string.call_ping_partner, partnerShort),
-                            onClick = onPingPartner,
-                        )
-                    }
-                }
-                Spacer(Modifier.weight(1f))
             } else if (!captionsOn) {
                 // `Chats · 20 · Member Call — Voice Mode (No Captions, Avatars Only)` (`7353:15600`)
                 val partnerSpeaking = status == VoiceCallStatus.Speaking
@@ -359,7 +323,7 @@ fun PeerCallScreen(
                 )
             }
 
-            if (captionsOn) {
+            if (partnerJoined && captionsOn) {
                 ZunoTabbedCoachCard(
                     prompts = coachPrompts,
                     onSpeakPhrase = onSpeakCoachPhrase,
@@ -378,6 +342,89 @@ fun PeerCallScreen(
             onToggleSpeaker = onToggleSpeaker,
             onToggleCaptions = { captionsOn = !captionsOn },
         )
+    }
+}
+
+@Composable
+private fun WaitingParticipantTile(
+    name: String,
+    initial: String,
+    subtitle: String,
+    avatarSize: androidx.compose.ui.unit.Dp,
+    room: Room?,
+    videoTrack: VideoTrack?,
+    modifier: Modifier = Modifier,
+    imageUrl: String? = null,
+    mirrorVideo: Boolean = false,
+) {
+    val shape = RoundedCornerShape(18.dp)
+    Box(
+        modifier = modifier.zunoGlassSubtle(
+            shape = shape,
+            fillColor = ZunoColors.SurfaceSubtle,
+            borderBrush = androidx.compose.ui.graphics.SolidColor(ZunoColors.BorderSubtle),
+        ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (videoTrack != null) {
+            LiveKitVideoFeed(
+                room = room,
+                videoTrack = videoTrack,
+                mirror = mirrorVideo,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(98.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            0.55f to ZunoColors.ScrimVideoMid,
+                            1f to ZunoColors.ScrimVideoBottom,
+                        ),
+                    ),
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = ZunoSpace.s16, vertical = ZunoSpace.s20),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(ZunoSpace.s12, Alignment.CenterVertically),
+        ) {
+            if (videoTrack == null) {
+                ZunoOpenToSpeakAvatar(
+                    initial = initial.take(1).uppercase(),
+                    imageUrl = imageUrl,
+                    size = avatarSize,
+                    openToSpeak = false,
+                    textStyle = ZunoType.TitleLarge,
+                )
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(ZunoSpace.s4),
+            ) {
+                Text(
+                    text = name,
+                    style = ZunoType.BodyMediumStrong,
+                    color = ZunoColors.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = subtitle,
+                    style = ZunoType.CaptionRegular,
+                    color = ZunoColors.TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 

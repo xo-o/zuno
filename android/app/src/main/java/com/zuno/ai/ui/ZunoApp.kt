@@ -2412,21 +2412,22 @@ fun ZunoApp(
 
                 is ZunoRoute.PeerChat -> {
                     val thread = peerChats[screen.peerConversationId]
-                    LaunchedEffect(screen.peerConversationId) {
-                        zunoViewModel.loadPeerChat(screen.peerConversationId)
-                        zunoViewModel.markPeerChatRead(screen.peerConversationId)
-                        requestChatsNotificationsOnce()
-                    }
-                    LaunchedEffect(screen.peerConversationId, thread?.messages?.size) {
-                        if (thread != null) {
-                            zunoViewModel.markPeerChatRead(screen.peerConversationId)
-                        }
-                    }
-                    PeerChatScreen(
+                    PeerChatRouteContainer(
+                        peerConversationId = screen.peerConversationId,
+                        partnerId = screen.partnerId,
                         thread = thread,
-                        onRefresh = { zunoViewModel.loadPeerChat(screen.peerConversationId, silent = true) },
-                        onBack = ::pop,
-                        onSendMessage = { text -> zunoViewModel.sendPeerMessage(screen.peerConversationId, text) },
+                        drafts = drafts[screen.peerConversationId].orEmpty(),
+                        language = language,
+                        appLanguage = appLanguage,
+                        activeTutorId = activeTutor.id,
+                        zunoViewModel = zunoViewModel,
+                        tts = tts,
+                        toasts = toasts,
+                        localizedContext = localizedContext,
+                        withMicrophone = ::withMicrophone,
+                        onRequestChatsNotificationsOnce = ::requestChatsNotificationsOnce,
+                        onAttach = { openAttachmentSheet(screen.peerConversationId) },
+                        onOpenAttachment = ::openAttachment,
                         onStartCall = {
                             withMicrophone {
                                 runWithVoicePermissions {
@@ -2450,40 +2451,7 @@ fun ZunoApp(
                         onJoinCall = { callId ->
                             joinPeerCallRoom(screen.peerConversationId, screen.partnerId, callId)
                         },
-                        onDeclineCall = { callId ->
-                            zunoViewModel.declinePeerCall(screen.peerConversationId, callId)
-                        },
-                        onTogglePartner = { partner, add ->
-                            zunoViewModel.togglePartner(partner.id, add) { added ->
-                                toasts.show(
-                                    ToastEvent(
-                                        message = str(
-                                            if (added) R.string.member_partner_added_toast else R.string.member_partner_removed_toast,
-                                            partner.name,
-                                        ),
-                                        icon = ToastIcon.Check,
-                                        actionLabel = str(R.string.common_undo),
-                                        onAction = { zunoViewModel.togglePartner(partner.id, !added) },
-                                    ),
-                                )
-                            }
-                        },
-                        onToggleMute = { muted ->
-                            zunoViewModel.mutePeerChat(screen.peerConversationId, muted) {
-                                toast(str(if (it) R.string.member_chat_muted_toast else R.string.member_chat_unmuted_toast), ToastIcon.Check)
-                            }
-                        },
-                        onReportUser = { reason, details ->
-                            zunoViewModel.reportPeerUser(screen.peerConversationId, reason, details) {
-                                toasts.show(ToastEvent(str(R.string.report_sent_toast), ToastIcon.Check))
-                            }
-                        },
-                        onDeleteChat = {
-                            zunoViewModel.deletePeerChat(screen.peerConversationId) {
-                                pop()
-                                toasts.show(ToastEvent(str(R.string.member_chat_deleted_toast), ToastIcon.Trash))
-                            }
-                        },
+                        onBack = ::pop,
                         modifier = screenModifier,
                     )
                 }
@@ -2524,7 +2492,27 @@ fun ZunoApp(
                         localVideoTrack = localVideoTrack,
                         remoteVideoTrack = remoteVideoTrack,
                         coachPrompts = coachPrompts,
-                        menu = emptyList(),
+                        menu = if (!partnerJoined) {
+                            listOf(
+                                ZunoMenuAction(
+                                    label = str(R.string.call_ping_partner, thread?.partner?.shortName ?: "Partner"),
+                                    icon = R.drawable.zuno_ic_t_bell_off,
+                                    onClick = {
+                                        viewModel.sendPingPartner()
+                                        zunoViewModel.pingPeerCall(screen.callId) {
+                                            toasts.show(
+                                                ToastEvent(
+                                                    str(R.string.call_ping_sent_toast, thread?.partner?.shortName ?: "Partner"),
+                                                    ToastIcon.Check,
+                                                ),
+                                            )
+                                        }
+                                    },
+                                ),
+                            )
+                        } else {
+                            emptyList()
+                        },
                         onToggleMute = { viewModel.toggleMute() },
                         onToggleCamera = {
                             if (isCameraOn) {
