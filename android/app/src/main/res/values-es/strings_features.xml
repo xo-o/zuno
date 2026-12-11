@@ -420,7 +420,6 @@
 
     <!-- Home Horizon & Voice Updates -->
     <string name="home_hold_glow_to_talk">Mantén el orbe para hablar</string>
-    <string name="home_keep_holding">Sigue manteniendo…</string>
     <string name="home_starting_call">Iniciando llamada…</string>
     <string name="home_listening_release">Escuchando… suelta para enviar</string>
     <string name="home_release_to_cancel">Suelta para cancelar</string>

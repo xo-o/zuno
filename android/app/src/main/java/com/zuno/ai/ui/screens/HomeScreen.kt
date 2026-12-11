@@ -101,12 +101,10 @@ data class HomeCopy(
 
 private enum class OrbHoldPhase {
     Idle,
-    Holding,
     Starting,
 }
 
-private const val ORB_TAP_IGNORE_MS = 150L
-private const val ORB_HOLD_CONFIRM_MS = 1350L
+private const val ORB_HOLD_START_MS = 500L
 
 /**
  * `02 · Home` (`7365:20293` Home · 1 · Active — Continue with Zuno,
@@ -282,12 +280,10 @@ fun HomeScreen(
 
             // Voice Orb (`7365:20293` & `11801:198420` 02b · Home — Orb Hold-to-Talk UX)
             val holdLabel = stringResource(R.string.home_hold_glow_to_talk)
-            val keepHoldingLabel = stringResource(R.string.home_keep_holding)
             val startingCallLabel = stringResource(R.string.home_starting_call)
             val orbScale by animateFloatAsState(
                 targetValue = when (holdPhase) {
                     OrbHoldPhase.Idle -> 1f
-                    OrbHoldPhase.Holding -> 1.045f
                     OrbHoldPhase.Starting -> 1.07f
                 },
                 animationSpec = tween(durationMillis = 240),
@@ -302,13 +298,12 @@ fun HomeScreen(
             ) {
                 val captionText = when (holdPhase) {
                     OrbHoldPhase.Idle -> holdLabel
-                    OrbHoldPhase.Holding -> keepHoldingLabel
                     OrbHoldPhase.Starting -> startingCallLabel
                 }
                 val captionColor by animateColorAsState(
                     targetValue = when (holdPhase) {
                         OrbHoldPhase.Idle -> ZunoColors.TextSecondary
-                        OrbHoldPhase.Holding, OrbHoldPhase.Starting -> ZunoColors.TextPrimary
+                        OrbHoldPhase.Starting -> ZunoColors.TextPrimary
                     },
                     animationSpec = tween(durationMillis = 220),
                     label = "homePromptCaptionColor",
@@ -347,9 +342,7 @@ fun HomeScreen(
 
                                     var holdCompleted = false
                                     val holdJob = scope.launch {
-                                        delay(ORB_TAP_IGNORE_MS)
-                                        holdPhase = OrbHoldPhase.Holding
-                                        delay(ORB_HOLD_CONFIRM_MS)
+                                        delay(ORB_HOLD_START_MS)
                                         holdCompleted = true
                                         triggerVoiceCall()
                                     }

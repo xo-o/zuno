@@ -743,7 +743,6 @@
 
     <!-- Home Voice Orb & Voice Updates -->
     <string name="home_hold_glow_to_talk">Hold the orb to talk</string>
-    <string name="home_keep_holding">Keep holding…</string>
     <string name="home_starting_call">Starting call…</string>
     <string name="home_listening_release">Listening… release to send</string>
     <string name="home_release_to_cancel">Release to cancel</string>
