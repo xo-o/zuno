@@ -322,6 +322,10 @@ private fun UserLanguageStep(
     onBack: () -> Unit,
     onContinue: () -> Unit,
 ) {
+    var query by remember { mutableStateOf("") }
+    val filtered = remember(query, selectedAppLanguage) {
+        AppLanguage.entries.filter { it.matches(query, selectedAppLanguage) }
+    }
     val listState = rememberLazyListState()
     val listShape = RoundedCornerShape(ZunoRadius.xxxxl)
 
@@ -329,7 +333,8 @@ private fun UserLanguageStep(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .imePadding(),
     ) {
         ZunoOnboardingTopBar(
             title = stringResource(R.string.onboarding_top_title),
@@ -352,7 +357,16 @@ private fun UserLanguageStep(
                 color = ZunoColors.TextSecondary,
             )
         }
-        Spacer(Modifier.height(ZunoSpace.s20))
+        Spacer(Modifier.height(ZunoSpace.s14))
+
+        OnboardingLanguageSearchField(
+            query = query,
+            onQueryChange = { query = it },
+            placeholder = stringResource(R.string.onboarding_search_languages, AppLanguage.entries.size),
+            modifier = Modifier.padding(horizontal = zunoLayout.screenPaddingH),
+        )
+
+        Spacer(Modifier.height(ZunoSpace.s16))
 
         Box(
             modifier = Modifier
@@ -365,75 +379,92 @@ private fun UserLanguageStep(
                     .fillMaxWidth()
                     .zunoGlassSubtle(listShape),
             ) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    itemsIndexed(AppLanguage.entries, key = { _, item -> item.code }) { index, language ->
-                        val isSelected = language == selectedAppLanguage
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(if (isSelected) ZunoColors.SurfaceDefault else Color.Transparent)
-                                .clickable(role = Role.RadioButton) {
-                                    onSelectAppLanguage(language)
-                                },
-                        ) {
-                            Row(
+                if (filtered.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(ZunoSpace.s24),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.onboarding_no_languages_match, query.trim()),
+                            style = ZunoType.BodySmall,
+                            color = ZunoColors.TextTertiary,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        itemsIndexed(filtered, key = { _, item -> item.code }) { index, language ->
+                            val isSelected = language == selectedAppLanguage
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 62.dp)
-                                    .padding(horizontal = ZunoSpace.s16, vertical = ZunoSpace.s10),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
+                                    .background(if (isSelected) ZunoColors.SurfaceDefault else Color.Transparent)
+                                    .clickable(role = Role.RadioButton) {
+                                        onSelectAppLanguage(language)
+                                    },
                             ) {
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(ZunoSpace.s2),
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 62.dp)
+                                        .padding(horizontal = ZunoSpace.s16, vertical = ZunoSpace.s10),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
                                 ) {
-                                    Text(
-                                        text = language.nativeLabel,
-                                        style = ZunoType.BodyMediumStrong,
-                                        color = ZunoColors.TextPrimary,
-                                        maxLines = 1,
-                                    )
-                                    Text(
-                                        text = stringResource(language.subtitleRes),
-                                        style = ZunoType.CaptionRegular,
-                                        color = ZunoColors.TextTertiary,
-                                        maxLines = 1,
-                                    )
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(ZunoSpace.s2),
+                                    ) {
+                                        Text(
+                                            text = language.nativeLabel,
+                                            style = ZunoType.BodyMediumStrong,
+                                            color = ZunoColors.TextPrimary,
+                                            maxLines = 1,
+                                        )
+                                        Text(
+                                            text = language.subtitleRes?.let { stringResource(it) }
+                                                ?: language.displayName(selectedAppLanguage),
+                                            style = ZunoType.CaptionRegular,
+                                            color = ZunoColors.TextTertiary,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                    if (isSelected) {
+                                        ZunoIcon(
+                                            icon = R.drawable.zuno_ic_check,
+                                            size = 18.dp,
+                                            tint = ZunoColors.TextPrimary,
+                                        )
+                                    }
                                 }
-                                if (isSelected) {
-                                    ZunoIcon(
-                                        icon = R.drawable.zuno_ic_check,
-                                        size = 18.dp,
-                                        tint = ZunoColors.TextPrimary,
-                                    )
+                                if (index < filtered.lastIndex) {
+                                    ZunoGlassHairline()
                                 }
-                            }
-                            if (index < AppLanguage.entries.lastIndex) {
-                                ZunoGlassHairline()
                             }
                         }
                     }
-                }
 
-                if (listState.canScrollForward) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        ZunoColors.BgCanvas.copy(alpha = 0.96f),
+                    if (listState.canScrollForward) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            ZunoColors.BgCanvas.copy(alpha = 0.96f),
+                                        ),
                                     ),
                                 ),
-                            ),
-                    )
+                        )
+                    }
                 }
             }
         }
@@ -654,7 +685,7 @@ private fun TargetLanguageStep(
 }
 
 @Composable
-private fun OnboardingLanguageSearchField(
+internal fun OnboardingLanguageSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
     placeholder: String,

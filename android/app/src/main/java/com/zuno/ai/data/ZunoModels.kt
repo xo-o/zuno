@@ -4,33 +4,80 @@ import androidx.annotation.StringRes
 import com.zuno.ai.R
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.Normalizer
 import java.time.Instant
+import java.util.Locale
 
 /**
- * UI & tutor explanation language ("App language" in Settings · 4).
- * [nativeLabel] is the endonym shown as the row title; [subtitleRes] is the localized language name.
+ * UI & default explanation language ("App language" in Settings · 4 & Onboarding · 5a).
+ * Top 20 most widely used world languages supported by ElevenLabs multilingual voices.
+ * [nativeLabel] is the endonym shown as the row title; [englishName] is the fallback label.
  */
 enum class AppLanguage(
     val code: String,
     val bcp47: String,
     val nativeLabel: String,
-    @param:StringRes val subtitleRes: Int,
+    val englishName: String,
+    @param:StringRes val subtitleRes: Int? = null,
 ) {
-    English("en", "en-US", "English", R.string.settings_lang_en_us),
-    Spanish("es", "es", "Español", R.string.settings_lang_es),
-    French("fr", "fr", "Français", R.string.settings_lang_fr),
-    German("de", "de", "Deutsch", R.string.settings_lang_de),
-    Italian("it", "it", "Italiano", R.string.settings_lang_it),
-    Portuguese("pt", "pt-BR", "Português", R.string.settings_lang_pt_br),
-    Dutch("nl", "nl", "Nederlands", R.string.settings_lang_nl),
-    Polish("pl", "pl", "Polski", R.string.settings_lang_pl);
+    English("en", "en-US", "English", "English (US)", R.string.settings_lang_en_us),
+    Spanish("es", "es", "Español", "Spanish", R.string.settings_lang_es),
+    French("fr", "fr", "Français", "French", R.string.settings_lang_fr),
+    German("de", "de", "Deutsch", "German", R.string.settings_lang_de),
+    Japanese("ja", "ja", "日本語", "Japanese"),
+    Chinese("zh", "zh-CN", "中文", "Mandarin"),
+    Korean("ko", "ko", "한국어", "Korean"),
+    Arabic("ar", "ar", "العربية", "Arabic"),
+    Portuguese("pt", "pt-BR", "Português", "Portuguese (Brazil)", R.string.settings_lang_pt_br),
+    Italian("it", "it", "Italiano", "Italian", R.string.settings_lang_it),
+    Hindi("hi", "hi", "हिन्दी", "Hindi"),
+    Russian("ru", "ru", "Русский", "Russian"),
+    Turkish("tr", "tr", "Türkçe", "Turkish"),
+    Vietnamese("vi", "vi", "Tiếng Việt", "Vietnamese"),
+    Indonesian("id", "id", "Bahasa Indonesia", "Indonesian"),
+    Polish("pl", "pl", "Polski", "Polish", R.string.settings_lang_pl),
+    Dutch("nl", "nl", "Nederlands", "Dutch", R.string.settings_lang_nl),
+    Tagalog("tl", "fil", "Tagalog", "Tagalog"),
+    Ukrainian("uk", "uk", "Українська", "Ukrainian"),
+    Swedish("sv", "sv", "Svenska", "Swedish");
+
+    /** Short uppercase code for the Welcome language pill (e.g. "EN", "ES"). */
+    val shortCode: String get() = code.uppercase(Locale.ROOT)
+
+    /** Localized display name in [inLanguage] (falls back to [englishName]). */
+    fun displayName(inLanguage: AppLanguage): String {
+        val displayLocale = Locale.forLanguageTag(inLanguage.bcp47)
+        val raw = Locale.forLanguageTag(bcp47).getDisplayLanguage(displayLocale)
+        return raw.takeIf { it.isNotBlank() && !it.equals(code, ignoreCase = true) }
+            ?.replaceFirstChar { if (it.isLowerCase()) it.titlecase(displayLocale) else it.toString() }
+            ?: englishName
+    }
+
+    /** Matches native label, English name, localized name, or ISO code (case/diacritic insensitive). */
+    fun matches(query: String, inLanguage: AppLanguage = English): Boolean {
+        val q = fold(query.trim())
+        if (q.isEmpty()) return true
+        return fold(nativeLabel).contains(q) ||
+            fold(englishName).contains(q) ||
+            fold(displayName(inLanguage)).contains(q) ||
+            code.equals(q, ignoreCase = true)
+    }
 
     companion object {
-        fun fromCode(code: String?): AppLanguage {
-            if (code.isNullOrBlank()) return English
-            val primary = code.lowercase().substringBefore('-').substringBefore('_')
-            return entries.firstOrNull { it.code == primary } ?: English
+        private fun fold(value: String): String =
+            Normalizer.normalize(value, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase(Locale.ROOT)
+
+        fun fromCodeOrNull(code: String?): AppLanguage? {
+            if (code.isNullOrBlank()) return null
+            val primary = code.lowercase(Locale.ROOT).substringBefore('-').substringBefore('_')
+            val normalized = if (primary == "fil") "tl" else primary
+            return entries.firstOrNull { it.code == normalized }
         }
+
+        fun fromCode(code: String?): AppLanguage = fromCodeOrNull(code) ?: English
+
+        fun fromDeviceLocale(locale: Locale = Locale.getDefault()): AppLanguage? =
+            fromCodeOrNull(locale.language)
     }
 }
 
@@ -60,6 +107,13 @@ data class Preferences(
     val suggestReplies: Boolean = true,
     val showTranslations: Boolean = true,
     val teachInTarget: Boolean = false,
+    /**
+     * Per-target-language explanation override (`Settings · 3b · Explanations`):
+     * - `null` = Match app language (default)
+     * - `targetLanguage.code` = Immersion (`teachInTarget = true`)
+     * - any other supported language code = Custom explanation language
+     */
+    val explanationLanguage: String? = null,
     val dailyGoalMin: Int = 15,
     val focus: String = "conversation",
 )
@@ -673,6 +727,7 @@ data class Conversation(
     val shareUrl: String? = null,
     val levelCheck: Boolean = false,
     val tutorId: String? = null,
+    val language: String? = null,
 )
 
 data class ShareResult(val public: Boolean, val shareUrl: String?)
@@ -1030,6 +1085,8 @@ internal fun JSONObject.toProfile(): Profile {
                 else -> "sofia"
             }
             val rawId = profile.optString("tutorId", fallbackId).ifBlank { fallbackId }
+            val teachInTarget = profile.optBoolean("teachInTarget", false)
+            val explanationLanguage = profile.optStringOrNull("explanationLanguage")
             Preferences(
                 tutorId = if (rawId == "elena") "sofia" else rawId,
                 tutorVoice = rawVoice,
@@ -1038,7 +1095,8 @@ internal fun JSONObject.toProfile(): Profile {
                 handsFree = profile.optBoolean("handsFree", true),
                 suggestReplies = profile.optBoolean("suggestReplies", true),
                 showTranslations = profile.optBoolean("showTranslations", true),
-                teachInTarget = profile.optBoolean("teachInTarget", false),
+                teachInTarget = teachInTarget,
+                explanationLanguage = explanationLanguage,
                 dailyGoalMin = profile.optInt("dailyGoalMin", 15),
                 focus = profile.optString("focus", "conversation"),
             )
@@ -1322,6 +1380,7 @@ internal fun JSONObject.toConversation() = Conversation(
     shareUrl = optStringOrNull("shareUrl"),
     levelCheck = optBoolean("levelCheck"),
     tutorId = optStringOrNull("tutorId"),
+    language = optStringOrNull("language"),
 )
 
 internal fun JSONObject.toAttachment() = Attachment(

@@ -45,7 +45,7 @@ const updateSchema = z.object({
   handsFree: z.boolean().optional(),
   suggestReplies: z.boolean().optional(),
   showTranslations: z.boolean().optional(),
-  teachInTarget: z.boolean().optional(),
+  explanationLanguage: z.enum(LANGUAGE_CODES).nullable().optional(),
   dailyGoalMin: z
     .number()
     .int()

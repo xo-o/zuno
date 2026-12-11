@@ -255,6 +255,7 @@ sealed interface ZunoRoute {
     data class LessonEvaluation(val topicId: String, val lessonId: String) : ZunoRoute
     data object Settings : ZunoRoute
     data object SettingsPreferences : ZunoRoute
+    data object SettingsExplanations : ZunoRoute
     data object SettingsTutor : ZunoRoute
     data object SettingsAppLanguage : ZunoRoute
     data object SettingsLearning : ZunoRoute
@@ -310,6 +311,7 @@ internal fun ZunoRoute.encode(): String = when (this) {
     is ZunoRoute.LessonEvaluation -> "lesson-eval:$topicId:$lessonId"
     ZunoRoute.Settings -> "settings"
     ZunoRoute.SettingsPreferences -> "settings:preferences"
+    ZunoRoute.SettingsExplanations -> "settings:explanations"
     ZunoRoute.SettingsTutor -> "settings:tutor"
     ZunoRoute.SettingsAppLanguage -> "settings:app-language"
     ZunoRoute.SettingsLearning -> "settings:learning"
@@ -406,6 +408,7 @@ internal fun decodeRoute(value: String): ZunoRoute = when {
     }
     value == "settings" -> ZunoRoute.Settings
     value == "settings:preferences" -> ZunoRoute.SettingsPreferences
+    value == "settings:explanations" -> ZunoRoute.SettingsExplanations
     value == "settings:tutor" -> ZunoRoute.SettingsTutor
     value == "settings:app-language" -> ZunoRoute.SettingsAppLanguage
     value == "settings:learning" -> ZunoRoute.SettingsLearning
@@ -579,6 +582,10 @@ fun ZunoApp(
         onDispose { tts.setAvatarSpeechSink(null) }
     }
 
+    var matchDeviceLanguage by rememberSaveable {
+        mutableStateOf(AppCompatDelegate.getApplicationLocales().isEmpty)
+    }
+
     var appLanguage by rememberSaveable {
         val currentTag = AppCompatDelegate.getApplicationLocales().toLanguageTags()
         mutableStateOf(
@@ -589,7 +596,7 @@ fun ZunoApp(
 
     LaunchedEffect(profile?.appLanguage) {
         val serverLang = profile?.appLanguage ?: return@LaunchedEffect
-        if (AppCompatDelegate.getApplicationLocales().isEmpty) {
+        if (AppCompatDelegate.getApplicationLocales().isEmpty && !matchDeviceLanguage) {
             appLanguage = serverLang
         }
     }
@@ -608,9 +615,22 @@ fun ZunoApp(
     fun str(@StringRes id: Int, vararg args: Any): String = localizedContext.getString(id, *args)
 
     fun selectAppLanguage(newLanguage: AppLanguage) {
+        matchDeviceLanguage = false
         appLanguage = newLanguage
         zunoViewModel.updateProfile(appLanguage = newLanguage)
         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(newLanguage.bcp47))
+    }
+
+    fun toggleMatchDeviceLanguage(enabled: Boolean) {
+        matchDeviceLanguage = enabled
+        if (enabled) {
+            val deviceLang = AppLanguage.fromDeviceLocale() ?: AppLanguage.English
+            appLanguage = deviceLang
+            zunoViewModel.updateProfile(appLanguage = deviceLang)
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
+        } else {
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(appLanguage.bcp47))
+        }
     }
 
     fun navigate(to: ZunoRoute, clearStack: Boolean = false) {
@@ -781,9 +801,10 @@ fun ZunoApp(
             callStartedAt = null
             callUsedVideo = enableCamera
             val resolvedTutorId = tutorId ?: chats[conversationId]?.conversation?.tutorId
+            val threadLanguage = chats[conversationId]?.conversation?.language ?: language.code
             zunoViewModel.loadCoachPrompts(
                 mode = if (!resolvedTutorId.isNullOrBlank() && !isAudioOnly) "ai_friend" else "freetalk",
-                targetLanguage = language.code,
+                targetLanguage = threadLanguage,
                 contextLabel = chats[conversationId]?.conversation?.title,
                 tutorId = resolvedTutorId,
             )
@@ -800,7 +821,7 @@ fun ZunoApp(
                     sessionToken = authViewModel.sessionToken,
                     onSessionExpired = authViewModel::signOut,
                     conversationId = conversationId,
-                    language = language.code,
+                    language = threadLanguage,
                     speakLastReply = speakLastReply,
                     enableCamera = enableCamera,
                 )
@@ -1057,8 +1078,16 @@ fun ZunoApp(
         when (destination) {
             ZunoRoute.OnboardingSetup -> {
                 val readyProfile = (profileSync as ProfileSyncState.Ready).profile
-                val initialAppLang = if (AppCompatDelegate.getApplicationLocales().isEmpty) readyProfile.appLanguage else appLanguage
-                onboardingViewModel.reset(readyProfile.targetLanguage, initialAppLang, readyProfile.accent)
+                val deviceSupported = AppLanguage.fromDeviceLocale() != null
+                val initialAppLang = if (!matchDeviceLanguage) appLanguage
+                    else AppLanguage.fromDeviceLocale() ?: readyProfile.appLanguage
+                val skipUserLanguage = deviceSupported || !matchDeviceLanguage
+                onboardingViewModel.reset(
+                    initialLanguageCode = readyProfile.targetLanguage,
+                    initialAppLanguage = initialAppLang,
+                    initialAccentId = readyProfile.accent,
+                    skipUserLanguage = skipUserLanguage,
+                )
                 navigate(ZunoRoute.OnboardingSetup, clearStack = true)
                 authViewModel.onAuthFlowCompleted()
             }
@@ -2063,6 +2092,12 @@ fun ZunoApp(
                     onGetStarted = { navigate(ZunoRoute.Auth(AuthMode.SignUp)) },
                     onOpenTerms = { openUrl(TERMS_URL) },
                     onOpenPrivacy = { openUrl(PRIVACY_URL) },
+                    appLanguage = appLanguage,
+                    onSelectAppLanguage = { chosen ->
+                        matchDeviceLanguage = false
+                        appLanguage = chosen
+                        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(chosen.bcp47))
+                    },
                     modifier = screenModifier,
                 )
 
@@ -2269,6 +2304,7 @@ fun ZunoApp(
                 ZunoRoute.Notifications,
                 ZunoRoute.Settings,
                 ZunoRoute.SettingsPreferences,
+                ZunoRoute.SettingsExplanations,
                 ZunoRoute.SettingsTutor,
                 ZunoRoute.SettingsAppLanguage,
                 ZunoRoute.SettingsLearning,
@@ -2300,7 +2336,9 @@ fun ZunoApp(
                     hasActiveVoice = voiceConversationId != null,
                     canReturnBackAfterLangSwitch = backStack.lastOrNull() == ZunoRoute.SettingsLearningLanguage,
                     endVoice = ::endVoice,
+                    matchDeviceLanguage = matchDeviceLanguage,
                     selectAppLanguage = ::selectAppLanguage,
+                    toggleMatchDeviceLanguage = ::toggleMatchDeviceLanguage,
                     startLevelCheck = ::startLevelCheck,
                     onPickPhoto = { avatarPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     onTakePhoto = ::launchAvatarCamera,

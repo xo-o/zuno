@@ -19,7 +19,7 @@ import { recordPracticeActivity } from "../lib/activity.js";
 import { createConversation } from "../lib/conversations.js";
 import { parseBody, rateLimit, requireAuth, type AuthEnv } from "../lib/http.js";
 import { languageName } from "../lib/languages.js";
-import { getProfile } from "../lib/profile.js";
+import { getProfile, getProfileForLanguage, resolveExplanationLanguage } from "../lib/profile.js";
 import {
   serializeLessonCheckpoint,
   serializeLessonEvaluation,
@@ -337,8 +337,15 @@ export const lessonRoutes = new Hono<AuthEnv>()
     const user = c.get("user");
     const { lesson, parent, sortedLessons } = await loadLessonWithTopic(user.id, c.req.param("lessonId"));
     const profile = await getProfile(user.id);
+    const targetLanguage = parent.language || profile.targetLanguage;
+    const effectiveProfile =
+      targetLanguage !== profile.targetLanguage
+        ? await getProfileForLanguage(user.id, targetLanguage)
+        : profile;
+    const explainCode = resolveExplanationLanguage(effectiveProfile);
 
-    let baseCurriculum: LessonCurriculum | null = lesson.curriculum ?? null;
+    let baseCurriculum: LessonCurriculum | null =
+      lesson.curriculum && lesson.curriculumLanguage === explainCode ? lesson.curriculum : null;
     if (!baseCurriculum) {
       baseCurriculum = await generateLessonCurriculum(
         {
@@ -350,9 +357,12 @@ export const lessonRoutes = new Hono<AuthEnv>()
           totalLessons: sortedLessons.length,
           material: parent.material,
         },
-        profile,
+        effectiveProfile,
       );
-      await db.update(topicLesson).set({ curriculum: baseCurriculum }).where(eq(topicLesson.id, lesson.id));
+      await db
+        .update(topicLesson)
+        .set({ curriculum: baseCurriculum, curriculumLanguage: explainCode })
+        .where(eq(topicLesson.id, lesson.id));
     }
 
     // Spaced-repetition injection: pull up to 1 "practice" phrase from earlier lessons into active_recall.
@@ -426,9 +436,8 @@ export const lessonRoutes = new Hono<AuthEnv>()
 
     const sessionId = randomUUID();
     const room = `zuno-les-${randomUUID().slice(0, 8)}`;
-    const tutor = resolveTutor(profile.tutorId, profile.tutorVoice);
+    const tutor = resolveTutor(effectiveProfile.tutorId, effectiveProfile.tutorVoice);
     const voice = tutor.voiceId;
-    const targetLanguage = parent.language || profile.targetLanguage;
     const effectiveQuietMode = opts.quietMode || (resumableCheckpoint?.quietMode ?? false);
 
     const token = new AccessToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, {
@@ -458,19 +467,21 @@ export const lessonRoutes = new Hono<AuthEnv>()
         curriculum: sessionCurriculum,
         checkpoint: resumableCheckpoint,
         quietMode: effectiveQuietMode,
-        keyboardTipDismissed: profile.keyboardTipDismissed,
-        nativeLanguage: profile.nativeLanguage,
+        keyboardTipDismissed: effectiveProfile.keyboardTipDismissed,
+        nativeLanguage: effectiveProfile.nativeLanguage,
         language: targetLanguage,
         targetLanguage,
         targetLanguageName: languageName(targetLanguage),
-        nativeLanguageName: languageName(profile.nativeLanguage),
-        accent: profile.accent,
-        varietyName: variety({ ...profile, targetLanguage: targetLanguage as typeof profile.targetLanguage }),
-        level: profile.level,
-        teachingStyle: profile.teachingStyle,
-        strictMode: profile.strictMode,
-        teachInTarget: profile.teachInTarget,
-        handsFree: profile.handsFree,
+        nativeLanguageName: languageName(effectiveProfile.nativeLanguage),
+        explanationLanguage: explainCode,
+        explanationLanguageName: languageName(explainCode),
+        accent: effectiveProfile.accent,
+        varietyName: variety(effectiveProfile),
+        level: effectiveProfile.level,
+        teachingStyle: effectiveProfile.teachingStyle,
+        strictMode: effectiveProfile.strictMode,
+        teachInTarget: explainCode === targetLanguage,
+        handsFree: effectiveProfile.handsFree,
       }),
     });
 

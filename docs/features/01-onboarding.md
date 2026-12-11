@@ -27,7 +27,7 @@ Splash
                                                                                          └── Expired / used ───► Link Expired screen
 
 First-Time Setup (new accounts):
-  App Language (5a) ─► Target Language (5b) ─► Name (5c) ─► Level (5d) ─► Goals (5e) ─► Building Path (5f) ─► Starter Path Ready (5g)
+  [App Language (5a) if OS locale unsupported] ─► Target Language (5b) ─► Name (5c) ─► Level (5d) ─► Goals (5e) ─► Building Path (5f) ─► Starter Path Ready (5g)
 ```
 
 ---
@@ -37,7 +37,7 @@ First-Time Setup (new accounts):
 | Screen | Figma Node | What It Shows | Key Actions |
 | :--- | :--- | :--- | :--- |
 | **1 · Splash** | `2544:20597` | Centered Zuno logo mark on dark canvas while checking session status | Automatic routing |
-| **2 · Onboarding** | `2787:15926` | Zuno mark, tagline (*"Your quiet space to master any language."*), Terms & Privacy links | **Get started**, view Terms / Privacy Policy |
+| **2 · Onboarding** | `2787:15926` | Top-right language pill (`EN ▾`), Zuno mark, tagline (*"Your quiet space to master any language."*), Terms & Privacy links | Change app language via pill, **Get started**, view Terms / Privacy Policy |
 | **3 / 3b · Sign In** | `2544:20614` / `2544:20632` | Email input, primary CTA, Google option, Sign up link; switches to *"Sending…"* while submitting | Enter email, **Continue with Google**, switch to **Sign up** |
 | **4 / 4b · Sign Up** | `2544:20650` / `2544:20668` | *"Create your account"* heading, email input, Google option, Sign in link; switches to *"Sending…"* | Create account with email or Google, switch to **Sign in** |
 | **4c · Check Your Email** | `2544:20686` | Confirmation showing the target email and 15-minute expiry notice | Open email app, **Resend link**, **Use a different one** |
@@ -45,8 +45,8 @@ First-Time Setup (new accounts):
 | **4e · Browser — Verify & Choose Device** | `2966:12328` | Web verification page when opened outside the app | Authorize Zuno waiting on phone, or open Zuno on this device |
 | **4f · Browser — Phone Authorized** | `2966:12373` | *"You're signed in"* confirmation with instruction to close the window | Close browser; phone proceeds automatically |
 | **4g · Browser — Link Expired** | `2966:12399` | Clear notice that single-use links expire after 15 minutes | Return to app and request a new link |
-| **5a · Your Language** | `7288:12575` | App interface language selector (*"Menus, hints, and Zuno's explanations appear in this language."*) | Pick app language (English, Spanish, French, German, Italian, Portuguese, Dutch, Polish) |
-| **5b · Target Language** | `2544:20712` | Searchable list of 35+ languages to practice | Search and pick target language |
+| **5a · Your Language** | `7288:12575` | Searchable app interface language selector (*"Menus & notifications use this language. Explanations too, unless changed."*) — skipped automatically when device locale is already supported | Search and pick from top 20 ElevenLabs-supported languages |
+| **5b · Target Language** | `2544:20712` | Searchable list of top 20 ElevenLabs-supported world languages to practice | Search and pick target language + accent |
 | **5c · Step 1 — Name** | `2544:22223` | Chat prompt: *"Hi, I'm Zuno. What should I call you?"* | Type and send name |
 | **5d · Step 2 — Level** | `2544:22233` | Zuno greets learner by name and asks experience level | Tap **Beginner**, **Intermediate**, or **Advanced**, or type freely |
 | **5e · Step 3 — Goals** | `2544:22248` | Zuno asks why they are learning | Tap goal chips (**Work**, **Travel**, **Interviews**, **Daily chat**) or type custom goals |

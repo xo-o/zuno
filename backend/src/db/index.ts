@@ -17,6 +17,9 @@ export async function ensureRuntimeSchema(): Promise<void> {
     await pool.query(`ALTER TABLE "user_profile" ADD COLUMN IF NOT EXISTS "tutor_id" text NOT NULL DEFAULT 'sofia';`);
     await pool.query(`ALTER TABLE "user_profile" ADD COLUMN IF NOT EXISTS "allow_call_invites" boolean NOT NULL DEFAULT true;`);
     await pool.query(`ALTER TABLE "user_profile" ADD COLUMN IF NOT EXISTS "who_can_message" text NOT NULL DEFAULT 'partners';`);
+    await pool.query(`ALTER TABLE "user_profile" ADD COLUMN IF NOT EXISTS "explanation_language" text;`);
+    await pool.query(`ALTER TABLE "user_language_progress" ADD COLUMN IF NOT EXISTS "explanation_language" text;`);
+    await pool.query(`ALTER TABLE "topic_lesson" ADD COLUMN IF NOT EXISTS "curriculum_language" text;`);
     await pool.query(`
       CREATE TABLE IF NOT EXISTS "blocked_learner" (
         "user_id" text NOT NULL REFERENCES "user"("id") ON DELETE CASCADE,

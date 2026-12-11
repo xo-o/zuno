@@ -12,8 +12,9 @@ type LanguageInfo = {
 const STANDARD: Accent[] = [{ id: "standard", label: "Standard" }];
 
 /**
- * Languages a learner can study (Settings · Learning language). Only languages supported by Zuno's
- * speech pipeline — Deepgram Nova-3 speech-to-text and ElevenLabs Eleven v4 multilingual TTS — are listed.
+ * Top 20 most widely used world languages supported by Zuno's speech pipeline —
+ * ElevenLabs multilingual TTS (`eleven_v4_turbo` / `eleven_flash_v2_5`) and STT.
+ * Shared across learning language, app language, and teaching/explanations language.
  * The first accent is the default.
  */
 export const LANGUAGES = {
@@ -29,15 +30,6 @@ export const LANGUAGES = {
     rtl: true,
     romanize: true,
   },
-  bn: {
-    englishName: "Bengali",
-    nativeName: "বাংলা",
-    accents: [
-      { id: "bangladesh", label: "Bangladesh" },
-      { id: "india", label: "India (West Bengal)" },
-    ],
-    romanize: true,
-  },
   zh: {
     englishName: "Chinese (Mandarin)",
     nativeName: "中文（普通话）",
@@ -47,8 +39,6 @@ export const LANGUAGES = {
     ],
     romanize: true,
   },
-  cs: { englishName: "Czech", nativeName: "Čeština", accents: STANDARD },
-  da: { englishName: "Danish", nativeName: "Dansk", accents: STANDARD },
   nl: {
     englishName: "Dutch",
     nativeName: "Nederlands",
@@ -66,7 +56,6 @@ export const LANGUAGES = {
       { id: "australia", label: "Australia" },
     ],
   },
-  fi: { englishName: "Finnish", nativeName: "Suomi", accents: STANDARD },
   fr: {
     englishName: "French",
     nativeName: "Français",
@@ -84,17 +73,11 @@ export const LANGUAGES = {
       { id: "switzerland", label: "Switzerland" },
     ],
   },
-  el: { englishName: "Greek", nativeName: "Ελληνικά", accents: STANDARD, romanize: true },
-  he: { englishName: "Hebrew", nativeName: "עברית", accents: STANDARD, rtl: true, romanize: true },
   hi: { englishName: "Hindi", nativeName: "हिन्दी", accents: STANDARD, romanize: true },
-  hu: { englishName: "Hungarian", nativeName: "Magyar", accents: STANDARD },
   id: { englishName: "Indonesian", nativeName: "Bahasa Indonesia", accents: STANDARD },
   it: { englishName: "Italian", nativeName: "Italiano", accents: STANDARD },
   ja: { englishName: "Japanese", nativeName: "日本語", accents: [{ id: "tokyo", label: "Standard (Tokyo)" }], romanize: true },
   ko: { englishName: "Korean", nativeName: "한국어", accents: [{ id: "seoul", label: "Standard (Seoul)" }], romanize: true },
-  ms: { englishName: "Malay", nativeName: "Bahasa Melayu", accents: [{ id: "malaysia", label: "Malaysia" }] },
-  no: { englishName: "Norwegian", nativeName: "Norsk", accents: [{ id: "bokmal", label: "Bokmål" }] },
-  fa: { englishName: "Persian", nativeName: "فارسی", accents: [{ id: "iran", label: "Iran" }], rtl: true, romanize: true },
   pl: { englishName: "Polish", nativeName: "Polski", accents: STANDARD },
   pt: {
     englishName: "Portuguese",
@@ -104,7 +87,6 @@ export const LANGUAGES = {
       { id: "portugal", label: "Portugal" },
     ],
   },
-  ro: { englishName: "Romanian", nativeName: "Română", accents: STANDARD },
   ru: { englishName: "Russian", nativeName: "Русский", accents: STANDARD, romanize: true },
   es: {
     englishName: "Spanish",
@@ -116,10 +98,8 @@ export const LANGUAGES = {
   },
   sv: { englishName: "Swedish", nativeName: "Svenska", accents: STANDARD },
   tl: { englishName: "Tagalog", nativeName: "Tagalog", accents: [{ id: "philippines", label: "Philippines" }] },
-  th: { englishName: "Thai", nativeName: "ไทย", accents: STANDARD, romanize: true },
   tr: { englishName: "Turkish", nativeName: "Türkçe", accents: STANDARD },
   uk: { englishName: "Ukrainian", nativeName: "Українська", accents: STANDARD, romanize: true },
-  ur: { englishName: "Urdu", nativeName: "اردو", accents: [{ id: "pakistan", label: "Pakistan" }], rtl: true, romanize: true },
   vi: {
     englishName: "Vietnamese",
     nativeName: "Tiếng Việt",
@@ -133,8 +113,8 @@ export const LANGUAGES = {
 export type LanguageCode = keyof typeof LANGUAGES;
 export const LANGUAGE_CODES = Object.keys(LANGUAGES) as [LanguageCode, ...LanguageCode[]];
 
-export const APP_LANGUAGE_CODES = ["en", "es", "fr", "de", "it", "pt", "nl", "pl"] as const;
-export type AppLanguageCode = (typeof APP_LANGUAGE_CODES)[number];
+export const APP_LANGUAGE_CODES = LANGUAGE_CODES;
+export type AppLanguageCode = LanguageCode;
 
 export const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 export type Level = (typeof LEVELS)[number];

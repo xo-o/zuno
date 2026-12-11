@@ -32,7 +32,7 @@
                                                       │
                                       (onboardingCompleted == false)
                                                       ▼
-                                         [5a₀ · Your Language (App Language)]
+                                   [5a₀ · Your Language (if OS locale unsupported)]
                                                       │
                                                       ▼
                                          [5a · Target Language & Accent]
@@ -61,7 +61,7 @@
 
 **Acceptance Criteria:**
 - `1 · Splash` (`2544:20597`) animates `Logo/Mark` fade-in (`500ms`) and routes automatically once session refresh resolves.
-- `2 · Onboarding` (`2787:15926`) displays mark, `"Zuno"` wordmark, tagline, primary `"Get started"` CTA, and clickable `Terms` / `Privacy Policy` links.
+- `2 · Onboarding` (`2787:15926`) displays a top-right **Language Pill** (`globe` + 2-letter code + chevron) to override the auto-detected OS locale before sign-in, centered mark, `"Zuno"` wordmark, tagline, primary `"Get started"` CTA, and clickable `Terms` / `Privacy Policy` links.
 
 ---
 
@@ -102,8 +102,8 @@
 **so that** the entire onboarding experience, explanations, and starter lessons use the right languages.
 
 **Acceptance Criteria:**
-- `5a₀ · Your Language` lists all 8 supported app/explanation languages (`English`, `Español`, `Français`, `Deutsch`, `Italiano`, `Português`, `Nederlands`, `Polski`), previews UI copy live on selection, and persists `nativeLanguage` on Continue.
-- `5a · Target Language` (`2544:20712`) lists all supported target languages (popular languages surfaced first, A–Z thereafter), supports diacritic-insensitive live search, and displays regional accent chips (e.g., `Latin America` / `Spain`) when `accents.size > 1`.
+- `5a₀ · Your Language` (`7288:12575`) is auto-skipped when the device OS locale is already one of the 20 supported languages (or the learner already picked one on `2 · Onboarding`). When shown, it displays a searchable list of the top 20 ElevenLabs-supported world languages (`English`, `Español`, `Français`, `Deutsch`, `日本語`, `中文`, `한국어`, `العربية`, `Português`, `Italiano`, `हिन्दी`, `Русский`, `Türkçe`, `Tiếng Việt`, `Bahasa Indonesia`, `Polski`, `Nederlands`, `Tagalog`, `Українська`, `Svenska`), previews UI copy live on selection, and persists `nativeLanguage` on Continue.
+- `5a · Target Language` (`2544:20712`) lists all 20 supported target languages (popular languages surfaced first, A–Z thereafter), supports diacritic-insensitive live search (`"Search 20 languages"`), and displays regional accent chips (e.g., `Latin America` / `Spain`) when `accents.size > 1`.
 - Tapping `"Continue"` enters `5b` directly in **Chat** mode without requesting microphone permission.
 
 ---

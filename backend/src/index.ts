@@ -32,7 +32,7 @@ import { completeFlow, consumeFlow, getFlow } from "./lib/magic-link-flows.js";
 import { renderVerifyLandingPage, renderVerifyResultPage } from "./lib/verify-page.js";
 import { loadLearner } from "./lib/peers.js";
 import { presenceHub } from "./lib/presence-hub.js";
-import { getProfile, getProfileForLanguage, type LearnerProfile } from "./lib/profile.js";
+import { getProfile, getProfileForLanguage, resolveExplanationLanguage, type LearnerProfile } from "./lib/profile.js";
 import { variety, voiceInstructions } from "./lib/tutor.js";
 import { resolveTutor, TUTOR_CATALOG } from "./lib/voices.js";
 import { accountDeletionRoutes } from "./routes/account.js";
@@ -364,6 +364,7 @@ app.post("/api/livekit/token", async (c) => {
     targetLanguage !== profile.targetLanguage
       ? await getProfileForLanguage(user.id, targetLanguage)
       : profile;
+  const explanationLangCode = resolveExplanationLanguage(effectiveProfile);
 
   const context = thread ? await contextFor(thread) : { kind: "freetalk" as const };
   const isAiFriend = context.kind === "freetalk" && Boolean(thread?.tutorId);
@@ -401,11 +402,13 @@ app.post("/api/livekit/token", async (c) => {
           targetLanguage,
           targetLanguageName: languageName(targetLanguage),
           varietyName: variety(effectiveProfile),
-          nativeLanguage: profile.nativeLanguage,
-          nativeLanguageName: languageName(profile.nativeLanguage),
+          nativeLanguage: effectiveProfile.nativeLanguage,
+          nativeLanguageName: languageName(effectiveProfile.nativeLanguage),
+          explanationLanguage: explanationLangCode,
+          explanationLanguageName: languageName(explanationLangCode),
           accent: effectiveProfile.accent,
           level: effectiveProfile.level,
-          teachInTarget: effectiveProfile.teachInTarget,
+          teachInTarget: explanationLangCode === targetLanguage,
           teachingStyle: effectiveProfile.teachingStyle,
           strictMode: effectiveProfile.strictMode,
           handsFree: effectiveProfile.handsFree,
@@ -462,11 +465,13 @@ app.post("/api/livekit/token", async (c) => {
       targetLanguage,
       targetLanguageName: languageName(targetLanguage),
       varietyName: variety(effectiveProfile),
-      nativeLanguage: profile.nativeLanguage,
-      nativeLanguageName: languageName(profile.nativeLanguage),
+      nativeLanguage: effectiveProfile.nativeLanguage,
+      nativeLanguageName: languageName(effectiveProfile.nativeLanguage),
+      explanationLanguage: explanationLangCode,
+      explanationLanguageName: languageName(explanationLangCode),
       accent: effectiveProfile.accent,
       level: effectiveProfile.level,
-      teachInTarget: effectiveProfile.teachInTarget,
+      teachInTarget: explanationLangCode === targetLanguage,
       tutorVoice: effectiveTutor.voicePreset,
       handsFree: profile.handsFree,
       instructions,

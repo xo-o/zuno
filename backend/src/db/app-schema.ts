@@ -33,6 +33,8 @@ export const userProfile = pgTable(
     suggestReplies: boolean("suggest_replies").default(true).notNull(),
     showTranslations: boolean("show_translations").default(true).notNull(),
     teachInTarget: boolean("teach_in_target").default(false).notNull(),
+    /** Per-target-language teaching/explanations language code (null = match nativeLanguage). Denormalised from user_language_progress. */
+    explanationLanguage: text("explanation_language"),
     dailyGoalMin: integer("daily_goal_min").default(15).notNull(),
     focus: text("focus").default("conversation").notNull(),
     interests: jsonb("interests").$type<string[]>().default([]).notNull(),
@@ -65,6 +67,8 @@ export const userLanguageProgress = pgTable(
     language: text("language").notNull(),
     level: text("level").default("B1").notNull(),
     accent: text("accent"),
+    /** Teaching/explanations language override for this target language (null = match app/native language). */
+    explanationLanguage: text("explanation_language"),
     /** Null until a level check (or a manual level pick) has set the level for this language. */
     levelCheckedAt: timestamp("level_checked_at"),
     lastActiveAt: timestamp("last_active_at").defaultNow().notNull(),
@@ -244,6 +248,8 @@ export const topicLesson = pgTable(
     translation: text("translation").notNull(),
     objective: text("objective").notNull(),
     curriculum: jsonb("curriculum").$type<LessonCurriculum>(),
+    /** Teaching/explanations language code used when `curriculum` was generated. */
+    curriculumLanguage: text("curriculum_language"),
     completedAt: timestamp("completed_at"),
   },
   (table) => [uniqueIndex("topic_lesson_topic_position_idx").on(table.topicId, table.position)],

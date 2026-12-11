@@ -88,7 +88,14 @@ class RoleplayOrchestrator:
         self.native_lang_name: str = str(meta.get("nativeLanguageName") or "English")
         self.variety_name: str = str(meta.get("varietyName") or self.target_lang_name)
         self.level: str = str(meta.get("level") or "B1")
-        self.teach_in_target: bool = bool(meta.get("teachInTarget", False)) or self.level in ("C1", "C2")
+        raw_teach_in_target = bool(meta.get("teachInTarget", False))
+        self.explanation_lang: str = str(
+            meta.get("explanationLanguage") or (self.target_lang if raw_teach_in_target else self.native_lang)
+        ).lower().split("-")[0]
+        self.explanation_lang_name: str = str(
+            meta.get("explanationLanguageName") or (self.target_lang_name if raw_teach_in_target else self.native_lang_name)
+        )
+        self.teach_in_target: bool = self.explanation_lang == self.target_lang
         self.teaching_style: str = str(meta.get("teachingStyle") or "balanced")
         self.strict_mode: bool = bool(meta.get("strictMode", False))
         self.resume: bool = bool(meta.get("resume", False))
@@ -457,7 +464,7 @@ class RoleplayOrchestrator:
             if not line_to_translate:
                 return
             res = await self._quick_llm_json(
-                f"Translate this spoken line naturally into {self.native_lang_name}: '{line_to_translate}'. "
+                f"Translate this spoken line naturally into {self.explanation_lang_name}: '{line_to_translate}'. "
                 'Return JSON: {"translation": string}'
             )
             translation = str(res.get("translation") or "").strip()
@@ -515,7 +522,7 @@ class RoleplayAgent(Agent):
             for g in orch.roleplay_goals
         )
 
-        if orch.teach_in_target or orch.native_lang == orch.target_lang:
+        if orch.teach_in_target:
             clarification_rule = (
                 f"2. CLARIFICATION REQUESTS: If the learner asks what a word means, asks 'how do I say...', or seems stuck, "
                 f"explain simply in 1 short sentence in {orch.target_lang_name} using easy {orch.level}-level words, model a "
@@ -523,10 +530,10 @@ class RoleplayAgent(Agent):
             )
         else:
             clarification_rule = (
-                f"2. DYNAMIC CLARIFICATION ASIDE (USER LANGUAGE ALLOWED ONLY WHEN NEEDED): "
+                f"2. DYNAMIC CLARIFICATION ASIDE (TEACHING LANGUAGE ALLOWED ONLY WHEN NEEDED): "
                 f"90%+ of the conversation MUST be in {orch.target_lang_name}. However, if the learner explicitly asks for "
-                f"clarification, translation, meaning, or 'how do I say...' (in {orch.native_lang_name} or {orch.target_lang_name}), "
-                f"briefly explain in 1 short {orch.native_lang_name} sentence, model the {orch.target_lang_name} phrase naturally, "
+                f"clarification, translation, meaning, or 'how do I say...' (in {orch.explanation_lang_name} or {orch.target_lang_name}), "
+                f"briefly explain in 1 short {orch.explanation_lang_name} sentence, model the {orch.target_lang_name} phrase naturally, "
                 f"and immediately return to character (e.g. 'Sure, that means oat milk. Try asking me: ¿Tienen leche de avena?')."
             )
 

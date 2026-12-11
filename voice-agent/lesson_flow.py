@@ -175,7 +175,16 @@ class LessonOrchestrator:
         self.target_lang_name: str = str(meta.get("targetLanguageName") or self.target_lang.upper())
         self.native_lang_name: str = str(meta.get("nativeLanguageName") or "English")
         self.level: str = str(meta.get("level") or "B1")
-        self.teach_in_target: bool = bool(meta.get("teachInTarget", False)) or self.level in ("C1", "C2")
+        raw_teach_in_target = bool(meta.get("teachInTarget", False))
+        self.explanation_lang: str = str(
+            meta.get("explanationLanguage") or (self.target_lang if raw_teach_in_target else self.native_lang)
+        )
+        self.explanation_lang_name: str = str(
+            meta.get("explanationLanguageName") or (self.target_lang_name if raw_teach_in_target else self.native_lang_name)
+        )
+        self.teach_in_target: bool = (
+            self.explanation_lang.lower().split("-")[0] == self.target_lang.lower().split("-")[0]
+        )
         self.quiet_mode: bool = bool(meta.get("quietMode", False))
         self.speaker_muted: bool = False
         self.keyboard_tip_dismissed: bool = bool(meta.get("keyboardTipDismissed", False))
@@ -654,7 +663,7 @@ class LessonOrchestrator:
 
     @property
     def cue_lang(self) -> str:
-        return self.target_lang if self.teach_in_target else self.native_lang
+        return self.explanation_lang
 
     @property
     def model_speed(self) -> float:
@@ -1454,7 +1463,7 @@ class LessonOrchestrator:
             return "slow"
         if any(cue in low for cue in HINT_CUES):
             return "hint"
-        if self.native_lang != self.target_lang:
+        if not self.teach_in_target:
             looks_like_question = (
                 any(cue in low for cue in NATIVE_QUESTION_CUES)
                 or (
@@ -1470,10 +1479,10 @@ class LessonOrchestrator:
             )
             if looks_like_question:
                 res = await self._quick_llm_json(
-                    f"The learner is in a {self.target_lang_name} lesson (native language: {self.native_lang_name}). "
+                    f"The learner is in a {self.target_lang_name} lesson (teaching language: {self.explanation_lang_name}). "
                     f"Current target phrase: '{self._current_target_phrase()}'. "
                     f"Learner said: '{transcript}'. "
-                    'Is this a question/request to the tutor in their native language, or an attempt at the target phrase? '
+                    'Is this a question/request to the tutor in their teaching language, or an attempt at the target phrase? '
                     'Return JSON: {"intent": "question" | "attempt"}'
                 )
                 if str(res.get("intent") or "").lower() == "question":
@@ -1490,11 +1499,11 @@ class LessonOrchestrator:
         )
         current_target = self._current_target_phrase()
         res = await self._quick_llm_json(
-            f"You are {self.tutor_name}, a warm bilingual {self.target_lang_name} tutor speaking with a {self.native_lang_name} learner "
+            f"You are {self.tutor_name}, a warm bilingual {self.target_lang_name} tutor teaching in {self.explanation_lang_name} "
             f"(level {self.level}). Current lesson prompt/phrase: '{current_target}'. "
             f"Learner asked: '{question_text}'. "
-            f"Give a concise 1-sentence answer in {self.native_lang_name} or simple {self.target_lang_name} AND if they asked how to say something, "
-            f"provide the natural {self.target_lang_name} phrase, its {self.native_lang_name} translation, and stressed focus syllable breakdown. "
+            f"Give a concise 1-sentence answer in {self.explanation_lang_name} AND if they asked how to say something, "
+            f"provide the natural {self.target_lang_name} phrase, its {self.explanation_lang_name} translation, and stressed focus syllable breakdown. "
             'Return JSON: {"answer": string, "suggestedPhrase": string, "translation": string, "syllables": string}'
         )
         answer = str(res.get("answer") or "").strip()

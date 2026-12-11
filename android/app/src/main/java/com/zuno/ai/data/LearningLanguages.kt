@@ -142,40 +142,27 @@ data class LearningLanguage(
 object LearningLanguages {
     private val STANDARD = listOf(Accent("standard", "Standard"))
 
-    /** Mirrors the backend's list (backend/src/lib/languages.ts), A→Z by English name. */
+    /** Top 20 most widely used world languages supported by ElevenLabs multilingual voices, A→Z by English name. */
     val bundled: List<LearningLanguage> = listOf(
         LearningLanguage("ar", "Arabic", "العربية", listOf(Accent("msa", "Modern Standard"), Accent("egyptian", "Egyptian"), Accent("levantine", "Levantine"), Accent("gulf", "Gulf")), rtl = true),
-        LearningLanguage("bn", "Bengali", "বাংলা", listOf(Accent("bangladesh", "Bangladesh"), Accent("india", "India (West Bengal)"))),
         LearningLanguage("zh", "Chinese (Mandarin)", "中文（普通话）", listOf(Accent("mainland", "Mainland"), Accent("taiwan", "Taiwan"))),
-        LearningLanguage("cs", "Czech", "Čeština", STANDARD),
-        LearningLanguage("da", "Danish", "Dansk", STANDARD),
         LearningLanguage("nl", "Dutch", "Nederlands", listOf(Accent("netherlands", "Netherlands"), Accent("belgium", "Belgium (Flemish)"))),
         LearningLanguage("en", "English", "English", listOf(Accent("us", "US"), Accent("uk", "UK"), Accent("australia", "Australia"))),
-        LearningLanguage("fi", "Finnish", "Suomi", STANDARD),
         LearningLanguage("fr", "French", "Français", listOf(Accent("france", "France"), Accent("canada", "Canada"))),
         LearningLanguage("de", "German", "Deutsch", listOf(Accent("germany", "Germany"), Accent("austria", "Austria"), Accent("switzerland", "Switzerland"))),
-        LearningLanguage("el", "Greek", "Ελληνικά", STANDARD),
-        LearningLanguage("he", "Hebrew", "עברית", STANDARD, rtl = true),
         LearningLanguage("hi", "Hindi", "हिन्दी", STANDARD),
-        LearningLanguage("hu", "Hungarian", "Magyar", STANDARD),
         LearningLanguage("id", "Indonesian", "Bahasa Indonesia", STANDARD),
         LearningLanguage("it", "Italian", "Italiano", STANDARD),
         LearningLanguage("ja", "Japanese", "日本語", listOf(Accent("tokyo", "Standard (Tokyo)"))),
         LearningLanguage("ko", "Korean", "한국어", listOf(Accent("seoul", "Standard (Seoul)"))),
-        LearningLanguage("ms", "Malay", "Bahasa Melayu", listOf(Accent("malaysia", "Malaysia"))),
-        LearningLanguage("no", "Norwegian", "Norsk", listOf(Accent("bokmal", "Bokmål"))),
-        LearningLanguage("fa", "Persian", "فارسی", listOf(Accent("iran", "Iran")), rtl = true),
         LearningLanguage("pl", "Polish", "Polski", STANDARD),
         LearningLanguage("pt", "Portuguese", "Português", listOf(Accent("brazil", "Brazil"), Accent("portugal", "Portugal"))),
-        LearningLanguage("ro", "Romanian", "Română", STANDARD),
         LearningLanguage("ru", "Russian", "Русский", STANDARD),
         LearningLanguage("es", "Spanish", "Español", listOf(Accent("latam", "Latin America"), Accent("spain", "Spain"))),
         LearningLanguage("sv", "Swedish", "Svenska", STANDARD),
         LearningLanguage("tl", "Tagalog", "Tagalog", listOf(Accent("philippines", "Philippines"))),
-        LearningLanguage("th", "Thai", "ไทย", STANDARD),
         LearningLanguage("tr", "Turkish", "Türkçe", STANDARD),
         LearningLanguage("uk", "Ukrainian", "Українська", STANDARD),
-        LearningLanguage("ur", "Urdu", "اردو", listOf(Accent("pakistan", "Pakistan")), rtl = true),
         LearningLanguage("vi", "Vietnamese", "Tiếng Việt", listOf(Accent("north", "Northern (Hanoi)"), Accent("south", "Southern (Saigon)"))),
     )
 

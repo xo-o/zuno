@@ -29,10 +29,27 @@ export type Preferences = {
   handsFree: boolean;
   suggestReplies: boolean;
   showTranslations: boolean;
+  /** Derived from `resolveExplanationLanguage(profile) === profile.targetLanguage`. */
   teachInTarget: boolean;
+  /** Per-target-language teaching/explanations language code, or `null` to match `nativeLanguage`. */
+  explanationLanguage: LanguageCode | null;
   dailyGoalMin: number;
   focus: Focus;
 };
+
+/** Single source of truth for the active teaching/explanations language code. */
+export function resolveExplanationLanguage(
+  profile: Pick<LearnerProfile, "nativeLanguage" | "explanationLanguage">,
+): LanguageCode {
+  return profile.explanationLanguage ?? profile.nativeLanguage;
+}
+
+/** True when explanations/teaching happen in the target language itself (Immersion). */
+export function isImmersionMode(
+  profile: Pick<LearnerProfile, "targetLanguage" | "nativeLanguage" | "explanationLanguage">,
+): boolean {
+  return resolveExplanationLanguage(profile) === profile.targetLanguage;
+}
 
 export type LearnerProfile = Preferences & {
   targetLanguage: LanguageCode;
@@ -59,10 +76,13 @@ function oneOf<T extends string>(values: readonly T[], value: string, fallback: 
 
 function normalize(row: ProfileRow, levelChecked: boolean): LearnerProfile {
   const targetLanguage = isLanguageCode(row.targetLanguage) ? row.targetLanguage : "es";
+  const nativeLanguage = isAppLanguageCode(row.nativeLanguage) ? row.nativeLanguage : "en";
+  const explanationLanguage =
+    row.explanationLanguage && isLanguageCode(row.explanationLanguage) ? row.explanationLanguage : null;
   const resolvedTutor = resolveTutor(row.tutorId, row.tutorVoice);
   return {
     targetLanguage,
-    nativeLanguage: isAppLanguageCode(row.nativeLanguage) ? row.nativeLanguage : "en",
+    nativeLanguage,
     level: oneOf(LEVELS, row.level, "B1"),
     accent: row.accent && isAccentOf(targetLanguage, row.accent) ? row.accent : defaultAccent(targetLanguage),
     levelChecked,
@@ -73,7 +93,8 @@ function normalize(row: ProfileRow, levelChecked: boolean): LearnerProfile {
     handsFree: row.handsFree,
     suggestReplies: row.suggestReplies,
     showTranslations: row.showTranslations,
-    teachInTarget: row.teachInTarget,
+    teachInTarget: (explanationLanguage ?? nativeLanguage) === targetLanguage,
+    explanationLanguage,
     dailyGoalMin: row.dailyGoalMin,
     focus: oneOf(FOCUSES, row.focus, "conversation"),
     interests: Array.isArray(row.interests) ? row.interests : [],
@@ -129,6 +150,7 @@ async function currentProgress(row: ProfileRow) {
       language: row.targetLanguage,
       level: row.level,
       accent: row.accent,
+      explanationLanguage: row.explanationLanguage ?? null,
       levelCheckedAt: new Date(),
     })
     .onConflictDoNothing()
@@ -167,6 +189,10 @@ export async function getProfileForLanguage(userId: string, language: string): P
     return profile;
   }
   const progress = allProgress.find((p) => p.language === language);
+  const scopedExplanation =
+    progress?.explanationLanguage && isLanguageCode(progress.explanationLanguage)
+      ? progress.explanationLanguage
+      : null;
   return {
     ...profile,
     targetLanguage: language,
@@ -175,6 +201,8 @@ export async function getProfileForLanguage(userId: string, language: string): P
       progress?.accent && isAccentOf(language, progress.accent)
         ? progress.accent
         : defaultAccent(language),
+    explanationLanguage: scopedExplanation,
+    teachInTarget: (scopedExplanation ?? profile.nativeLanguage) === language,
     levelChecked: progress ? progress.levelCheckedAt !== null : false,
   };
 }
@@ -196,15 +224,30 @@ export type ProfilePatch = Partial<Preferences> & {
 export class InvalidAccentError extends Error {}
 
 /**
- * Applies a profile change. Switching the target language stores the old language's level and accent
- * and restores the new one's (or starts it unchecked at B1 with its default accent).
+ * Applies a profile change. Switching the target language stores the old language's level, accent,
+ * and explanationLanguage, and restores the new one's (or starts it unchecked at B1 with its
+ * default accent and Match-app-language explanations).
  */
 export async function updateProfile(userId: string, patch: ProfilePatch): Promise<LearnerProfile> {
   const row = await loadRow(userId);
   await currentProgress(row);
-  const { targetLanguage, level, accent, markLevelChecked, interests, goalNote, onboardingCompletedAt, keyboardTipDismissed, recommendedTopics, ...rest } = patch;
+  const {
+    targetLanguage,
+    level,
+    accent,
+    explanationLanguage,
+    teachInTarget: _ignoredTeachInTarget,
+    markLevelChecked,
+    interests,
+    goalNote,
+    onboardingCompletedAt,
+    keyboardTipDismissed,
+    recommendedTopics,
+    ...rest
+  } = patch;
 
   const language = targetLanguage ?? (isLanguageCode(row.targetLanguage) ? row.targetLanguage : "es");
+  const effectiveNative = rest.nativeLanguage ?? (isAppLanguageCode(row.nativeLanguage) ? row.nativeLanguage : "en");
   if (accent !== undefined && !isAccentOf(language, accent)) throw new InvalidAccentError("Unknown accent for this language");
 
   const values: Partial<typeof userProfile.$inferInsert> = { ...rest };
@@ -221,6 +264,9 @@ export async function updateProfile(userId: string, patch: ProfilePatch): Promis
   }
   if (recommendedTopics !== undefined) values.recommendedTopics = recommendedTopics;
 
+  let activeExplanation: LanguageCode | null =
+    row.explanationLanguage && isLanguageCode(row.explanationLanguage) ? row.explanationLanguage : null;
+
   if (targetLanguage && targetLanguage !== row.targetLanguage) {
     if (onboardingCompletedAt && row.onboardingCompletedAt === null) {
       // Fresh onboarding switching away from the default "es": drop the untouched placeholder progress row.
@@ -228,22 +274,34 @@ export async function updateProfile(userId: string, patch: ProfilePatch): Promis
         .delete(userLanguageProgress)
         .where(and(eq(userLanguageProgress.userId, userId), eq(userLanguageProgress.language, row.targetLanguage)));
     } else {
-      // Remember where the learner left the previous language.
+      // Remember where the learner left the previous language (level, accent, and per-target explanationLanguage).
       await db
         .update(userLanguageProgress)
-        .set({ level: row.level, accent: row.accent, lastActiveAt: sql`now()` })
+        .set({
+          level: row.level,
+          accent: row.accent,
+          explanationLanguage: row.explanationLanguage ?? null,
+          lastActiveAt: sql`now()`,
+        })
         .where(and(eq(userLanguageProgress.userId, userId), eq(userLanguageProgress.language, row.targetLanguage)));
     }
     await db
       .insert(userLanguageProgress)
-      .values({ userId, language: targetLanguage, level: "B1", accent: defaultAccent(targetLanguage) })
+      .values({ userId, language: targetLanguage, level: "B1", accent: defaultAccent(targetLanguage), explanationLanguage: null })
       .onConflictDoNothing();
     const next = (await db.query.userLanguageProgress.findFirst({
       where: and(eq(userLanguageProgress.userId, userId), eq(userLanguageProgress.language, targetLanguage)),
     }))!;
+    activeExplanation =
+      next.explanationLanguage && isLanguageCode(next.explanationLanguage) ? next.explanationLanguage : null;
     values.targetLanguage = targetLanguage;
     values.level = next.level;
     values.accent = next.accent ?? defaultAccent(targetLanguage);
+    values.explanationLanguage = activeExplanation;
+    values.teachInTarget = (activeExplanation ?? effectiveNative) === targetLanguage;
+    if (recommendedTopics === undefined) {
+      values.recommendedTopics = [];
+    }
     await db
       .update(userLanguageProgress)
       .set({ lastActiveAt: sql`now()` })
@@ -252,18 +310,26 @@ export async function updateProfile(userId: string, patch: ProfilePatch): Promis
 
   if (level) values.level = level;
   if (accent !== undefined) values.accent = accent;
+  if (explanationLanguage !== undefined) {
+    activeExplanation = explanationLanguage;
+    values.explanationLanguage = explanationLanguage;
+    values.teachInTarget = (explanationLanguage ?? effectiveNative) === language;
+  } else if (rest.nativeLanguage !== undefined) {
+    values.teachInTarget = (activeExplanation ?? effectiveNative) === language;
+  }
 
   if (Object.keys(values).length) {
     await db.update(userProfile).set(values).where(eq(userProfile.userId, userId));
   }
 
-  // Write level and accent through to the current language's progress.
-  if (level || accent !== undefined || markLevelChecked) {
+  // Write level, accent, and explanationLanguage through to the current language's progress.
+  if (level || accent !== undefined || explanationLanguage !== undefined || markLevelChecked) {
     await db
       .update(userLanguageProgress)
       .set({
         ...(level && { level }),
         ...(accent !== undefined && { accent }),
+        ...(explanationLanguage !== undefined && { explanationLanguage }),
         ...((markLevelChecked || level) && { levelCheckedAt: sql`coalesce(${userLanguageProgress.levelCheckedAt}, now())` }),
       })
       .where(and(eq(userLanguageProgress.userId, userId), eq(userLanguageProgress.language, language)));
@@ -282,10 +348,13 @@ export async function languageProgress(userId: string, current: LearnerProfile) 
     .filter((row) => isLanguageCode(row.language))
     .map((row) => {
       const isCurrent = row.language === current.targetLanguage;
+      const rowExplanation =
+        row.explanationLanguage && isLanguageCode(row.explanationLanguage) ? row.explanationLanguage : null;
       return {
         language: row.language,
         level: isCurrent ? current.level : row.level,
         accent: isCurrent ? current.accent : (row.accent ?? defaultAccent(row.language as LanguageCode)),
+        explanationLanguage: isCurrent ? current.explanationLanguage : rowExplanation,
         levelChecked: isCurrent ? current.levelChecked : row.levelCheckedAt !== null,
         lastActiveAt: row.lastActiveAt.toISOString(),
       };

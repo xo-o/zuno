@@ -310,7 +310,7 @@
     <string name="settings_learn_focus_culture">Culture &amp; heritage</string>
     <string name="onboarding_top_title">Onboarding</string>
     <string name="onboarding_user_language_title">What’s your language?</string>
-    <string name="onboarding_user_language_subtitle">Menus, hints, and Zuno’s explanations appear in this language.</string>
+    <string name="onboarding_user_language_subtitle">Menus &amp; notifications use this language. Explanations too, unless changed.</string>
     <string name="onboarding_choose_language">Choose a language</string>
     <string name="onboarding_target_language_subtitle">Pick the language you want to practice with Zuno.</string>
     <string name="onboarding_search_languages">Search %1$d languages</string>
@@ -743,6 +743,8 @@
 
     <!-- Home Voice Orb & Voice Updates -->
     <string name="home_hold_glow_to_talk">Hold the orb to talk</string>
+    <string name="home_keep_holding">Keep holding…</string>
+    <string name="home_starting_call">Starting call…</string>
     <string name="home_listening_release">Listening… release to send</string>
     <string name="home_release_to_cancel">Release to cancel</string>
     <string name="call_video_label">Video Call</string>

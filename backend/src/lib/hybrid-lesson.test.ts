@@ -101,9 +101,9 @@ test("serializeTopicDetail surfaces paused lesson checkpoint and Speaking & Writ
     updatedAt: now,
   };
   const lessons = [
-    { id: "l1", topicId: "t1", position: 1, title: "L1", translation: "L1", objective: "O1", curriculum: null, completedAt: now },
-    { id: "l2", topicId: "t1", position: 2, title: "L2", translation: "L2", objective: "O2", curriculum: null, completedAt: null },
-    { id: "l3", topicId: "t1", position: 3, title: "L3", translation: "L3", objective: "O3", curriculum: null, completedAt: null },
+    { id: "l1", topicId: "t1", position: 1, title: "L1", translation: "L1", objective: "O1", curriculum: null, curriculumLanguage: null, completedAt: now },
+    { id: "l2", topicId: "t1", position: 2, title: "L2", translation: "L2", objective: "O2", curriculum: null, curriculumLanguage: null, completedAt: null },
+    { id: "l3", topicId: "t1", position: 3, title: "L3", translation: "L3", objective: "O3", curriculum: null, curriculumLanguage: null, completedAt: null },
   ];
   const checkpoints = [
     {

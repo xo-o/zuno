@@ -10,7 +10,7 @@ import type {
 import { t } from "./copy.js";
 import { generateJson, type GeminiFile, type GeminiTurn } from "./gemini.js";
 import { accentLabel, languageInfo, languageName } from "./languages.js";
-import type { LearnerProfile } from "./profile.js";
+import { isImmersionMode, resolveExplanationLanguage, type LearnerProfile } from "./profile.js";
 import { aiFriendDirective, resolveTutor } from "./voices.js";
 
 export const MIN_LESSONS_PER_TOPIC = 3;
@@ -70,10 +70,9 @@ function scriptLine(profile: LearnerProfile) {
     : null;
 }
 
-/** Explanations (feedback, glossary, grammar) go in the target language when "Teach in …" is on. */
+/** Explanations (feedback, glossary, grammar, Home/Topic primary teaching language). */
 function explanationLanguage(profile: LearnerProfile) {
-  const { target, native } = names(profile);
-  return profile.teachInTarget ? target : native;
+  return languageName(resolveExplanationLanguage(profile));
 }
 
 function styleLines(profile: LearnerProfile) {
@@ -760,8 +759,7 @@ function isUserLanguageFreeTalk(
   return (
     context.kind === "freetalk" &&
     !isAiFriendConversation(context, tutorIdOverride) &&
-    !profile.teachInTarget &&
-    profile.nativeLanguage !== profile.targetLanguage
+    !isImmersionMode(profile)
   );
 }
 
@@ -770,8 +768,9 @@ function isUserLanguageFreeTalk(
  * Guarantees AI Friends always converse in the target language while preventing beginners from stalling.
  */
 function aiFriendFluidityLines(profile: LearnerProfile, channel: "text" | "voice"): string[] {
-  const { target, native } = names(profile);
-  const sameLang = profile.nativeLanguage === profile.targetLanguage;
+  const { target } = names(profile);
+  const explain = explanationLanguage(profile);
+  const immersion = isImmersionMode(profile);
   const isBeginner = profile.level === "A1" || profile.level === "A2";
   const isAdvanced = profile.level === "C1" || profile.level === "C2";
 
@@ -784,12 +783,11 @@ function aiFriendFluidityLines(profile: LearnerProfile, channel: "text" | "voice
           ? `Turn pacing (${profile.level}): 2–3 natural ${target} sentences with rich nuance and an engaging follow-up.`
           : `Turn pacing (${profile.level}): 1–2 natural ${target} sentences plus 1 engaging follow-up question.`;
 
-  const rescueRule =
-    profile.teachInTarget || sameLang || isAdvanced
-      ? `Immersion rule: stay 100% in ${target}; clarify any unfamiliar word using simpler ${target} phrasing.`
-      : isBeginner
-        ? `90/10 Beginner Rescue: always open and converse in ${target}. If the learner ${channel === "voice" ? "speaks" : "writes"} in ${native}, mixes languages, or asks how to say/understand something, warmly understand them, give a brief 1-sentence rescue in ${native}, model the natural ${target} phrase, and continue in ${target}.`
-        : `95/5 Target-First Flow: keep 95%+ of the conversation in ${target}, recasting slips naturally without breaking momentum. Only use a brief 1-sentence ${native} aside if the learner explicitly asks for translation or clarification, then immediately continue in ${target}.`;
+  const rescueRule = immersion
+    ? `Immersion rule: stay 100% in ${target}; clarify any unfamiliar word using simpler ${target} phrasing.`
+    : isBeginner
+      ? `90/10 Beginner Rescue: always open and converse in ${target}. If the learner ${channel === "voice" ? "speaks" : "writes"} in ${explain}, mixes languages, or asks how to say/understand something, warmly understand them, give a brief 1-sentence rescue in ${explain}, model the natural ${target} phrase, and continue in ${target}.`
+      : `95/5 Target-First Flow: keep 95%+ of the conversation in ${target}, recasting slips naturally without breaking momentum. Only use a brief 1-sentence ${explain} aside if the learner explicitly asks for translation or clarification, then immediately continue in ${target}.`;
 
   const calibrationRule = profile.levelChecked
     ? `Dynamic calibration: start at CEFR ${profile.level}. If the learner struggles, hesitates, or gives very short replies, immediately simplify vocabulary and sentence structure; if they communicate effortlessly above level, subtly raise complexity to keep it engaging.`
@@ -797,8 +795,8 @@ function aiFriendFluidityLines(profile: LearnerProfile, channel: "text" | "voice
 
   const pronRule =
     channel === "voice"
-      ? `If asked how to pronounce a ${target} word or phrase, give 1 brief sound, tone, or stress cue suited to ${target} phonology in ${explanationLanguage(profile)}, model the phrase clearly in ${target}, and invite them to repeat it. Never invent fake phonetic respellings.`
-      : `If asked how to pronounce a ${target} word or phrase, include the exact ${target} phrase in double quotes, add 1 brief sound, tone, pitch, or stress cue suited to ${target} phonology in ${explanationLanguage(profile)}, and invite them to tap Listen.`;
+      ? `If asked how to pronounce a ${target} word or phrase, give 1 brief sound, tone, or stress cue suited to ${target} phonology in ${explain}, model the phrase clearly in ${target}, and invite them to repeat it. Never invent fake phonetic respellings.`
+      : `If asked how to pronounce a ${target} word or phrase, include the exact ${target} phrase in double quotes, add 1 brief sound, tone, pitch, or stress cue suited to ${target} phonology in ${explain}, and invite them to tap Listen.`;
 
   return [turnGuidance, rescueRule, calibrationRule, pronRule];
 }
@@ -808,7 +806,8 @@ function contextInstructions(
   profile: LearnerProfile,
   tutorIdOverride?: string | null,
 ): string {
-  const { target, native } = names(profile);
+  const { target } = names(profile);
+  const explain = explanationLanguage(profile);
   switch (context.kind) {
     case "freetalk":
       if (isAiFriendConversation(context, tutorIdOverride)) {
@@ -817,7 +816,7 @@ function contextInstructions(
       if (isUserLanguageFreeTalk(context, profile, tutorIdOverride)) {
         return [
           `This is Free Talk: an open, relaxed conversation with the learner's personal ${target} coach.`,
-          `Speak in ${native} by default so the learner can freely talk about ANY topic (daily life, travel, culture, work, hobbies, grammar, or vocabulary),`,
+          `Speak in ${explain} by default so the learner can freely talk about ANY topic (daily life, travel, culture, work, hobbies, grammar, or vocabulary),`,
           `ask how to say or pronounce words in ${target}, or switch into practicing ${variety(profile)} whenever they want.`,
         ].join(" ");
       }
@@ -1766,9 +1765,9 @@ export function voiceInstructions(
   profile: LearnerProfile,
   tutorIdOverride?: string | null,
 ): string {
-  const { target, native } = names(profile);
-  const nativeCode = profile.nativeLanguage || "en";
-  const targetCode = profile.targetLanguage || "es";
+  const { target } = names(profile);
+  const explain = explanationLanguage(profile);
+  const immersion = isImmersionMode(profile);
   const tutor = tutorIdOverride ? resolveTutor(tutorIdOverride) : resolveTutor(profile.tutorId, profile.tutorVoice);
   const isAiFriend = isAiFriendConversation(context, tutorIdOverride);
   const friendPersona = isAiFriend ? aiFriendDirective(tutorIdOverride, profile.level, variety(profile)) : null;
@@ -1780,10 +1779,10 @@ export function voiceInstructions(
       learnerLine(profile),
       ...(levelGuide ? [levelGuide] : []),
       contextInstructions(context, profile, tutorIdOverride),
-      `Speak in ${native} by default in 1–3 concise, natural sentences.`,
+      `Speak in ${explain} by default in 1–3 concise, natural sentences.`,
       `Include ${target} (${variety(profile)}) words, phrases, or sentences naturally whenever teaching or giving examples, strictly calibrated to CEFR ${profile.level}.`,
-      `When the learner asks how to pronounce a ${target} word or phrase: briefly explain the sound, tone, or stress tip in ${native}, model the ${target} phrase naturally, and invite them to try saying it. Never write fake phonetic spellings.`,
-      `If the learner speaks in ${target} or asks to practice in ${target}, converse with them in ${target} suited to CEFR ${profile.level}, and switch smoothly back to ${native} whenever they speak ${native} or ask a question.`,
+      `When the learner asks how to pronounce a ${target} word or phrase: briefly explain the sound, tone, or stress tip in ${explain}, model the ${target} phrase naturally, and invite them to try saying it. Never write fake phonetic spellings.`,
+      `If the learner speaks in ${target} or asks to practice in ${target}, converse with them in ${target} suited to CEFR ${profile.level}, and switch smoothly back to ${explain} whenever they speak ${explain} or ask a question.`,
       profile.strictMode
         ? `When the learner tries speaking ${target} and makes a mistake, point out and model the exact correction clearly.`
         : `When the learner tries speaking ${target} and makes a slip, warmly model the natural phrasing and keep the conversation flowing.`,
@@ -1804,9 +1803,9 @@ export function voiceInstructions(
       ? aiFriendFluidityLines(profile, "voice")
       : [
           `Speak ${target} with ${variety(profile)} vocabulary and expressions in 1–2 short natural sentences suited to CEFR ${profile.level}.`,
-          profile.teachInTarget || nativeCode === targetCode
+          immersion
             ? `Keep all explanations and clarifications in simple ${target}.`
-            : `Keep 90%+ of the conversation in ${target}. ONLY when the learner explicitly asks for clarification, translation, or "how do I say...", give a 1-sentence explanation in ${native}, model the phrase in ${target}, and continue in ${target}.`,
+            : `Keep 90%+ of the conversation in ${target}. ONLY when the learner explicitly asks for clarification, translation, or "how do I say...", give a 1-sentence explanation in ${explain}, model the phrase in ${target}, and continue in ${target}.`,
         ]),
     profile.strictMode
       ? "When the learner makes a mistake, say the correct phrasing explicitly, then keep the conversation going."

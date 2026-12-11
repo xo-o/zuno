@@ -367,20 +367,56 @@ class ElevenLabsAndRoleplayTest(unittest.TestCase):
         self.assertFalse(b1_friend.is_free_talk)
         self.assertIn("95/5 TARGET-FIRST FLOW", b1_friend.instructions)
 
-        # AI Friend C1 uses 100% immersion
-        c1_friend = ConversationalAgent(
+        # AI Friend C1 with explicit Immersion (explanation_language == target) uses 100% immersion
+        c1_friend_immersion = ConversationalAgent(
             language="fr",
             target_language_name="French",
             native_language="en",
             native_language_name="English",
+            explanation_language="fr",
+            explanation_language_name="French",
             level="C1",
             conversation_kind="freetalk",
             is_ai_friend=True,
-            teach_in_target=False,
             tutor_id="claire",
             tutor_name="Claire",
         )
-        self.assertIn("IMMERSION RULE: Stay 100% in French", c1_friend.instructions)
+        self.assertIn("IMMERSION RULE: Stay 100% in French", c1_friend_immersion.instructions)
+
+        # AI Friend C1 with explicit non-target teaching language respects it (no silent C1 override)
+        c1_friend_spanish_explain = ConversationalAgent(
+            language="fr",
+            target_language_name="French",
+            native_language="en",
+            native_language_name="English",
+            explanation_language="es",
+            explanation_language_name="Spanish",
+            level="C1",
+            conversation_kind="freetalk",
+            is_ai_friend=True,
+            tutor_id="claire",
+            tutor_name="Claire",
+        )
+        self.assertIn("95/5 TARGET-FIRST FLOW", c1_friend_spanish_explain.instructions)
+        self.assertIn("1-sentence Spanish aside", c1_friend_spanish_explain.instructions)
+
+        # Home Free Talk with 3rd teaching language (App=English, Target=Japanese, Explanations=Spanish)
+        home_ja_via_es = ConversationalAgent(
+            language="ja",
+            target_language_name="Japanese",
+            native_language="en",
+            native_language_name="English",
+            explanation_language="es",
+            explanation_language_name="Spanish",
+            level="A2",
+            conversation_kind="freetalk",
+            is_ai_friend=False,
+            tutor_id="zuno",
+            tutor_name="Zuno",
+        )
+        self.assertTrue(home_ja_via_es.is_free_talk)
+        self.assertEqual(home_ja_via_es.default_spoken_lang, "es")
+        self.assertIn("Speak in Spanish by default", home_ja_via_es.instructions)
 
     def test_home_free_talk_zuno_identity_and_mid_call_text_turn(self):
         from agent import ConversationalAgent

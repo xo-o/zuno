@@ -1,13 +1,9 @@
 package com.zuno.ai.ui.screens
 
-import android.content.Intent
-import android.os.Bundle
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -16,7 +12,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -25,19 +20,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,11 +39,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -102,8 +99,18 @@ data class HomeCopy(
     }
 }
 
+private enum class OrbHoldPhase {
+    Idle,
+    Holding,
+    Starting,
+}
+
+private const val ORB_TAP_IGNORE_MS = 150L
+private const val ORB_HOLD_CONFIRM_MS = 1350L
+
 /**
- * `02 · Home` (`7365:20293` Home · 1 · Active — Continue with Zuno & `3077:14390` Home · 5 · Sidebar Drawer).
+ * `02 · Home` (`7365:20293` Home · 1 · Active — Continue with Zuno,
+ * `11801:198420` 02b · Home — Orb Hold-to-Talk UX, & `3077:14390` Home · 5 · Sidebar Drawer).
  */
 @Composable
 fun HomeScreen(
@@ -169,103 +176,34 @@ fun HomeScreen(
         }
     }
 
-    // Hold-the-orb speech capture + tap-to-talk state
-    var holdState by remember { mutableStateOf(VoiceOrbState.Idle) }
-    var voiceLevel by remember { mutableFloatStateOf(0f) }
-    var liveTranscript by remember { mutableStateOf("") }
-    var recognizerActive by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
 
-    val latestCopy by rememberUpdatedState(copy)
+    // Minimal hold-to-call orb state (no immediate mic recording on touch)
+    var holdPhase by remember { mutableStateOf(OrbHoldPhase.Idle) }
+
     val latestOnStartVoice by rememberUpdatedState(onStartHomeVoice)
-    val latestOnStartFreeTalkWithText by rememberUpdatedState(onStartFreeTalkWithText)
     val latestMicGranted by rememberUpdatedState(micGranted)
     val latestRequestMic by rememberUpdatedState(onRequestMicForTalk)
-
-    var speechRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
 
     LaunchedEffect(Unit) {
         UiSoundEffects.preload(context)
     }
 
-    LaunchedEffect(holdState) {
-        if (holdState == VoiceOrbState.Thinking) {
+    LaunchedEffect(holdPhase) {
+        if (holdPhase == OrbHoldPhase.Starting) {
             delay(2500L)
-            holdState = VoiceOrbState.Idle
+            holdPhase = OrbHoldPhase.Idle
         }
     }
 
-    DisposableEffect(Unit) {
-        onDispose {
-            runCatching { speechRecognizer?.destroy() }
-            speechRecognizer = null
-        }
-    }
-
-    fun startSpeechCapture() {
-        val sr = speechRecognizer ?: if (SpeechRecognizer.isRecognitionAvailable(context)) {
-            runCatching { SpeechRecognizer.createSpeechRecognizer(context) }.getOrNull().also { speechRecognizer = it }
-        } else {
-            null
-        } ?: return
-        liveTranscript = ""
-        sr.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) {}
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {
-                voiceLevel = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
-            }
-            override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() { voiceLevel = 0f }
-            override fun onError(error: Int) {
-                recognizerActive = false
-                voiceLevel = 0f
-            }
-            override fun onResults(results: Bundle?) {
-                val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()
-                if (!spoken.isNullOrBlank()) liveTranscript = spoken
-                recognizerActive = false
-                voiceLevel = 0f
-            }
-            override fun onPartialResults(partialResults: Bundle?) {
-                val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()
-                if (!partial.isNullOrBlank()) liveTranscript = partial
-            }
-            override fun onEvent(eventType: Int, params: Bundle?) {}
-        })
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, latestCopy.speechTag)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-        }
-        runCatching {
-            sr.startListening(intent)
-            recognizerActive = true
-        }
-    }
-
-    fun finishSpeechCapture(cancelled: Boolean, durationMs: Long) {
-        val sr = speechRecognizer
-        if (cancelled) {
-            runCatching { sr?.cancel() }
-            recognizerActive = false
-            liveTranscript = ""
-            voiceLevel = 0f
-            holdState = VoiceOrbState.Idle
-            return
-        }
-        if (recognizerActive) {
-            runCatching { sr?.stopListening() }
-            recognizerActive = false
-        }
-        voiceLevel = 0f
-        holdState = VoiceOrbState.Thinking
+    fun triggerVoiceCall() {
+        holdPhase = OrbHoldPhase.Starting
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         UiSoundEffects.playHorizonSweep(context)
-        val captured = liveTranscript.trim()
-        liveTranscript = ""
-        if (durationMs >= 500L && captured.isNotEmpty()) {
-            latestOnStartFreeTalkWithText(captured)
-        } else {
+        if (latestMicGranted()) {
             latestOnStartVoice()
+        } else {
+            latestRequestMic { latestOnStartVoice() }
         }
     }
 
@@ -342,82 +280,108 @@ fun HomeScreen(
 
             Spacer(Modifier.height(if (ongoingCallBanner != null) ZunoSpace.s12 else ZunoSpace.s24))
 
-            // Voice Orb (`7365:20293` Home · 1 · Active — Continue with Zuno)
+            // Voice Orb (`7365:20293` & `11801:198420` 02b · Home — Orb Hold-to-Talk UX)
             val holdLabel = stringResource(R.string.home_hold_glow_to_talk)
+            val keepHoldingLabel = stringResource(R.string.home_keep_holding)
+            val startingCallLabel = stringResource(R.string.home_starting_call)
+            val orbScale by animateFloatAsState(
+                targetValue = when (holdPhase) {
+                    OrbHoldPhase.Idle -> 1f
+                    OrbHoldPhase.Holding -> 1.045f
+                    OrbHoldPhase.Starting -> 1.07f
+                },
+                animationSpec = tween(durationMillis = 240),
+                label = "homeOrbHoldScale",
+            )
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = zunoLayout.screenPaddingH)
-                    .semantics { contentDescription = holdLabel }
-                    .pointerInput(Unit) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            if (!latestMicGranted()) {
-                                //Wait for release, then show mic permission dialog (`2044:2943`)
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    if (event.changes.all { !it.pressed }) break
-                                }
-                                latestRequestMic {
-                                    holdState = VoiceOrbState.Thinking
-                                    UiSoundEffects.playHorizonSweep(context)
-                                    latestOnStartVoice()
-                                }
-                                return@awaitEachGesture
-                            }
-
-                            val startTime = System.currentTimeMillis()
-                            holdState = VoiceOrbState.Listening
-                            startSpeechCapture()
-                            var cancelled = false
-                            val cancelThresholdPx = 110.dp.toPx()
-
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: event.changes.firstOrNull()
-                                if (change == null || !change.pressed) break
-                                val dist = hypot(
-                                    (change.position.x - down.position.x).toDouble(),
-                                    (change.position.y - down.position.y).toDouble(),
-                                ).toFloat()
-                                val shouldCancel = dist > cancelThresholdPx && change.position.y < down.position.y
-                                if (shouldCancel != cancelled) {
-                                    cancelled = shouldCancel
-                                    holdState = if (cancelled) VoiceOrbState.Cancelling else VoiceOrbState.Listening
-                                }
-                            }
-                            finishSpeechCapture(
-                                cancelled = cancelled,
-                                durationMs = System.currentTimeMillis() - startTime,
-                            )
-                        }
-                    },
+                    .padding(horizontal = zunoLayout.screenPaddingH),
                 contentAlignment = Alignment.Center,
             ) {
-                val captionText = when (holdState) {
-                    VoiceOrbState.Listening -> liveTranscript.ifBlank { stringResource(R.string.home_listening_release) }
-                    VoiceOrbState.Cancelling -> stringResource(R.string.home_release_to_cancel)
-                    else -> holdLabel
+                val captionText = when (holdPhase) {
+                    OrbHoldPhase.Idle -> holdLabel
+                    OrbHoldPhase.Holding -> keepHoldingLabel
+                    OrbHoldPhase.Starting -> startingCallLabel
                 }
                 val captionColor by animateColorAsState(
-                    targetValue = when (holdState) {
-                        VoiceOrbState.Listening -> ZunoColors.TextPrimary
-                        VoiceOrbState.Cancelling -> ZunoColors.TextTertiary
-                        else -> ZunoColors.TextSecondary
+                    targetValue = when (holdPhase) {
+                        OrbHoldPhase.Idle -> ZunoColors.TextSecondary
+                        OrbHoldPhase.Holding, OrbHoldPhase.Starting -> ZunoColors.TextPrimary
                     },
-                    animationSpec = tween(durationMillis = 360),
+                    animationSpec = tween(durationMillis = 220),
                     label = "homePromptCaptionColor",
                 )
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    ZunoVoiceOrb(
-                        state = holdState,
-                        size = 188.dp,
-                        audioLevel = { voiceLevel },
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(188.dp)
+                            .graphicsLayer {
+                                scaleX = orbScale
+                                scaleY = orbScale
+                            }
+                            .semantics {
+                                contentDescription = holdLabel
+                                onClick(label = startingCallLabel) {
+                                    triggerVoiceCall()
+                                    true
+                                }
+                            }
+                            .pointerInput(Unit) {
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    val centerX = size.width / 2f
+                                    val centerY = size.height / 2f
+                                    val radius = size.width / 2f
+                                    val downDist = hypot(
+                                        (down.position.x - centerX).toDouble(),
+                                        (down.position.y - centerY).toDouble(),
+                                    ).toFloat()
+                                    if (downDist > radius + 8.dp.toPx()) {
+                                        return@awaitEachGesture
+                                    }
+
+                                    var holdCompleted = false
+                                    val holdJob = scope.launch {
+                                        delay(ORB_TAP_IGNORE_MS)
+                                        holdPhase = OrbHoldPhase.Holding
+                                        delay(ORB_HOLD_CONFIRM_MS)
+                                        holdCompleted = true
+                                        triggerVoiceCall()
+                                    }
+
+                                    try {
+                                        val maxDrift = radius + 32.dp.toPx()
+                                        while (true) {
+                                            val event = awaitPointerEvent()
+                                            val change = event.changes.firstOrNull { it.id == down.id }
+                                                ?: event.changes.firstOrNull()
+                                            if (change == null || !change.pressed) break
+                                            val dist = hypot(
+                                                (change.position.x - centerX).toDouble(),
+                                                (change.position.y - centerY).toDouble(),
+                                            ).toFloat()
+                                            if (dist > maxDrift) break
+                                        }
+                                    } finally {
+                                        holdJob.cancel()
+                                        if (!holdCompleted) {
+                                            holdPhase = OrbHoldPhase.Idle
+                                        }
+                                    }
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ZunoVoiceOrb(
+                            state = if (holdPhase == OrbHoldPhase.Starting) VoiceOrbState.Thinking else VoiceOrbState.Idle,
+                            size = 188.dp,
+                        )
+                    }
                     Spacer(Modifier.height(ZunoSpace.s24))
                     AnimatedContent(
                         targetState = captionText,

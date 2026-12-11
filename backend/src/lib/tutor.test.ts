@@ -38,6 +38,7 @@ function makeProfile(overrides: Partial<LearnerProfile> = {}): LearnerProfile {
     suggestReplies: true,
     showTranslations: true,
     teachInTarget: false,
+    explanationLanguage: null,
     dailyGoalMin: 15,
     focus: "conversation",
     interests: [],
@@ -171,9 +172,16 @@ test("tutor: AI Friend personas adapt across CEFR levels and any target language
   assert.doesNotMatch(ethanZhA1, /Reply in English by default/i);
   assert.doesNotMatch(ethanZhA1, /Madrid|Spanish/i);
 
-  // Italian C1 with Ethan: target-language-first + 100% immersion + authentic colloquialisms + C1 calibration
-  const itC1 = makeProfile({ targetLanguage: "it", accent: "standard", level: "C1", tutorId: "sofia", teachInTarget: false });
-  const ethanItC1 = voiceInstructions({ kind: "freetalk" }, itC1, "ethan");
+  // Italian C1 with Ethan (Immersion explicitly enabled via explanationLanguage = "it")
+  const itC1Immersion = makeProfile({
+    targetLanguage: "it",
+    accent: "standard",
+    level: "C1",
+    tutorId: "sofia",
+    explanationLanguage: "it",
+    teachInTarget: true,
+  });
+  const ethanItC1 = voiceInstructions({ kind: "freetalk" }, itC1Immersion, "ethan");
   assert.match(ethanItC1, /You are Ethan/i);
   assert.match(ethanItC1, /Persona \(Ethan · Relaxed\)/);
   assert.match(ethanItC1, /Immersion rule: stay 100% in Italian/i);
@@ -181,6 +189,22 @@ test("tutor: AI Friend personas adapt across CEFR levels and any target language
   assert.match(ethanItC1, /Italian/i);
   assert.match(ethanItC1, /CEFR C1/);
   assert.doesNotMatch(ethanItC1, /Speak in English by default/i);
+
+  // Explicit 3rd teaching language (App=English, Target=Japanese, Explanations=Spanish):
+  // Home Free Talk speaks Spanish by default; AI Friend speaks Japanese with Spanish rescue.
+  const jaViaEs = makeProfile({
+    targetLanguage: "ja",
+    nativeLanguage: "en",
+    explanationLanguage: "es",
+    accent: "tokyo",
+    level: "A2",
+    tutorId: "sofia",
+  });
+  const homeJaViaEs = voiceInstructions({ kind: "freetalk" }, jaViaEs);
+  assert.match(homeJaViaEs, /Speak in Spanish by default/i);
+  const friendJaViaEs = voiceInstructions({ kind: "freetalk" }, jaViaEs, "sofia");
+  assert.match(friendJaViaEs, /90\/10 Beginner Rescue/i);
+  assert.match(friendJaViaEs, /rescue in Spanish/i);
 
   // Italian B2 with Mateo: 95/5 target-first + language-agnostic banter without hardcoded Madrid/Spanish
   const itB2 = makeProfile({ targetLanguage: "it", accent: "standard", level: "B2", tutorId: "sofia", teachInTarget: false });

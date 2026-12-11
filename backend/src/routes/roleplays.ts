@@ -18,7 +18,7 @@ import { conversationIdsWhere, createConversation, listMessages } from "../lib/c
 import { sendEmail } from "../lib/email.js";
 import { parseBody, rateLimit, requireAuth, type AuthEnv } from "../lib/http.js";
 import { languageName } from "../lib/languages.js";
-import { getProfile, type LearnerProfile } from "../lib/profile.js";
+import { getProfile, getProfileForLanguage, resolveExplanationLanguage, type LearnerProfile } from "../lib/profile.js";
 import {
   publicBaseUrl,
   roleplayShareUrlOf,
@@ -635,8 +635,9 @@ export const roleplayRoutes = new Hono<AuthEnv>()
     const targetLanguage = row.language || profile.targetLanguage;
     const effectiveProfile =
       targetLanguage !== profile.targetLanguage
-        ? { ...profile, targetLanguage: targetLanguage as LearnerProfile["targetLanguage"] }
+        ? await getProfileForLanguage(user.id, targetLanguage)
         : profile;
+    const explainCode = resolveExplanationLanguage(effectiveProfile);
     const goals = await ensureRoleplayGoals(row, effectiveProfile);
 
     let thread = body.restart
@@ -695,11 +696,13 @@ export const roleplayRoutes = new Hono<AuthEnv>()
         targetLanguage,
         targetLanguageName: languageName(targetLanguage),
         varietyName: variety(effectiveProfile),
-        nativeLanguage: profile.nativeLanguage,
-        nativeLanguageName: languageName(profile.nativeLanguage),
+        nativeLanguage: effectiveProfile.nativeLanguage,
+        nativeLanguageName: languageName(effectiveProfile.nativeLanguage),
+        explanationLanguage: explainCode,
+        explanationLanguageName: languageName(explainCode),
         accent: effectiveProfile.accent,
         level: effectiveProfile.level,
-        teachInTarget: effectiveProfile.teachInTarget,
+        teachInTarget: explainCode === targetLanguage,
         teachingStyle: effectiveProfile.teachingStyle,
         strictMode: effectiveProfile.strictMode,
         handsFree: effectiveProfile.handsFree,

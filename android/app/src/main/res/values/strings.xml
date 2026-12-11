@@ -65,11 +65,21 @@
     <string name="settings_pref_suggest">Suggest what to say</string>
     <string name="settings_pref_suggest_sub">Reply ideas when you\'re stuck</string>
     <string name="settings_pref_show_translations">Show translations</string>
+    <string name="settings_pref_explanations">Explanations</string>
+    <string name="settings_pref_explanations_app_value">%1$s (App)</string>
+    <string name="settings_pref_explanations_immersion_value">%1$s (Immersion)</string>
+    <string name="settings_explanations_intro">Choose the language Zuno uses to explain grammar, vocabulary, and corrections while you practice %1$s.</string>
+    <string name="settings_explanations_match_app">Match app language</string>
+    <string name="settings_explanations_match_app_sub">Currently %1$s</string>
+    <string name="settings_explanations_immersion">%1$s (Immersion)</string>
+    <string name="settings_explanations_immersion_sub">All explanations in %1$s</string>
     <string name="settings_pref_teach_in_lang">Teach in %1$s</string>
     <string name="settings_pref_teach_in_lang_sub">Explanations in %1$s, not %2$s</string>
 
     <!-- Settings · 4 · App language -->
-    <string name="settings_lang_intro">Menus, hints and Zuno\'s explanations appear in this language. Your practice language doesn\'t change.</string>
+    <string name="settings_lang_intro">Menus, buttons &amp; notifications. Explanations follow this unless overridden in Preferences.</string>
+    <string name="settings_lang_match_device">Match device language</string>
+    <string name="settings_lang_using_device">Using %1$s</string>
     <string name="settings_lang_en_us">English (US)</string>
     <string name="settings_lang_es">Spanish</string>
     <string name="settings_lang_fr">French</string>

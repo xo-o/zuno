@@ -61,6 +61,7 @@ import com.zuno.ai.ui.screens.PaywallScreen
 import com.zuno.ai.ui.screens.SettingsAboutScreen
 import com.zuno.ai.ui.screens.SettingsAccountScreen
 import com.zuno.ai.ui.screens.SettingsAppLanguageScreen
+import com.zuno.ai.ui.screens.SettingsExplanationsScreen
 import com.zuno.ai.ui.screens.SettingsLearningLanguageScreen
 import com.zuno.ai.ui.screens.SettingsLearningScreen
 import com.zuno.ai.ui.screens.SettingsNotificationsScreen
@@ -543,7 +544,9 @@ internal fun SettingsAndNotificationsRouteHost(
     hasActiveVoice: Boolean,
     canReturnBackAfterLangSwitch: Boolean,
     endVoice: () -> Unit,
+    matchDeviceLanguage: Boolean,
     selectAppLanguage: (AppLanguage) -> Unit,
+    toggleMatchDeviceLanguage: (Boolean) -> Unit,
     startLevelCheck: () -> Unit,
     onPickPhoto: () -> Unit,
     onTakePhoto: () -> Unit,
@@ -632,6 +635,19 @@ internal fun SettingsAndNotificationsRouteHost(
             appLanguage = appLanguage,
             onChange = zunoViewModel::updatePreferences,
             onOpenTutor = { navigate(ZunoRoute.SettingsTutor) },
+            onOpenExplanations = { navigate(ZunoRoute.SettingsExplanations) },
+            onBack = pop,
+            modifier = modifier,
+        )
+
+        ZunoRoute.SettingsExplanations -> SettingsExplanationsScreen(
+            preferences = preferences ?: com.zuno.ai.data.Preferences(),
+            targetLanguage = language,
+            appLanguage = appLanguage,
+            onSelectExplanationLanguage = { chosenCode ->
+                if (hasActiveVoice) endVoice()
+                zunoViewModel.updatePreferences { it.copy(explanationLanguage = chosenCode) }
+            },
             onBack = pop,
             modifier = modifier,
         )
@@ -662,7 +678,15 @@ internal fun SettingsAndNotificationsRouteHost(
 
         ZunoRoute.SettingsAppLanguage -> SettingsAppLanguageScreen(
             selectedLanguage = appLanguage,
-            onSelectLanguage = selectAppLanguage,
+            onSelectLanguage = { chosen ->
+                if (hasActiveVoice) endVoice()
+                selectAppLanguage(chosen)
+            },
+            matchDeviceLanguage = matchDeviceLanguage,
+            onToggleMatchDevice = { enabled ->
+                if (hasActiveVoice) endVoice()
+                toggleMatchDeviceLanguage(enabled)
+            },
             onBack = pop,
             modifier = modifier,
         )

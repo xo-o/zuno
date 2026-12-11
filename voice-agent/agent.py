@@ -173,10 +173,10 @@ def _build_voice_Guardrails(
     *,
     is_free_talk: bool,
     is_ai_friend: bool = False,
-    teach_in_target: bool = False,
+    is_immersion: bool = False,
     level_checked: bool = True,
-    native_code: str,
-    native_name: str,
+    explanation_code: str,
+    explanation_name: str,
     target_code: str,
     target_name: str,
     variety_name: str,
@@ -192,20 +192,20 @@ def _build_voice_Guardrails(
             else (
                 f'- LISTENING LANGUAGE TOOL: If the learner asks to practice speaking in {target_name} or is about to repeat '
                 f'a {target_name} word for pronunciation feedback, call `set_listening_language("{target_code}")`; if they switch '
-                f'back to {native_name}, call `set_listening_language("{native_code}")`.\n'
+                f'back to {explanation_name}, call `set_listening_language("{explanation_code}")`.\n'
             )
         )
         return (
             "CRITICAL FREE TALK VOICE & BILINGUAL RULES:\n"
             f"- LEARNER LEVEL CALIBRATION: {level_guide}\n"
-            f"- USER-LANGUAGE DEFAULT: Speak in {native_name} by default. "
+            f"- USER-LANGUAGE DEFAULT: Speak in {explanation_name} by default. "
             "Chat warmly and naturally about ANY topic the learner brings up (daily life, travel, culture, work, hobbies, grammar, or vocabulary).\n"
             f"- SEAMLESS BILINGUAL SWITCHING: Include {target_name} ({variety_name}) words, phrases, or examples directly and naturally in your speech, "
             f"strictly calibrated to CEFR {norm_level}. "
             f"If the learner speaks in {target_name} or asks to practice in {target_name}, mirror and converse in {target_name} at CEFR {norm_level}, "
-            f"switching back smoothly to {native_name} whenever they speak {native_name} or ask for help.\n"
+            f"switching back smoothly to {explanation_name} whenever they speak {explanation_name} or ask for help.\n"
             f"- PRONUNCIATION & 'HOW DO I SAY' COACHING: When the learner asks how to say or pronounce something in {target_name}, "
-            f"give a brief 1-sentence tip in {native_name}, model the {target_name} phrase naturally, and invite them to try it. "
+            f"give a brief 1-sentence tip in {explanation_name}, model the {target_name} phrase naturally, and invite them to try it. "
             "NEVER write fake English phonetic spellings.\n"
             f"{stt_rule}"
             "- Keep responses concise and conversational: 1 to 3 short sentences.\n"
@@ -215,7 +215,7 @@ def _build_voice_Guardrails(
 
     is_beginner = norm_level in ("A1", "A2")
     is_advanced = norm_level in ("C1", "C2")
-    same_lang = native_code == target_code
+    same_lang = explanation_code == target_code
 
     if norm_level == "A1":
         turn_pacing = (
@@ -230,7 +230,7 @@ def _build_voice_Guardrails(
         turn_pacing = f"1 to 2 natural {target_name} sentences plus 1 engaging follow-up question."
 
     if is_ai_friend:
-        if teach_in_target or same_lang or is_advanced:
+        if is_immersion or same_lang:
             rescue_line = (
                 f"- IMMERSION RULE: Stay 100% in {target_name} ({variety_name}); "
                 f"if the learner seems unsure, clarify using simpler {target_name}.\n"
@@ -238,14 +238,14 @@ def _build_voice_Guardrails(
         elif is_beginner:
             rescue_line = (
                 f"- 90/10 BEGINNER RESCUE: Always open and converse in {target_name} ({variety_name}). "
-                f"If the learner speaks in {native_name}, mixes languages, or asks how to say/understand something, "
-                f"warmly understand them, give 1 brief rescue sentence in {native_name}, model the natural {target_name} phrase, "
+                f"If the learner speaks in {explanation_name}, mixes languages, or asks how to say/understand something, "
+                f"warmly understand them, give 1 brief rescue sentence in {explanation_name}, model the natural {target_name} phrase, "
                 f"and continue in {target_name}.\n"
             )
         else:
             rescue_line = (
                 f"- 95/5 TARGET-FIRST FLOW: Keep 95%+ of the conversation in {target_name} ({variety_name}), "
-                f"recasting slips naturally without breaking momentum. Only use a brief 1-sentence {native_name} aside "
+                f"recasting slips naturally without breaking momentum. Only use a brief 1-sentence {explanation_name} aside "
                 f"if the learner explicitly asks for translation or clarification, then immediately continue in {target_name}.\n"
             )
         calib_line = (
@@ -268,7 +268,7 @@ def _build_voice_Guardrails(
     return (
         "CRITICAL VOICE FORMATTING RULES:\n"
         f"- LEARNER LEVEL CALIBRATION: {level_guide}\n"
-        f"- Speak primarily in {target_name} ({variety_name}) calibrated to CEFR {norm_level} unless clarification in {native_name} is needed.\n"
+        f"- Speak primarily in {target_name} ({variety_name}) calibrated to CEFR {norm_level} unless clarification in {explanation_name} is needed.\n"
         f"- TURN PACING: {turn_pacing}\n"
         "- NEVER output XML tags (<lang>), markdown headers (#), bold (**), italics (*), bullets (-), or numbered lists.\n"
         "- NEVER output stage directions like (laughs), (sighs), or romanization in parentheses.\n"
@@ -289,6 +289,8 @@ class ConversationalAgent(Agent):
         accent: str | None = None,
         native_language: str = "en",
         native_language_name: str = "English",
+        explanation_language: str | None = None,
+        explanation_language_name: str | None = None,
         level: str = "B1",
         conversation_kind: str = "freetalk",
         is_ai_friend: bool = False,
@@ -309,11 +311,18 @@ class ConversationalAgent(Agent):
         self.accent = accent
         self.native_language = native_language
         self.native_language_name = native_language_name
+        self.explanation_language = explanation_language or (language if teach_in_target else native_language)
+        self.explanation_language_name = explanation_language_name or (
+            target_language_name if teach_in_target else native_language_name
+        )
         self.level = (level or "B1").strip().upper()
         self.conversation_kind = conversation_kind
         self.is_ai_friend = is_ai_friend
         self.level_checked = level_checked
-        self.teach_in_target = teach_in_target
+        explain_base = (self.explanation_language or "en").lower().split("-")[0]
+        target_base = (language or "es").lower().split("-")[0]
+        self.is_immersion = explain_base == target_base
+        self.teach_in_target = self.is_immersion
         self.multi_stt_active = multi_stt_active
         self._stt_engine = stt
         self.synthesizer = synthesizer or ElevenLabsSynthesizer()
@@ -329,22 +338,19 @@ class ConversationalAgent(Agent):
         self.quiet_mode: bool = False
         self._genai_client: genai.Client | None = None
 
-        native_base = (native_language or "en").lower().split("-")[0]
-        target_base = (language or "es").lower().split("-")[0]
         self.is_free_talk = (
             conversation_kind == "freetalk"
             and not is_ai_friend
-            and not teach_in_target
-            and native_base != target_base
+            and not self.is_immersion
         )
 
         guardrails = _build_voice_Guardrails(
             is_free_talk=self.is_free_talk,
             is_ai_friend=self.is_ai_friend,
-            teach_in_target=self.teach_in_target,
+            is_immersion=self.is_immersion,
             level_checked=self.level_checked,
-            native_code=native_base,
-            native_name=native_language_name,
+            explanation_code=explain_base,
+            explanation_name=self.explanation_language_name,
             target_code=target_base,
             target_name=target_language_name,
             variety_name=self.variety_name,
@@ -365,7 +371,7 @@ class ConversationalAgent(Agent):
 
     @property
     def default_spoken_lang(self) -> str:
-        return self.native_language if self.is_free_talk else self.language
+        return self.explanation_language if self.is_free_talk else self.language
 
     @property
     def base_speed(self) -> float:
@@ -396,8 +402,8 @@ class ConversationalAgent(Agent):
             return "Multilingual speech recognition is already active for both languages."
         norm = (language_code or "").strip().lower().split("-")[0]
         target_base = self.language.lower().split("-")[0]
-        native_base = self.native_language.lower().split("-")[0]
-        chosen = target_base if norm == target_base else native_base
+        explain_base = self.explanation_language.lower().split("-")[0]
+        chosen = target_base if norm == target_base else explain_base
         stt_code = resolve_stt_code(chosen, self.accent if chosen == target_base else None)
         try:
             if isinstance(self._stt_engine, elevenlabs.STT):
@@ -437,7 +443,7 @@ class ConversationalAgent(Agent):
                     instructions=(
                         "The learner just switched to a live voice call in the middle of this Free Talk conversation. "
                         "If their last message has not been answered yet, answer it naturally. Otherwise, continue "
-                        f"warmly from where you left off in {self.native_language_name} "
+                        f"warmly from where you left off in {self.explanation_language_name} "
                         f"(or {self.target_language_name} if they were actively speaking {self.target_language_name}) "
                         "in 1 short sentence."
                     )
@@ -863,6 +869,13 @@ async def entrypoint(ctx: JobContext) -> None:
     native_language = str(meta.get("nativeLanguage") or "en")
     native_language_name = str(meta.get("nativeLanguageName") or "English")
     teach_in_target = bool(meta.get("teachInTarget", False))
+    explanation_language = str(
+        meta.get("explanationLanguage") or (current_language if teach_in_target else native_language)
+    )
+    explanation_language_name = str(
+        meta.get("explanationLanguageName") or (target_language_name if teach_in_target else native_language_name)
+    )
+    is_immersion = explanation_language.lower().split("-")[0] == current_language.lower().split("-")[0]
     conversation_kind = str(meta.get("conversationKind") or "freetalk")
     is_ai_friend = bool(meta.get("isAiFriend", False))
     level_checked = bool(meta.get("levelChecked", True))
@@ -871,24 +884,23 @@ async def entrypoint(ctx: JobContext) -> None:
         mode == "conversation"
         and conversation_kind == "freetalk"
         and not is_ai_friend
-        and not teach_in_target
-        and native_language.lower().split("-")[0] != current_language.lower().split("-")[0]
+        and not is_immersion
     )
 
     logger.info(
         f"Initialized session: mode={mode}, kind={conversation_kind}, ai_friend={is_ai_friend}, "
         f"level={learner_level}, provider=elevenlabs, voice={current_voice}, "
-        f"target_lang={current_language}, native_lang={native_language}, accent={current_accent}"
+        f"target_lang={current_language}, native_lang={native_language}, explain_lang={explanation_language}, accent={current_accent}"
     )
 
-    multi_stt_supported = can_use_multi_stt(current_language, native_language)
+    multi_stt_supported = can_use_multi_stt(current_language, explanation_language)
     if mode == "onboarding":
         stt_lang = native_language
         stt_accent = None
     elif is_bilingual_free_talk and not multi_stt_supported:
-        # Non-multi language pair (e.g. English + Korean/Mandarin/Arabic): start in user's native language
+        # Non-multi language pair (e.g. English + Korean/Mandarin/Arabic): start in teaching/user language
         # so Home Free Talk works naturally out of the box, with `set_listening_language` tool for dynamic switches.
-        stt_lang = native_language
+        stt_lang = explanation_language
         stt_accent = None
     else:
         stt_lang = current_language
@@ -903,7 +915,7 @@ async def entrypoint(ctx: JobContext) -> None:
     stt = create_stt(
         stt_lang,
         stt_accent,
-        native_language=native_language,
+        native_language=explanation_language,
         multilingual=use_multilingual_stt,
         allow_dynamic_switch=(is_bilingual_free_talk and not multi_stt_supported),
     )
@@ -983,11 +995,13 @@ async def entrypoint(ctx: JobContext) -> None:
             accent=current_accent,
             native_language=native_language,
             native_language_name=native_language_name,
+            explanation_language=explanation_language,
+            explanation_language_name=explanation_language_name,
             level=learner_level,
             conversation_kind=conversation_kind,
             is_ai_friend=is_ai_friend,
             level_checked=level_checked,
-            teach_in_target=teach_in_target,
+            teach_in_target=is_immersion,
             multi_stt_active=(use_multilingual_stt and multi_stt_supported),
             tutor_id=tutor_id or "sofia",
             tutor_name=tutor_name,

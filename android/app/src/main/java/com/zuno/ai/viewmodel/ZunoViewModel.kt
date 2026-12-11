@@ -677,7 +677,14 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
     /** Preferences & learning goals (server-backed, read by the tutor). Optimistic with rollback. */
     fun updatePreferences(transform: (Preferences) -> Preferences) {
         val previous = _profile.value ?: return
-        val next = transform(previous.preferences)
+        val rawNext = transform(previous.preferences)
+        val next = if (rawNext.explanationLanguage != previous.preferences.explanationLanguage) {
+            rawNext.copy(
+                teachInTarget = (rawNext.explanationLanguage ?: previous.appLanguage.code) == previous.targetLanguage,
+            )
+        } else {
+            rawNext
+        }
         if (next == previous.preferences) return
         setLoadedProfile(previous.copy(preferences = next))
         val fields = buildMap<String, Any> {
@@ -689,11 +696,14 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
             if (next.handsFree != old.handsFree) put("handsFree", next.handsFree)
             if (next.suggestReplies != old.suggestReplies) put("suggestReplies", next.suggestReplies)
             if (next.showTranslations != old.showTranslations) put("showTranslations", next.showTranslations)
-            if (next.teachInTarget != old.teachInTarget) put("teachInTarget", next.teachInTarget)
+            if (next.explanationLanguage != old.explanationLanguage) {
+                put("explanationLanguage", next.explanationLanguage ?: org.json.JSONObject.NULL)
+            }
             if (next.dailyGoalMin != old.dailyGoalMin) put("dailyGoalMin", next.dailyGoalMin)
             if (next.focus != old.focus) put("focus", next.focus)
         }
         if (!next.suggestReplies) clearHint()
+        if (fields.isEmpty()) return
         viewModelScope.launch {
             try {
                 setLoadedProfile(api.updateProfile(fields))

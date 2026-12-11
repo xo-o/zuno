@@ -28,6 +28,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
@@ -716,15 +720,21 @@ fun SettingsPreferencesScreen(
     appLanguage: AppLanguage,
     onChange: ((Preferences) -> Preferences) -> Unit,
     onOpenTutor: () -> Unit = {},
+    onOpenExplanations: () -> Unit = {},
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var picker by rememberSaveable { mutableStateOf<String?>(null) }
     val targetLangName = targetLanguage.displayName(appLanguage)
-    val activeTutor = TutorAvatarCatalog.resolve(
-        tutorId = preferences.tutorId,
-        voicePreset = preferences.tutorVoice,
-    )
+    val appLangName = appLanguage.subtitleRes?.let { stringResource(it) } ?: appLanguage.displayName(appLanguage)
+    val explanationsValue = when (val expCode = preferences.explanationLanguage) {
+        null -> stringResource(R.string.settings_pref_explanations_app_value, appLangName.substringBefore(" ("))
+        targetLanguage.code -> stringResource(R.string.settings_pref_explanations_immersion_value, targetLangName)
+        else -> {
+            val lang = AppLanguage.fromCode(expCode)
+            lang.subtitleRes?.let { stringResource(it).substringBefore(" (") } ?: lang.displayName(appLanguage)
+        }
+    }
 
     Column(
         modifier = modifier
@@ -743,18 +753,10 @@ fun SettingsPreferencesScreen(
         ) {
             ZunoSettingsGroup {
                 ZunoSettingsRow(
-                    title = stringResource(R.string.settings_pref_voice),
-                    icon = R.drawable.zuno_ic_t_volume,
-                    value = "${activeTutor.displayName} · ${voiceLabel(activeTutor.voicePreset)}",
-                    showChevron = true,
-                    onClick = onOpenTutor,
-                )
-                ZunoSettingsRow(
                     title = stringResource(R.string.settings_pref_teaching_style),
                     icon = R.drawable.zuno_ic_t_book_open,
                     value = styleLabel(preferences.teachingStyle),
                     showChevron = true,
-                    showDivider = true,
                     onClick = { picker = "style" },
                 )
             }
@@ -767,22 +769,6 @@ fun SettingsPreferencesScreen(
                     checked = preferences.strictMode,
                     onClick = { onChange { it.copy(strictMode = !it.strictMode) } },
                 )
-                ZunoSettingsRow(
-                    title = stringResource(R.string.settings_pref_hands_free),
-                    subtitle = stringResource(R.string.settings_pref_hands_free_sub),
-                    icon = R.drawable.zuno_ic_t_mic,
-                    checked = preferences.handsFree,
-                    showDivider = true,
-                    onClick = { onChange { it.copy(handsFree = !it.handsFree) } },
-                )
-                ZunoSettingsRow(
-                    title = stringResource(R.string.settings_pref_suggest),
-                    subtitle = stringResource(R.string.settings_pref_suggest_sub),
-                    icon = R.drawable.zuno_ic_t_sparkles,
-                    checked = preferences.suggestReplies,
-                    showDivider = true,
-                    onClick = { onChange { it.copy(suggestReplies = !it.suggestReplies) } },
-                )
             }
 
             ZunoSettingsGroup(sectionLabel = targetLangName) {
@@ -793,12 +779,12 @@ fun SettingsPreferencesScreen(
                     onClick = { onChange { it.copy(showTranslations = !it.showTranslations) } },
                 )
                 ZunoSettingsRow(
-                    title = stringResource(R.string.settings_pref_teach_in_lang, targetLangName),
-                    subtitle = stringResource(R.string.settings_pref_teach_in_lang_sub, targetLangName, stringResource(appLanguage.subtitleRes)),
+                    title = stringResource(R.string.settings_pref_explanations),
                     icon = R.drawable.zuno_ic_t_languages,
-                    checked = preferences.teachInTarget,
+                    value = explanationsValue,
+                    showChevron = true,
                     showDivider = true,
-                    onClick = { onChange { it.copy(teachInTarget = !it.teachInTarget) } },
+                    onClick = onOpenExplanations,
                 )
             }
         }
@@ -822,6 +808,138 @@ fun SettingsPreferencesScreen(
             onSelect = { style -> picker = null; onChange { it.copy(teachingStyle = style) } },
             onDismiss = { picker = null },
         )
+    }
+}
+
+// ── 3b · Settings · Explanations (11831:162930) ──────────────────────────────
+
+@Composable
+fun SettingsExplanationsScreen(
+    preferences: Preferences,
+    targetLanguage: LearningLanguage,
+    appLanguage: AppLanguage,
+    onSelectExplanationLanguage: (String?) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var query by remember { mutableStateOf("") }
+    val filtered = remember(query, appLanguage) {
+        AppLanguage.entries.filter { it.matches(query, appLanguage) }
+    }
+    val listState = rememberLazyListState()
+    val listShape = RoundedCornerShape(ZunoRadius.xxxxl)
+    val targetLangName = targetLanguage.displayName(appLanguage)
+    val appLangName = appLanguage.subtitleRes?.let { stringResource(it) } ?: appLanguage.displayName(appLanguage)
+    val currentCode = preferences.explanationLanguage
+    val isMatchApp = currentCode == null
+    val isImmersion = currentCode == targetLanguage.code
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .zunoCanvasBackground()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding(),
+    ) {
+        ZunoBackTitleTopBar(
+            title = stringResource(R.string.settings_pref_explanations),
+            onBack = onBack,
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = zunoLayout.screenPaddingH, end = zunoLayout.screenPaddingH, top = ZunoSpace.s8, bottom = ZunoSpace.s24),
+            verticalArrangement = Arrangement.spacedBy(ZunoSpace.s16),
+        ) {
+            Text(
+                text = stringResource(R.string.settings_explanations_intro, targetLangName),
+                style = ZunoType.BodySmall,
+                color = ZunoColors.TextSecondary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = ZunoSpace.s4),
+            )
+
+            ZunoSettingsGroup {
+                ZunoSettingsRow(
+                    title = stringResource(R.string.settings_explanations_match_app),
+                    subtitle = stringResource(R.string.settings_explanations_match_app_sub, appLangName),
+                    selected = isMatchApp,
+                    onClick = { onSelectExplanationLanguage(null) },
+                )
+                ZunoSettingsRow(
+                    title = stringResource(R.string.settings_explanations_immersion, targetLangName),
+                    subtitle = stringResource(R.string.settings_explanations_immersion_sub, targetLangName),
+                    selected = isImmersion,
+                    showDivider = true,
+                    onClick = { onSelectExplanationLanguage(targetLanguage.code) },
+                )
+            }
+
+            OnboardingLanguageSearchField(
+                query = query,
+                onQueryChange = { query = it },
+                placeholder = stringResource(R.string.onboarding_search_languages, AppLanguage.entries.size),
+            )
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .zunoGlassSubtle(listShape),
+            ) {
+                if (filtered.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(ZunoSpace.s24),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.onboarding_no_languages_match, query.trim()),
+                            style = ZunoType.BodySmall,
+                            color = ZunoColors.TextTertiary,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        itemsIndexed(filtered, key = { _, item -> item.code }) { index, language ->
+                            val isSelected = currentCode == language.code
+                            ZunoSettingsRow(
+                                title = language.nativeLabel,
+                                subtitle = language.subtitleRes?.let { stringResource(it) }
+                                    ?: language.displayName(appLanguage),
+                                selected = isSelected,
+                                showDivider = index > 0,
+                                onClick = { onSelectExplanationLanguage(language.code) },
+                            )
+                        }
+                    }
+
+                    if (listState.canScrollForward) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            ZunoColors.BgCanvas.copy(alpha = 0.96f),
+                                        ),
+                                    ),
+                                ),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1049,14 +1167,26 @@ fun SettingsAppLanguageScreen(
     selectedLanguage: AppLanguage,
     onSelectLanguage: (AppLanguage) -> Unit,
     onBack: () -> Unit,
+    matchDeviceLanguage: Boolean = false,
+    onToggleMatchDevice: ((Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    var query by remember { mutableStateOf("") }
+    val filtered = remember(query, selectedLanguage) {
+        AppLanguage.entries.filter { it.matches(query, selectedLanguage) }
+    }
+    val listState = rememberLazyListState()
+    val listShape = RoundedCornerShape(ZunoRadius.xxxxl)
+    val deviceLang = remember { AppLanguage.fromDeviceLocale() ?: AppLanguage.English }
+    val deviceLangLabel = deviceLang.subtitleRes?.let { stringResource(it) } ?: deviceLang.displayName(selectedLanguage)
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .zunoCanvasBackground()
             .statusBarsPadding()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .imePadding(),
     ) {
         ZunoBackTitleTopBar(
             title = stringResource(R.string.settings_app_language),
@@ -1065,8 +1195,7 @@ fun SettingsAppLanguageScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(start = zunoLayout.screenPaddingH, end = zunoLayout.screenPaddingH, top = ZunoSpace.s8, bottom = ZunoSpace.s48),
+                .padding(start = zunoLayout.screenPaddingH, end = zunoLayout.screenPaddingH, top = ZunoSpace.s8, bottom = ZunoSpace.s24),
             verticalArrangement = Arrangement.spacedBy(ZunoSpace.s16),
         ) {
             Text(
@@ -1078,15 +1207,76 @@ fun SettingsAppLanguageScreen(
                     .padding(horizontal = ZunoSpace.s4),
             )
 
-            ZunoSettingsGroup {
-                AppLanguage.entries.forEachIndexed { index, language ->
+            if (onToggleMatchDevice != null) {
+                ZunoSettingsGroup {
                     ZunoSettingsRow(
-                        title = language.nativeLabel,
-                        subtitle = stringResource(language.subtitleRes),
-                        selected = language == selectedLanguage,
-                        showDivider = index > 0,
-                        onClick = { onSelectLanguage(language) },
+                        title = stringResource(R.string.settings_lang_match_device),
+                        subtitle = stringResource(R.string.settings_lang_using_device, deviceLangLabel),
+                        checked = matchDeviceLanguage,
+                        onClick = { onToggleMatchDevice(!matchDeviceLanguage) },
                     )
+                }
+            }
+
+            OnboardingLanguageSearchField(
+                query = query,
+                onQueryChange = { query = it },
+                placeholder = stringResource(R.string.onboarding_search_languages, AppLanguage.entries.size),
+            )
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .zunoGlassSubtle(listShape),
+            ) {
+                if (filtered.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(ZunoSpace.s24),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.onboarding_no_languages_match, query.trim()),
+                            style = ZunoType.BodySmall,
+                            color = ZunoColors.TextTertiary,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        itemsIndexed(filtered, key = { _, item -> item.code }) { index, language ->
+                            ZunoSettingsRow(
+                                title = language.nativeLabel,
+                                subtitle = language.subtitleRes?.let { stringResource(it) }
+                                    ?: language.displayName(selectedLanguage),
+                                selected = language == selectedLanguage,
+                                showDivider = index > 0,
+                                onClick = { onSelectLanguage(language) },
+                            )
+                        }
+                    }
+
+                    if (listState.canScrollForward) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            ZunoColors.BgCanvas.copy(alpha = 0.96f),
+                                        ),
+                                    ),
+                                ),
+                        )
+                    }
                 }
             }
         }

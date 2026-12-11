@@ -174,6 +174,7 @@ describe("AI Friend Chat Learning UX contracts", () => {
       suggestReplies: true,
       showTranslations: true,
       teachInTarget: false,
+      explanationLanguage: null,
       dailyGoalMin: 15,
       focus: "travel" as const,
       interests: [],

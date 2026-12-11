@@ -25,7 +25,7 @@ import { conversationIdsWhere, createConversation, listMessages } from "../lib/c
 import { sendEmail } from "../lib/email.js";
 import { parseBody, rateLimit, requireAuth, type AuthEnv } from "../lib/http.js";
 import { checkTopicCompleted } from "./conversations.js";
-import { getProfile, updateProfile, type LearnerProfile } from "../lib/profile.js";
+import { getProfile, resolveExplanationLanguage, updateProfile, type LearnerProfile } from "../lib/profile.js";
 import {
   publicBaseUrl,
   serializeConversation,
@@ -156,6 +156,7 @@ export async function persistAndWarmTopic(options: {
   });
 
   // Pre-generate structured voice curricula in the background so lessons launch instantaneously.
+  const explainCode = resolveExplanationLanguage(options.profile);
   void (async () => {
     const ordered = [...row.lessons].sort((a, b) => a.position - b.position);
     const totalLessons = ordered.length;
@@ -173,7 +174,10 @@ export async function persistAndWarmTopic(options: {
           },
           options.profile,
         );
-        await db.update(topicLesson).set({ curriculum }).where(eq(topicLesson.id, lesson.id));
+        await db
+          .update(topicLesson)
+          .set({ curriculum, curriculumLanguage: explainCode })
+          .where(eq(topicLesson.id, lesson.id));
       } catch (err) {
         console.warn(`Background curriculum pre-warm skipped for lesson ${lesson.id}:`, err);
       }
@@ -527,18 +531,23 @@ export const topicRoutes = new Hono<AuthEnv>()
         })
         .returning();
       const sameLevel = (source.level || "B1") === profile.level;
+      const explainCode = resolveExplanationLanguage(profile);
       const lessons = await tx
         .insert(topicLesson)
         .values(
-          ordered.map((l) => ({
-            id: randomUUID(),
-            topicId,
-            position: l.position,
-            title: l.title,
-            translation: l.translation,
-            objective: l.objective,
-            curriculum: sameLevel ? (l.curriculum ?? null) : null,
-          })),
+          ordered.map((l) => {
+            const canReuseCurriculum = sameLevel && l.curriculum && l.curriculumLanguage === explainCode;
+            return {
+              id: randomUUID(),
+              topicId,
+              position: l.position,
+              title: l.title,
+              translation: l.translation,
+              objective: l.objective,
+              curriculum: canReuseCurriculum ? l.curriculum : null,
+              curriculumLanguage: canReuseCurriculum ? explainCode : null,
+            };
+          }),
         )
         .returning();
       await tx

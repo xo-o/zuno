@@ -69,9 +69,11 @@ class OnboardingViewModel : ViewModel() {
         initialLanguageCode: String = "es",
         initialAppLanguage: AppLanguage = AppLanguage.English,
         initialAccentId: String? = null,
+        skipUserLanguage: Boolean = false,
     ) {
         val lang = LearningLanguages.find(initialLanguageCode)
         _state.value = OnboardingUiState(
+            step = if (skipUserLanguage) OnboardingStep.Language else OnboardingStep.UserLanguage,
             selectedAppLanguage = initialAppLanguage,
             selectedLanguageCode = lang.code,
             selectedAccentId = initialAccentId ?: lang.defaultAccent,

@@ -282,12 +282,13 @@ const STRINGS = {
     nl: "Vertel me kort waarom je {language} leert.",
     pl: "Powiedz mi krótko, dlaczego uczysz się {language}.",
   },
-} satisfies Record<string, Record<AppLanguageCode, string>>;
+} satisfies Record<string, Partial<Record<AppLanguageCode, string>> & { en: string }>;
 
 export type CopyKey = keyof typeof STRINGS;
 
 export function t(language: AppLanguageCode, key: CopyKey, vars: Record<string, string | number> = {}) {
-  const template: string = STRINGS[key][language] ?? STRINGS[key].en;
+  const entry: Partial<Record<AppLanguageCode, string>> & { en: string } = STRINGS[key];
+  const template: string = entry[language] ?? entry.en;
   return template.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? ""));
 }
 

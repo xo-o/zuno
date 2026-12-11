@@ -24,7 +24,7 @@ import {
 } from "../lib/peers.js";
 import { MAX_ATTACHMENTS_PER_MESSAGE } from "../lib/attachments.js";
 import { resolveTutor, TUTOR_IDS } from "../lib/voices.js";
-import { getProfile } from "../lib/profile.js";
+import { getProfile, resolveExplanationLanguage } from "../lib/profile.js";
 
 const openToSpeakSchema = z.object({
   openToSpeak: z.boolean(),
@@ -231,7 +231,7 @@ export const chatRoutes = new Hono<AuthEnv>()
     const prompts = await generateCoachPrompts({
       mode: body.mode ?? (body.tutorId ? "ai_friend" : undefined),
       targetLanguage: body.targetLanguage ?? profile.targetLanguage,
-      nativeLanguage: profile.nativeLanguage,
+      nativeLanguage: resolveExplanationLanguage(profile),
       level: profile.level,
       tutorName: tutor.name,
       tutorSubtitle: tutor.chatSubtitle,

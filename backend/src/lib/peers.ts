@@ -22,11 +22,11 @@ import { attachmentsForSend, serializeAttachment, type SerializedAttachment } fr
 import { resolveUserImageUrl } from "./avatars.js";
 import { quote, t } from "./copy.js";
 import { generateJson } from "./gemini.js";
-import { languageName, type LanguageCode } from "./languages.js";
+import { isLanguageCode, languageName, type LanguageCode } from "./languages.js";
 import { displayLanguage } from "./notifications.js";
 import { formatActiveLabel, isUserOnline, ONLINE_WINDOW_MS } from "./presence.js";
 import { presenceHub } from "./presence-hub.js";
-import { getProfile, type LearnerProfile } from "./profile.js";
+import { getProfile, resolveExplanationLanguage, type LearnerProfile } from "./profile.js";
 import { sendToUser } from "./push.js";
 import { presignDownload, putObjectBytes } from "./storage.js";
 import { translateMessageText } from "./tutor.js";
@@ -505,7 +505,7 @@ export async function getPeerConversationDetail(userId: string, peerConversation
   ]);
 
   const partner = partnerRow ? { ...partnerRow, isPartner: Boolean(partnerLink) } : null;
-  const serializedMessages = await serializePeerMessages(msgs, userId, viewerProfile.nativeLanguage);
+  const serializedMessages = await serializePeerMessages(msgs, userId, resolveExplanationLanguage(viewerProfile));
 
   return {
     conversation: {
@@ -832,27 +832,27 @@ export async function translatePeerMessage(
   if (!msg || !msg.text.trim()) return null;
 
   const profile = await getProfile(userId);
-  const nativeLang = profile.nativeLanguage || "en";
+  const translateLang = resolveExplanationLanguage(profile);
   const existingMeta = (msg.metadata ?? {}) as Record<string, unknown>;
   const existingTranslations =
     existingMeta.translations && typeof existingMeta.translations === "object" && !Array.isArray(existingMeta.translations)
       ? ({ ...(existingMeta.translations as Record<string, string>) })
       : {};
 
-  if (existingTranslations[nativeLang]) {
+  if (existingTranslations[translateLang]) {
     return {
-      translation: existingTranslations[nativeLang],
-      nativeLanguage: nativeLang,
+      translation: existingTranslations[translateLang],
+      nativeLanguage: translateLang,
     };
   }
 
   const translation = await translateMessageText(msg.text, {
     ...profile,
-    targetLanguage: conv.language,
+    targetLanguage: isLanguageCode(conv.language) ? conv.language : profile.targetLanguage,
   });
 
   if (translation) {
-    existingTranslations[nativeLang] = translation;
+    existingTranslations[translateLang] = translation;
     await db
       .update(peerMessage)
       .set({
@@ -867,7 +867,7 @@ export async function translatePeerMessage(
 
   return {
     translation,
-    nativeLanguage: nativeLang,
+    nativeLanguage: translateLang,
   };
 }
 

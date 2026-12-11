@@ -18,8 +18,9 @@ Settings Overview (1 / 1a Update Badge / 2 Scrolled Header)
   ├── Zuno Pro Banner ────────► Paywall (Section 11)
   ├── Learning (5) ───────────► Language Picker (5a / 5b Search) ─► Switch Confirm (5c) ─► Level Check Prompt (5d)
   ├── AI tutor (3a) ──────────► Pick from 6 tutors + listen to voice preview
-  ├── App language (4) ───────► Single-select UI language
-  ├── Preferences (3) ────────► Teaching style, Strict mode, Hands-free, Suggest what to say, Show translations, Teach in target
+  ├── App language (4) ───────► Match device language toggle + searchable top 20 UI languages
+  ├── Preferences (3) ────────► Teaching style, Strict mode, Show translations, Explanations (3b)
+  │                               └── Explanations (3b) ─► Match app language, [Target] (Immersion), or any of 20 languages
   ├── Notifications (7) ──────► Daily reminder, Scheduled sessions, Updates, Email digests
   ├── About (10 / 10d) ───────► Version status, Update check, What's New (10a), Legal links
   │                               └── Optional Update Sheet (10b) / Required Update Dialog (10c)
@@ -34,11 +35,12 @@ Settings Overview (1 / 1a Update Badge / 2 Scrolled Header)
 | Screen | Figma Node | What It Shows | Key Actions |
 | :--- | :--- | :--- | :--- |
 | **1 / 1a / 2 · Overview** | `2148:4711` / `7424:13621` / `2148:4940` | Profile header (collapses to compact bar on scroll `2`), Pro upgrade banner, grouped settings rows, version footer; `1a` highlights **v2.5.0 available** on **About** | Navigate to any settings screen, upgrade, sign out |
-| **3 · Preferences** | `2151:5353` | **AI tutor**, **Teaching style** (*Balanced*), **Strict mode**, **Hands-free mode**, **Suggest what to say**, **Show translations**, **Teach in [Language]** | Toggle coaching behaviors |
+| **3 · Preferences** | `2151:5353` | **Teaching style** (*Balanced*), **Strict mode**, and per-language section with **Show translations** and **Explanations** (*English (App) >*) | Adjust coaching style, strictness, translations, or open Explanations |
 | **3a · AI Tutor** | `7167:12110` | 6 tutors (*Sofía*, *Valeria*, *Claire*, *Mateo*, *Lucas*, *Ethan*) with personality tag and voice preview button | Preview natural voice and select tutor |
-| **4 · App language** | `2153:5078` | Single-select list (*English*, *Español*, *Français*, *Deutsch*, *Italiano*, *Português*, *Nederlands*, *Polski*) | Change interface language |
+| **3b · Explanations** | `11831:162930` | Per-target-language explanation picker: quick presets (**Match app language**, **[Target] (Immersion)**) + searchable list of top 20 ElevenLabs-supported languages | Pick default, immersion, or custom explanation language |
+| **4 · App language** | `2153:5078` | **Match device language** card (*Using English (US)* + switch) + searchable list of top 20 world languages | Follow device locale or pin an interface language |
 | **5 · Learning** | `2153:5222` | **Language**, **Accent** (*Latin America*, etc.), **Your level** (`A1`–`C2` picker + **Retake level check**), **Goals** (*Daily goal*, *Focus*, *Interests*) | Adjust language, accent, level, or goals |
-| **5a / 5b · Learning language** | `2177:6626` / `2177:8045` | Current language at top + searchable list of 35+ languages | Search and pick a language |
+| **5a / 5b · Learning language** | `2177:6626` / `2177:8045` | Current language at top + searchable list of top 20 ElevenLabs-supported languages | Search and pick a language |
 | **5c · Switch language** | `2177:8316` | Confirmation dialog explaining previous progress stays saved and a 5-min chat finds the new level | **Cancel** or **Switch** |
 | **5d · Learning — Switched** | `2177:9075` | Updated Learning screen (e.g., *Japanese · Standard (Tokyo)*) prompting **Find my level** + confirmation toast | Start 5-min level check or adjust goals |
 | **6 · Account** | `2153:5368` | Entry view to Account settings (see `10 · Account`) | Edit profile, privacy, subscription, data |
@@ -55,10 +57,10 @@ Settings Overview (1 / 1a Update Badge / 2 Scrolled Header)
 
 - **Unified tutor voice (`3a`):** Picking one of the 6 AI tutors changes the default tutor identity and voice across languages, with a 1-tap voice preview directly in the picker.
 - **Language-isolated progress (`5c`–`5d`):** Switching from Spanish to Japanese keeps all Spanish vocabulary, chats, topics, and streaks intact so switching back later restores everything immediately.
-- **Coaching toggles (`3`):**
+- **Coaching & language preferences (`3`, `3b`, `4`):**
   - **Strict mode:** Direct, blunt corrections instead of gentle recasting.
-  - **Hands-free mode:** Speak without tapping the mic button.
-  - **Teach in [Target Language]:** Forces explanations in the target language instead of the learner's native language.
+  - **Explanations (`3b`):** Per-target-language teaching language selector. Defaults to **Match app language**, supports **[Target] (Immersion)**, or lets the learner pick any of the 20 supported languages independently of the app UI language.
+  - **App language (`4`):** Defaults to **Match device language** (OS locale) with an optional manual override across the top 20 world languages.
 - **App update tiers (`10`–`10c`):** Optional updates show a non-blocking badge and dismissible sheet (`10b`), while unsupported older builds show a blocking dialog (`10c`) requiring an update before continuing.
 
 ---
