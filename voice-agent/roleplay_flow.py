@@ -9,6 +9,7 @@ from google import genai
 from google.genai import types
 from livekit.agents import Agent, AgentSession, StopResponse, function_tool, llm
 
+from audio_hygiene import is_non_speech_noise, strip_audio_event_tags
 from bilingual import (
     strip_lang_tags,
     strip_lang_tags_stream,
@@ -605,8 +606,14 @@ class RoleplayAgent(Agent):
     ) -> None:
         orch = self.orchestrator
         orch.session = self.session
-        text = (new_message.text_content or "").strip()
-        if not text:
+        text = strip_audio_event_tags((new_message.text_content or "").strip())
+        confidence = getattr(new_message, "transcript_confidence", None)
+        if is_non_speech_noise(
+            text,
+            expected_lang=orch.target_lang,
+            secondary_lang=orch.explanation_lang,
+            confidence=confidence,
+        ):
             raise StopResponse()
 
         norm = text.lower().strip(" .?!¡¿")

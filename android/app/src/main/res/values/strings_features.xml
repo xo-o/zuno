@@ -1049,6 +1049,7 @@
     <string name="aifriend_voice_note_recording">Recording…</string>
     <string name="aifriend_voice_note_evaluating">Listening to your pronunciation…</string>
     <string name="aifriend_voice_note_too_short">Hold a moment longer to record</string>
+    <string name="aifriend_voice_note_no_speech">No speech detected — try speaking closer to the mic</string>
     <string name="aifriend_ideas_loading">Thinking of natural replies…</string>
     <string name="aifriend_empty_title">Chat with %1$s in %2$s</string>
     <string name="aifriend_empty_sub">%1$s · Say hi or pick a topic to start.</string>

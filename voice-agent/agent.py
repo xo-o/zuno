@@ -1,4 +1,5 @@
 import asyncio
+from collections import deque
 import json
 import logging
 import os
@@ -19,8 +20,11 @@ from livekit.agents import (
     AgentServer,
     AgentSession,
     JobContext,
+    JobProcess,
+    StopResponse,
     cli,
     function_tool,
+    llm as lk_llm,
     room_io,
     stt as lk_stt,
     vad as lk_vad,
@@ -30,8 +34,11 @@ from livekit.agents.voice import io as voice_io
 import livekit.plugins.deepgram as dg
 import livekit.plugins.elevenlabs as elevenlabs
 import livekit.plugins.google as gg
+from livekit.plugins import noise_cancellation
 import livekit.plugins.silero as silero
+from livekit.plugins.turn_detector.multilingual import MultilingualModel
 
+from audio_hygiene import is_non_speech_noise, strip_audio_event_tags
 from avatar_session import MuseTalkAvatarSession
 from bilingual import (
     strip_lang_tags,
@@ -53,7 +60,43 @@ load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("voice-agent")
 
-server = AgentServer()
+DEFAULT_VAD_ACTIVATION_THRESHOLD = 0.62
+DEFAULT_VAD_MIN_SPEECH_DURATION = 0.18
+DEFAULT_VAD_MIN_SILENCE_DURATION = 0.50
+
+
+def _prewarm_worker(proc: JobProcess) -> None:
+    """Preloads Silero VAD ONNX weights once per worker process to avoid per-call cold start."""
+    proc.userdata["vad"] = silero.VAD.load(
+        activation_threshold=DEFAULT_VAD_ACTIVATION_THRESHOLD,
+        min_speech_duration=DEFAULT_VAD_MIN_SPEECH_DURATION,
+        min_silence_duration=DEFAULT_VAD_MIN_SILENCE_DURATION,
+    )
+
+
+def _get_session_vad(ctx: JobContext, *, min_silence_duration: float) -> silero.VAD:
+    """Returns the prewarmed Silero VAD updated with the session's CEFR silence threshold."""
+    vad = ctx.proc.userdata.get("vad") if getattr(ctx, "proc", None) else None
+    if vad is not None:
+        if hasattr(vad, "update_options"):
+            vad.update_options(
+                activation_threshold=DEFAULT_VAD_ACTIVATION_THRESHOLD,
+                min_speech_duration=DEFAULT_VAD_MIN_SPEECH_DURATION,
+                min_silence_duration=min_silence_duration,
+            )
+        return vad
+    return silero.VAD.load(
+        activation_threshold=DEFAULT_VAD_ACTIVATION_THRESHOLD,
+        min_speech_duration=DEFAULT_VAD_MIN_SPEECH_DURATION,
+        min_silence_duration=min_silence_duration,
+    )
+
+
+server = AgentServer(
+    setup_fnc=_prewarm_worker,
+    num_idle_processes=2,
+    initialize_process_timeout=30.0,
+)
 
 # Deepgram Nova-3 language codes for accents that have their own model variant.
 STT_ACCENT_CODES = {
@@ -91,16 +134,47 @@ def resolve_stt_code(language: str, accent: str | None = None) -> str:
     return STT_ACCENT_CODES.get((base, accent or ""), base)
 
 
+def extract_session_keyterms(meta: dict) -> list[str]:
+    """Collects unique target focus words and short phrases from lesson/roleplay metadata for STT biasing."""
+    seen: set[str] = set()
+    terms: list[str] = []
+
+    def _add(raw: object) -> None:
+        text = str(raw or "").strip()
+        if not text or len(text) > 40:
+            return
+        key = text.lower()
+        if key in seen:
+            return
+        seen.add(key)
+        terms.append(text)
+
+    curriculum = meta.get("curriculum") if isinstance(meta.get("curriculum"), dict) else {}
+    for item in curriculum.get("targetPhrases") or []:
+        if isinstance(item, dict):
+            _add(item.get("focusWord"))
+            _add(item.get("phrase"))
+    roleplay = meta.get("roleplay") if isinstance(meta.get("roleplay"), dict) else {}
+    for kw in roleplay.get("keyVocabulary") or roleplay.get("vocabulary") or []:
+        if isinstance(kw, dict):
+            _add(kw.get("word") or kw.get("phrase"))
+        else:
+            _add(kw)
+    return terms[:30]
+
+
 def create_stt(
     language: str = "en",
     accent: str | None = None,
     native_language: str | None = None,
     multilingual: bool = False,
     allow_dynamic_switch: bool = False,
+    keyterms: list[str] | None = None,
 ):
     elevenlabs_key = _elevenlabs_api_key()
     target_base = (language or "en").lower().split("-")[0]
     native_base = (native_language or "").lower().split("-")[0]
+    clean_keyterms = [t.strip() for t in (keyterms or []) if t and t.strip()][:50]
     if elevenlabs_key:
         secondary = (
             [native_base]
@@ -112,6 +186,8 @@ def create_stt(
             language_code=target_base,
             secondary_languages=secondary,
             include_language_detection=True,
+            tag_audio_events=False,
+            keyterms=clean_keyterms if clean_keyterms else NOT_GIVEN,
             api_key=elevenlabs_key,
         )
 
@@ -121,6 +197,7 @@ def create_stt(
             language="multi",
             endpointing_ms=300,
             interim_results=True,
+            keyterms=clean_keyterms if clean_keyterms else NOT_GIVEN,
             api_key=os.environ.get("DEEPGRAM_API_KEY"),
         )
     if language == "en" and accent in (None, "us") and not allow_dynamic_switch:
@@ -136,6 +213,7 @@ def create_stt(
         language=resolve_stt_code(language, accent),
         endpointing_ms=300,
         interim_results=True,
+        keyterms=clean_keyterms if clean_keyterms else NOT_GIVEN,
         api_key=os.environ.get("DEEPGRAM_API_KEY"),
     )
 
@@ -489,6 +567,22 @@ class ConversationalAgent(Agent):
                 )
             )
 
+    async def on_user_turn_completed(
+        self, turn_ctx: lk_llm.ChatContext, new_message: lk_llm.ChatMessage
+    ) -> None:
+        if self.quiet_mode:
+            raise StopResponse()
+        raw_text = (new_message.text_content or "").strip()
+        confidence = getattr(new_message, "transcript_confidence", None)
+        if is_non_speech_noise(
+            raw_text,
+            expected_lang=self.language,
+            secondary_lang=self.explanation_language,
+            confidence=confidence,
+        ):
+            logger.debug("Filtered non-speech noise turn in ConversationalAgent: %r", raw_text)
+            raise StopResponse()
+
     async def handle_client_action(self, action: str, payload: str | None = None) -> None:
         if action in ("listen_slow", "slow"):
             phrase = strip_lang_tags(payload or self.last_tutor_line).strip()
@@ -638,7 +732,7 @@ async def run_multi_participant_transcriber(ctx: JobContext, meta: dict, mode: s
         native_lang and native_lang.lower().split("-")[0] != target_lang.lower().split("-")[0]
     )
 
-    vad = silero.VAD.load(min_speech_duration=0.10, min_silence_duration=0.45)
+    vad = _get_session_vad(ctx, min_silence_duration=0.50)
     stt_engine = create_stt(
         target_lang,
         native_language=native_lang,
@@ -678,11 +772,14 @@ async def run_multi_participant_transcriber(ctx: JobContext, meta: dict, mode: s
             track=track,
             sample_rate=16000,
             num_channels=1,
+            noise_cancellation=noise_cancellation.BVC(),
         )
         vad_stream = vad.stream()
         stt_stream = stt_engine.stream()
 
         seg_seq = 0
+        is_speaking = False
+        pre_roll: deque[rtc.AudioFrame] = deque(maxlen=15)
 
         def next_seg_id() -> str:
             nonlocal seg_seq
@@ -694,13 +791,22 @@ async def run_multi_participant_transcriber(ctx: JobContext, meta: dict, mode: s
         async def pump_audio() -> None:
             async for ev in audio_stream:
                 vad_stream.push_frame(ev.frame)
-                stt_stream.push_frame(ev.frame)
+                if is_speaking:
+                    stt_stream.push_frame(ev.frame)
+                else:
+                    pre_roll.append(ev.frame)
             vad_stream.end_input()
             stt_stream.end_input()
 
         async def pump_vad() -> None:
+            nonlocal is_speaking
             async for ev in vad_stream:
-                if ev.type == lk_vad.VADEventType.END_OF_SPEECH:
+                if ev.type == lk_vad.VADEventType.START_OF_SPEECH:
+                    is_speaking = True
+                    while pre_roll:
+                        stt_stream.push_frame(pre_roll.popleft())
+                elif ev.type == lk_vad.VADEventType.END_OF_SPEECH:
+                    is_speaking = False
                     stt_stream.flush()
 
         async def pump_stt() -> None:
@@ -713,10 +819,19 @@ async def run_multi_participant_transcriber(ctx: JobContext, meta: dict, mode: s
                     continue
                 if not ev.alternatives:
                     continue
-                text = (ev.alternatives[0].text or "").strip()
+                alt = ev.alternatives[0]
+                text = strip_audio_event_tags((alt.text or "").strip())
                 if not text:
                     continue
                 is_final = ev.type == lk_stt.SpeechEventType.FINAL_TRANSCRIPT
+                if is_final and is_non_speech_noise(
+                    text,
+                    expected_lang=target_lang,
+                    secondary_lang=native_lang if multilingual else None,
+                    confidence=getattr(alt, "confidence", None),
+                ):
+                    current_seg_id = next_seg_id()
+                    continue
                 await broadcast_transcript(
                     speaker="user",
                     speaker_id=speaker_id,
@@ -907,17 +1022,19 @@ async def entrypoint(ctx: JobContext) -> None:
         stt_accent = current_accent
 
     conv_endpointing, conv_silence = cefr_endpointing_params(learner_level, hands_free)
-    vad = silero.VAD.load(
-        min_speech_duration=0.10,
-        min_silence_duration=conv_silence if mode == "conversation" else 0.45,
+    vad = _get_session_vad(
+        ctx,
+        min_silence_duration=0.50 if mode == "onboarding" else conv_silence,
     )
     use_multilingual_stt = mode in ("lesson", "roleplay", "conversation")
+    session_keyterms = extract_session_keyterms(meta) if mode in ("lesson", "roleplay") else None
     stt = create_stt(
         stt_lang,
         stt_accent,
         native_language=explanation_language,
         multilingual=use_multilingual_stt,
         allow_dynamic_switch=(is_bilingual_free_talk and not multi_stt_supported),
+        keyterms=session_keyterms,
     )
     llm = gg.LLM(
         model="gemini-2.5-flash",
@@ -955,7 +1072,7 @@ async def entrypoint(ctx: JobContext) -> None:
             tts=tts,
             stt=stt,
         )
-        initial_endpointing = 0.6
+        initial_endpointing = max(0.60, conv_endpointing)
     elif mode == "roleplay":
         roleplay_orchestrator = RoleplayOrchestrator(
             meta=meta,
@@ -968,7 +1085,7 @@ async def entrypoint(ctx: JobContext) -> None:
             tts=tts,
             stt=stt,
         )
-        initial_endpointing = 0.75 if hands_free else 1.6
+        initial_endpointing = conv_endpointing
     elif mode == "onboarding":
         onboarding_orchestrator = OnboardingOrchestrator(
             meta=meta,
@@ -1017,12 +1134,21 @@ async def entrypoint(ctx: JobContext) -> None:
     render_mode = str(meta.get("renderMode") or "server").lower()
     use_video_avatar = bool(avatar_id_meta) and render_mode != "client"
 
+    norm_level = (learner_level or "B1").strip().upper()
+    max_ep_delay = 3.5 if norm_level in ("A1", "A2") else 2.5
+
     session = AgentSession(
         stt=stt,
         vad=vad,
         llm=llm,
         tts=tts,
+        turn_detection=MultilingualModel(),
         min_endpointing_delay=initial_endpointing,
+        max_endpointing_delay=max_ep_delay,
+        aec_warmup_duration=1.5,
+        min_interruption_duration=0.6,
+        min_interruption_words=1,
+        false_interruption_timeout=1.5,
         resume_false_interruption=not use_video_avatar,
     )
 
@@ -1116,7 +1242,10 @@ async def entrypoint(ctx: JobContext) -> None:
     @session.on("user_input_transcribed")
     def _on_user_input(ev) -> None:
         nonlocal last_user_speech_end, user_seg_seq, current_user_seg_id
+        cleaned = strip_audio_event_tags(ev.transcript or "")
         logger.info(f"User transcript (final={ev.is_final}): {ev.transcript}")
+        if not cleaned:
+            return
         seg_id = current_user_seg_id
         if ev.is_final:
             last_user_speech_end = time.time()
@@ -1130,7 +1259,7 @@ async def entrypoint(ctx: JobContext) -> None:
                 "speakerId": user_identity,
                 "speakerName": user_display_name,
                 "segmentId": seg_id,
-                "text": ev.transcript,
+                "text": cleaned,
                 "is_final": ev.is_final,
             })
         )
@@ -1288,7 +1417,9 @@ async def entrypoint(ctx: JobContext) -> None:
         agent=agent,
         room=ctx.room,
         room_options=room_io.RoomOptions(
-            audio_input=room_io.AudioInputOptions(),
+            audio_input=room_io.AudioInputOptions(
+                noise_cancellation=noise_cancellation.BVC(),
+            ),
             audio_output=not use_video_avatar,
             text_input=False if mode == "lesson" else room_io.TextInputOptions(),
             text_output=room_io.TextOutputOptions(

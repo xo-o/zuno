@@ -661,6 +661,7 @@
     <string name="aifriend_voice_note_recording">Grabando…</string>
     <string name="aifriend_voice_note_evaluating">Escuchando tu pronunciación…</string>
     <string name="aifriend_voice_note_too_short">Graba un poco más de tiempo</string>
+    <string name="aifriend_voice_note_no_speech">No se detectó voz — intenta hablar más cerca del micrófono</string>
     <string name="aifriend_ideas_loading">Pensando respuestas naturales…</string>
     <string name="aifriend_empty_title">Chatea con %1$s en %2$s</string>
     <string name="aifriend_empty_sub">%1$s · Saluda o elige un tema para empezar.</string>

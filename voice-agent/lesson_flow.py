@@ -11,6 +11,11 @@ from google import genai
 from google.genai import types
 from livekit.agents import Agent, AgentSession, StopResponse, function_tool, llm
 
+from audio_hygiene import (
+    is_non_speech_noise,
+    script_matches_expected,
+    strip_audio_event_tags,
+)
 from backend_client import BackendLessonClient
 from bilingual import (
     ensure_terminal_punct,
@@ -76,12 +81,15 @@ def score_pronunciation(
       - 40% focusWord accuracy + STT confidence
     Returns (score, is_noise_or_empty).
     """
-    spoken_tokens = _normalize_tokens(spoken, lang)
+    cleaned_spoken = strip_audio_event_tags(spoken)
+    spoken_tokens = _normalize_tokens(cleaned_spoken, lang)
     if not spoken_tokens:
         return 0, True
-    if _has_latin_letters(expected_phrase) and not _has_latin_letters(spoken):
+    if _has_latin_letters(expected_phrase) and not _has_latin_letters(cleaned_spoken):
         return 0, True
-    if stt_confidence is not None and stt_confidence < 0.35 and len(spoken_tokens) <= 1:
+    if not script_matches_expected(cleaned_spoken, [lang]):
+        return 0, True
+    if is_non_speech_noise(cleaned_spoken, expected_lang=lang, confidence=stt_confidence):
         return 0, True
 
     expected_tokens = _normalize_tokens(expected_phrase, lang)
@@ -114,7 +122,7 @@ def score_pronunciation(
     else:
         focus_sim = phrase_match
 
-    conf = stt_confidence if (stt_confidence is not None and stt_confidence > 0) else 0.90
+    conf = stt_confidence if (stt_confidence is not None and stt_confidence > 0) else max(0.50, phrase_match)
     focus_component = 0.65 * focus_sim + 0.35 * min(1.0, conf)
 
     raw_score = (0.60 * phrase_match + 0.40 * focus_component) * 100.0
@@ -218,6 +226,7 @@ class LessonOrchestrator:
         self._last_user_spoken_turn_id: str = ""
         self._last_user_spoken_text: str = ""
         self._consecutive_noise_count: int = 0
+        self._last_noise_alert_at: float = 0.0
 
         self.completed_goal_ids: set[str] = set()
         self.roleplay_turns: int = 0
@@ -1423,7 +1432,10 @@ class LessonOrchestrator:
     async def _handle_noise_input(self, focus_word: str = "") -> None:
         """UC-12 · Adaptive Fallback: zero penalty on noisy/unclear audio; after 2 consecutive hits suggest text."""
         self._consecutive_noise_count += 1
-        if self._consecutive_noise_count >= 2:
+        now = time.time()
+        if self._consecutive_noise_count >= 2 and (now - self._last_noise_alert_at) >= 30.0:
+            self._consecutive_noise_count = 0
+            self._last_noise_alert_at = now
             await self.broadcast({
                 "type": "audio_alert",
                 "seq": self._next_seq(),
@@ -2846,7 +2858,17 @@ class LessonAgent(Agent):
             asyncio.create_task(orch.handle_structured_user_turn(text, confidence))
             raise StopResponse()
 
-        if text:
+        cleaned_rp = strip_audio_event_tags(text)
+        if is_non_speech_noise(
+            cleaned_rp,
+            expected_lang=orch.target_lang,
+            secondary_lang=orch.explanation_lang,
+            confidence=confidence,
+        ):
+            raise StopResponse()
+
+        if cleaned_rp:
+            text = cleaned_rp
             # Check UC-09 Native Rescue in roleplay before running LLM
             intent = await orch._classify_learner_intent(text)
             if intent == "question":

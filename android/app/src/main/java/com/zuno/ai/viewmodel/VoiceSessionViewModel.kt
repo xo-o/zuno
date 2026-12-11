@@ -37,10 +37,15 @@ import com.zuno.ai.model.ChatMessage
 import com.zuno.ai.model.Speaker
 import com.zuno.ai.service.SessionExpiredException
 import com.zuno.ai.service.TokenService
+import io.livekit.android.AudioOptions
+import io.livekit.android.AudioType
 import io.livekit.android.LiveKit
+import io.livekit.android.LiveKitOverrides
+import io.livekit.android.RoomOptions
 import io.livekit.android.events.RoomEvent
 import io.livekit.android.room.Room
 import io.livekit.android.room.track.DataPublishReliability
+import io.livekit.android.room.track.LocalAudioTrackOptions
 import io.livekit.android.room.track.RemoteAudioTrack
 import io.livekit.android.room.track.Track
 import io.livekit.android.room.track.VideoTrack
@@ -392,7 +397,22 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
         enableMic: Boolean = true,
     ) {
         _roomName.value = roomName
-        val room = LiveKit.create(getApplication())
+        val room = LiveKit.create(
+            appContext = getApplication(),
+            options = RoomOptions(
+                audioTrackCaptureDefaults = LocalAudioTrackOptions(
+                    noiseSuppression = true,
+                    echoCancellation = true,
+                    autoGainControl = true,
+                    typingNoiseDetection = true,
+                ),
+            ),
+            overrides = LiveKitOverrides(
+                audioOptions = AudioOptions(
+                    audioOutputType = AudioType.CallAudioType(),
+                ),
+            ),
+        )
         currentRoom = room
 
         eventJob = viewModelScope.launch {
@@ -402,6 +422,10 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
         }
 
         room.connect(url, token)
+        // Route audio output (headset or speakerphone) BEFORE starting mic capture so hardware AEC
+        // converges on the final route without a mid-capture audio switch glitch.
+        _isSpeakerOn.value = true
+        applySpeakerRouting(room, speakerOn = true, preferHeadset = true)
         if (enableMic) {
             runCatching { room.localParticipant.setMicrophoneEnabled(true) }
                 .onSuccess { _isMuted.value = false }
@@ -428,8 +452,6 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
             _isCameraEnabled.value = false
         }
         refreshVideoTracks(room)
-        _isSpeakerOn.value = true
-        applySpeakerRouting(room, speakerOn = true, preferHeadset = true)
         levelJob = viewModelScope.launch { pollAudioLevels(room) }
         if (_agentState.value == AgentState.CONNECTING) {
             _agentState.value = AgentState.IDLE
@@ -530,6 +552,8 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
                     val nextQuiet = nextMuted
                     _isQuietMode.value = nextQuiet
                     sendInputMode(quiet = nextQuiet, micMuted = nextMuted)
+                } else {
+                    sendInputMode(quiet = false, micMuted = nextMuted)
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to toggle microphone", e)
@@ -957,17 +981,35 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
     }
 
     private suspend fun pollAudioLevels(room: Room) {
+        var smoothUser = 0f
+        var smoothAgent = 0f
         while (true) {
-            val user = if (_isMuted.value) 0f else room.localParticipant.audioLevel
-            val agent = room.remoteParticipants.values.maxOfOrNull { it.audioLevel } ?: 0f
-            _userAudioLevel.value = normalizeLevel(user)
-            _agentAudioLevel.value = normalizeLevel(agent)
+            val rawUser = if (_isMuted.value) 0f else room.localParticipant.audioLevel
+            val rawAgent = room.remoteParticipants.values.maxOfOrNull { it.audioLevel } ?: 0f
+            val targetUser = normalizeLevel(rawUser)
+            val targetAgent = normalizeLevel(rawAgent)
+            smoothUser = smoothLevel(smoothUser, targetUser)
+            smoothAgent = smoothLevel(smoothAgent, targetAgent)
+            _userAudioLevel.value = smoothUser
+            _agentAudioLevel.value = smoothAgent
             delay(LEVEL_POLL_MS)
         }
     }
 
-    /** LiveKit levels sit mostly in 0..0.3 for speech; lift them into a usable 0..1 range. */
-    private fun normalizeLevel(raw: Float): Float = (sqrt(raw.coerceAtLeast(0f)) * 1.6f).coerceIn(0f, 1f)
+    /**
+     * Suppresses ambient room-hum below [AUDIO_NOISE_FLOOR], then lifts LiveKit speech levels
+     * (mostly 0..0.3) into a responsive 0..1 range.
+     */
+    private fun normalizeLevel(raw: Float): Float {
+        val gated = ((raw - AUDIO_NOISE_FLOOR) / (1f - AUDIO_NOISE_FLOOR)).coerceAtLeast(0f)
+        return (sqrt(gated) * 1.6f).coerceIn(0f, 1f)
+    }
+
+    private fun smoothLevel(prev: Float, target: Float): Float {
+        val alpha = if (target >= prev) 0.45f else 0.25f
+        val next = prev + (target - prev) * alpha
+        return if (next < 0.01f && target == 0f) 0f else next
+    }
 
     private fun addOrUpdateMessage(
         speaker: Speaker,
@@ -1022,6 +1064,7 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
     companion object {
         private const val TAG = "VoiceSessionViewModel"
         private const val LEVEL_POLL_MS = 50L
+        private const val AUDIO_NOISE_FLOOR = 0.015f
 
         private fun stripVoiceTags(text: String): String {
             return text

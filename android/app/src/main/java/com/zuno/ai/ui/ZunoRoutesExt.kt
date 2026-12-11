@@ -1250,7 +1250,12 @@ internal fun ChatRouteHost(
         recordingTargetWord = null
         recordingTargetCue = null
         if (recorded == null) {
-            onToast(localizedContext.getString(R.string.aifriend_voice_note_too_short))
+            val msgRes = if (voiceNoteRecorder.lastFailureReason == com.zuno.ai.data.VoiceNoteFailureReason.NO_SPEECH) {
+                R.string.aifriend_voice_note_no_speech
+            } else {
+                R.string.aifriend_voice_note_too_short
+            }
+            onToast(localizedContext.getString(msgRes))
             return
         }
         zunoViewModel.sendVoiceNote(
@@ -1560,7 +1565,12 @@ internal fun PeerChatRouteContainer(
 
     fun submitPeerVoiceNote(recorded: com.zuno.ai.data.VoiceNoteRecordingResult?) {
         if (recorded == null) {
-            toasts.show(ToastEvent(localizedContext.getString(R.string.aifriend_voice_note_too_short)))
+            val msgRes = if (peerVoiceRecorder.lastFailureReason == com.zuno.ai.data.VoiceNoteFailureReason.NO_SPEECH) {
+                R.string.aifriend_voice_note_no_speech
+            } else {
+                R.string.aifriend_voice_note_too_short
+            }
+            toasts.show(ToastEvent(localizedContext.getString(msgRes)))
             return
         }
         zunoViewModel.sendPeerVoiceNote(
