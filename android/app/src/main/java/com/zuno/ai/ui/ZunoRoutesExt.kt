@@ -23,6 +23,7 @@ import com.zuno.ai.R
 import com.zuno.ai.avatar.catalog.TutorAvatarCatalog
 import com.zuno.ai.avatar.model.TutorAvatarProfile
 import com.zuno.ai.data.AppLanguage
+import com.zuno.ai.data.AppUpdateCheckOutcome
 import com.zuno.ai.data.AppUpdateInfo
 import com.zuno.ai.data.Attachment
 import com.zuno.ai.data.CartesiaAudioPlayer
@@ -810,15 +811,22 @@ internal fun SettingsAndNotificationsRouteHost(
                 onCheckForUpdates = {
                     if (!checkingUpdates) {
                         checkingUpdates = true
-                        zunoViewModel.checkForAppUpdate { info ->
+                        zunoViewModel.checkForAppUpdate { outcome, _ ->
                             checkingUpdates = false
-                            if (info?.hasUpdate != true) {
-                                toasts.show(
+                            when (outcome) {
+                                AppUpdateCheckOutcome.UpToDate -> toasts.show(
                                     ToastEvent(
                                         context.getString(R.string.about_up_to_date_toast, BuildConfig.VERSION_NAME),
                                         ToastIcon.Check,
                                     ),
                                 )
+                                AppUpdateCheckOutcome.Failed -> toasts.show(
+                                    ToastEvent(
+                                        context.getString(R.string.about_check_updates_failed),
+                                        ToastIcon.Alert,
+                                    ),
+                                )
+                                AppUpdateCheckOutcome.UpdateAvailable -> Unit
                             }
                         }
                     }

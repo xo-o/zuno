@@ -977,6 +977,7 @@
     <string name="about_update_short">Update</string>
     <string name="about_check_updates">Check for updates</string>
     <string name="about_up_to_date_toast">You’re up to date · v%1$s</string>
+    <string name="about_check_updates_failed">Couldn’t check for updates. Please try again.</string>
     <string name="about_release_notes">Release notes</string>
     <string name="about_whats_new">What’s new</string>
     <string name="about_rate_app">Rate ZunoAI</string>

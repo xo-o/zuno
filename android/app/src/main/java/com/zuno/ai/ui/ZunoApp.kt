@@ -1602,6 +1602,11 @@ fun ZunoApp(
     }
 
     fun openPlayStoreForUpdate(storeUrl: String = AppUpdateInfo.PLAY_STORE_HTTPS_URL) {
+        val activity = context as? android.app.Activity
+        val isRequired = appUpdateInfo?.required == true
+        if (activity != null && appUpdateInfo?.hasUpdate == true && zunoViewModel.launchInAppUpdate(activity, isRequired)) {
+            return
+        }
         try {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppUpdateInfo.PLAY_STORE_MARKET_URL)))
         } catch (_: android.content.ActivityNotFoundException) {

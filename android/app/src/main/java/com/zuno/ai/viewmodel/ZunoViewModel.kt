@@ -1,15 +1,20 @@
 package com.zuno.ai.viewmodel
 
+import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.android.play.core.appupdate.AppUpdateInfo as PlayAppUpdateInfo
 import com.zuno.ai.BuildConfig
 import com.zuno.ai.auth.SessionTokenStore
 import com.zuno.ai.data.ApiException
 import com.zuno.ai.data.AppLanguage
+import com.zuno.ai.data.AppUpdateCheckOutcome
 import com.zuno.ai.data.AppUpdateInfo
+import com.zuno.ai.data.AppUpdateResolver
+import com.zuno.ai.data.PlayUpdateChecker
 import com.zuno.ai.data.Attachment
 import com.zuno.ai.data.AttachmentFiles
 import com.zuno.ai.data.AttachmentKind
@@ -286,6 +291,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _appUpdateInfo = MutableStateFlow<AppUpdateInfo?>(null)
     val appUpdateInfo: StateFlow<AppUpdateInfo?> = _appUpdateInfo.asStateFlow()
+    private var latestPlayUpdateInfo: PlayAppUpdateInfo? = null
 
     private val _readNotificationIds = MutableStateFlow<Set<String>>(
         notifPrefsStore.getStringSet(KEY_READ_IDS, emptySet()).orEmpty().toSet(),
@@ -2985,15 +2991,31 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
 
     // ── App Version, Updates & System Notifications Inbox ───────────────────
 
-    fun checkForAppUpdate(onResult: ((AppUpdateInfo?) -> Unit)? = null) {
+    fun checkForAppUpdate(onResult: ((AppUpdateCheckOutcome, AppUpdateInfo?) -> Unit)? = null) {
         viewModelScope.launch {
-            val info = api.appUpdateStatus(BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME)
-            if (info != null) {
-                _appUpdateInfo.value = info
+            val playStatus = PlayUpdateChecker.queryPlayStore(getApplication())
+            val availableFromPlay = playStatus.availableVersionCode?.takeIf { playStatus.updateAvailable }
+            val backendInfo = api.appUpdateStatus(
+                currentVersionCode = BuildConfig.VERSION_CODE,
+                currentVersionName = BuildConfig.VERSION_NAME,
+                availableVersionCode = availableFromPlay,
+            )
+            val (outcome, resolved) = AppUpdateResolver.resolve(
+                playStatus = playStatus,
+                backendInfo = backendInfo,
+                currentVersionCode = BuildConfig.VERSION_CODE,
+                currentVersionName = BuildConfig.VERSION_NAME,
+            )
+            latestPlayUpdateInfo = if (playStatus.updateAvailable) playStatus.playInfo else null
+            if (resolved != null) {
+                _appUpdateInfo.value = resolved
             }
-            onResult?.invoke(info)
+            onResult?.invoke(outcome, resolved)
         }
     }
+
+    fun launchInAppUpdate(activity: Activity, required: Boolean = false): Boolean =
+        PlayUpdateChecker.startInAppUpdate(activity, latestPlayUpdateInfo, required)
 
     fun dismissUpdateSheet(versionCode: Int) {
         _updateSheetDismissedVersion.value = versionCode

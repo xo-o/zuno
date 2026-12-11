@@ -1,0 +1,182 @@
+export type ReleaseHighlightCategory = "new" | "improved" | "fixed";
+
+export interface AppReleaseHighlight {
+  category: ReleaseHighlightCategory;
+  title: string;
+  description: string;
+}
+
+export interface AppReleaseEntry {
+  version: string;
+  versionCode: number;
+  dateLabel: string;
+  summary: string;
+  highlights: AppReleaseHighlight[];
+}
+
+export const ANDROID_STORE_URL =
+  "https://play.google.com/store/apps/details?id=com.zuno.ai";
+
+/**
+ * Ordered newest-first. Prepend a new entry here whenever publishing a new Android release
+ * (see `.agents/skills/publish-android-release/SKILL.md`).
+ */
+export const ANDROID_RELEASES: readonly AppReleaseEntry[] = [
+  {
+    version: "1.0.16",
+    versionCode: 18,
+    dateLabel: "Dec 11, 2026",
+    summary:
+      "Native Google Play in-app updates, live What's New release history, and reliable update status checks.",
+    highlights: [
+      {
+        category: "new",
+        title: "In-app Google Play updates",
+        description:
+          "Update ZunoAI right from Settings → About with automatic detection for your Play track.",
+      },
+      {
+        category: "improved",
+        title: "Live What's New release notes",
+        description:
+          "Always see the latest release highlights and version history directly from ZunoAI.",
+      },
+      {
+        category: "fixed",
+        title: "Accurate update check status",
+        description:
+          "Clearly distinguishes connection issues from being up to date when checking for new versions.",
+      },
+    ],
+  },
+  {
+    version: "1.0.15",
+    versionCode: 17,
+    dateLabel: "Dec 11, 2026",
+    summary:
+      "Clearer voice calls with noise cancellation, smarter turn detection, and voice note silence detection.",
+    highlights: [
+      {
+        category: "new",
+        title: "Studio-grade noise cancellation",
+        description:
+          "Background noise filtering and hardware echo cancellation keep your voice crisp in busy spaces.",
+      },
+      {
+        category: "improved",
+        title: "Smarter turn detection & audio routing",
+        description:
+          "More natural pauses across all 20 languages, smoother speaker/headset switching, and synced mute states.",
+      },
+      {
+        category: "fixed",
+        title: "Voice note silence detection",
+        description:
+          "Detects silent recordings locally and gives clear feedback when no speech is captured.",
+      },
+    ],
+  },
+  {
+    version: "1.0.14",
+    versionCode: 16,
+    dateLabel: "Dec 11, 2026",
+    summary:
+      "Faster 500ms hold-to-call from Home, top-20 global languages, and consistent explanation language settings.",
+    highlights: [
+      {
+        category: "improved",
+        title: "Instant 500ms hold-to-call",
+        description:
+          "Press and hold the Home voice orb for half a second to jump straight into a call.",
+      },
+      {
+        category: "new",
+        title: "Top 20 global languages",
+        description:
+          "Choose from 20 supported languages with dedicated ElevenLabs voices and per-language explanation settings.",
+      },
+      {
+        category: "fixed",
+        title: "Consistent language switching",
+        description:
+          "Home, Topics, Roleplays, and AI Friends stay cleanly aligned when you change target or teaching languages.",
+      },
+    ],
+  },
+  {
+    version: "1.0.13",
+    versionCode: 15,
+    dateLabel: "Dec 10, 2026",
+    summary:
+      "1:1 peer chat with voice notes, attachments, live presence, and refreshed V2 visuals.",
+    highlights: [
+      {
+        category: "new",
+        title: "Peer chat & voice notes",
+        description:
+          "Practice directly with other learners using text, voice notes, attachments, and instant translations.",
+      },
+      {
+        category: "improved",
+        title: "Live presence & V2 visual polish",
+        description:
+          "Real-time online status indicators, updated color tokens, and crisp Lexend typography.",
+      },
+    ],
+  },
+];
+
+export interface AndroidVersionResponse {
+  platform: "android";
+  latestVersion: string;
+  latestVersionCode: number;
+  minSupportedVersionCode: number;
+  required: boolean;
+  summary: string;
+  releasedAtLabel: string;
+  highlights: AppReleaseHighlight[];
+  storeUrl: string;
+  releases: AppReleaseEntry[];
+}
+
+export function resolveAndroidVersionPayload(options: {
+  currentVersionCode?: number;
+  availableVersionCode?: number;
+  minSupportedVersionCode?: number;
+}): AndroidVersionResponse {
+  const minSupported =
+    options.minSupportedVersionCode ??
+    Math.max(1, Number.parseInt(process.env.ANDROID_MIN_SUPPORTED_VERSION_CODE ?? "1", 10) || 1);
+
+  const latestCatalog = ANDROID_RELEASES[0];
+  const requestedCode =
+    options.availableVersionCode && options.availableVersionCode > 0
+      ? options.availableVersionCode
+      : undefined;
+
+  const matched = requestedCode
+    ? ANDROID_RELEASES.find((entry) => entry.versionCode === requestedCode)
+    : undefined;
+
+  const target = matched ?? latestCatalog;
+  const effectiveLatestCode =
+    requestedCode && !matched && requestedCode > latestCatalog.versionCode
+      ? requestedCode
+      : target.versionCode;
+
+  const currentCode = options.currentVersionCode ?? 0;
+  const required = currentCode > 0 && currentCode < minSupported;
+
+  return {
+    platform: "android",
+    latestVersion: target.version,
+    latestVersionCode: effectiveLatestCode,
+    minSupportedVersionCode: minSupported,
+    required,
+    summary: target.summary,
+    releasedAtLabel: target.dateLabel,
+    highlights: target.highlights,
+    storeUrl: ANDROID_STORE_URL,
+    releases: [...ANDROID_RELEASES],
+  };
+}

@@ -21,6 +21,8 @@ data class AppReleaseNote(
     val highlights: List<AppReleaseHighlight>,
 )
 
+enum class AppUpdateCheckOutcome { UpdateAvailable, UpToDate, Failed }
+
 data class AppUpdateInfo(
     val latestVersion: String,
     val latestVersionCode: Int,
@@ -28,6 +30,7 @@ data class AppUpdateInfo(
     val summary: String,
     val releaseNotes: AppReleaseNote,
     val storeUrl: String = PLAY_STORE_HTTPS_URL,
+    val releases: List<AppReleaseNote> = emptyList(),
 ) {
     val hasUpdate: Boolean
         get() = AppReleaseCatalog.hasNewerVersion(
@@ -43,8 +46,74 @@ data class AppUpdateInfo(
     }
 }
 
+object AppUpdateResolver {
+    fun resolve(
+        playStatus: PlayStoreUpdateStatus,
+        backendInfo: AppUpdateInfo?,
+        currentVersionCode: Int = BuildConfig.VERSION_CODE,
+        currentVersionName: String = BuildConfig.VERSION_NAME,
+    ): Pair<AppUpdateCheckOutcome, AppUpdateInfo?> {
+        // 1. Google Play confirmed an update on this user's exact track (internal/alpha/beta/production).
+        val playCode = playStatus.availableVersionCode
+        if (playStatus.playReachable && playStatus.updateAvailable && playCode != null && playCode > currentVersionCode) {
+            val matchedRelease = backendInfo?.releases?.firstOrNull { it.versionCode == playCode }
+                ?: backendInfo?.releaseNotes?.takeIf { it.versionCode == playCode }
+            val resolvedVersion = matchedRelease?.version
+                ?: backendInfo?.latestVersion?.takeIf { backendInfo.latestVersionCode == playCode }
+                ?: "v$playCode"
+            val resolvedSummary = matchedRelease?.summary
+                ?: backendInfo?.summary
+                ?: "A new update is available on Google Play."
+            val resolvedNote = matchedRelease ?: AppReleaseNote(
+                version = resolvedVersion,
+                versionCode = playCode,
+                dateLabel = backendInfo?.releaseNotes?.dateLabel ?: "Today",
+                summary = resolvedSummary,
+                highlights = backendInfo?.releaseNotes?.highlights
+                    ?: AppReleaseCatalog.bundledReleases(currentVersionName, currentVersionCode).first().highlights,
+            )
+            val merged = AppUpdateInfo(
+                latestVersion = resolvedVersion,
+                latestVersionCode = playCode,
+                required = backendInfo?.required == true,
+                summary = resolvedSummary,
+                releaseNotes = resolvedNote,
+                storeUrl = backendInfo?.storeUrl ?: AppUpdateInfo.PLAY_STORE_HTTPS_URL,
+                releases = backendInfo?.releases.orEmpty(),
+            )
+            return AppUpdateCheckOutcome.UpdateAvailable to merged
+        }
+
+        // 2. Google Play is reachable and explicitly reports NO update for this user's track.
+        if (playStatus.playReachable && !playStatus.updateAvailable) {
+            if (backendInfo != null && backendInfo.required) {
+                return AppUpdateCheckOutcome.UpdateAvailable to backendInfo
+            }
+            // Keep fresh release history for "What's New", without showing a false optional update banner.
+            val currentCatalogInfo = backendInfo?.copy(
+                latestVersion = currentVersionName,
+                latestVersionCode = currentVersionCode,
+                required = false,
+            )
+            return AppUpdateCheckOutcome.UpToDate to currentCatalogInfo
+        }
+
+        // 3. Google Play isn't reachable (e.g., sideloaded/debug APK): rely on backend /api/app/version.
+        if (backendInfo == null) {
+            return AppUpdateCheckOutcome.Failed to null
+        }
+        val backendHasUpdate = AppReleaseCatalog.hasNewerVersion(
+            currentVersionCode = currentVersionCode,
+            currentVersionName = currentVersionName,
+            latestVersionCode = backendInfo.latestVersionCode,
+            latestVersionName = backendInfo.latestVersion,
+        )
+        return (if (backendHasUpdate) AppUpdateCheckOutcome.UpdateAvailable else AppUpdateCheckOutcome.UpToDate) to backendInfo
+    }
+}
+
 object AppReleaseCatalog {
-    /** Bundled release notes for installed and recent versions. */
+    /** Bundled release notes fallback when offline or before the first version check completes. */
     fun bundledReleases(
         currentVersionName: String = BuildConfig.VERSION_NAME,
         currentVersionCode: Int = BuildConfig.VERSION_CODE,
@@ -52,41 +121,64 @@ object AppReleaseCatalog {
         AppReleaseNote(
             version = currentVersionName,
             versionCode = currentVersionCode,
-            dateLabel = "Nov 26, 2026",
-            summary = "System notifications inbox, streamlined About & update status, and consistent Settings icons.",
+            dateLabel = "Dec 11, 2026",
+            summary = "Native Google Play in-app updates, live What's New release history, and reliable update status checks.",
             highlights = listOf(
                 AppReleaseHighlight(
                     category = ReleaseHighlightCategory.New,
-                    title = "System notifications inbox",
-                    description = "Catch user messages, live room invites, and app updates from the sidebar bell.",
+                    title = "In-app Google Play updates",
+                    description = "Update ZunoAI right from Settings → About with automatic detection for your Play track.",
                 ),
                 AppReleaseHighlight(
                     category = ReleaseHighlightCategory.Improved,
-                    title = "Streamlined About & update check",
-                    description = "One-tap update status strip, release notes timeline, and live version check.",
+                    title = "Live What's New release notes",
+                    description = "Always see the latest release highlights and version history directly from ZunoAI.",
                 ),
                 AppReleaseHighlight(
                     category = ReleaseHighlightCategory.Fixed,
-                    title = "Consistent Settings icons",
-                    description = "Unified icon colors and contrast across all Settings screens.",
+                    title = "Accurate update check status",
+                    description = "Clearly distinguishes connection issues from being up to date when checking for new versions.",
                 ),
             ),
         ),
         AppReleaseNote(
-            version = "1.0.7",
-            versionCode = (currentVersionCode - 1).coerceAtLeast(1),
-            dateLabel = "Nov 25, 2026",
-            summary = "Smarter onboarding parsing, synced app locale, and faster live voice replies.",
+            version = "1.0.15",
+            versionCode = 17,
+            dateLabel = "Dec 11, 2026",
+            summary = "Clearer voice calls with noise cancellation, smarter turn detection, and voice note silence detection.",
             highlights = listOf(
                 AppReleaseHighlight(
+                    category = ReleaseHighlightCategory.New,
+                    title = "Studio-grade noise cancellation",
+                    description = "Background noise filtering and hardware echo cancellation keep your voice crisp in busy spaces.",
+                ),
+                AppReleaseHighlight(
                     category = ReleaseHighlightCategory.Improved,
-                    title = "Faster live voice replies",
-                    description = "Smoother turn-taking and barge-in during Free Talk and Roleplays.",
+                    title = "Smarter turn detection & audio routing",
+                    description = "More natural pauses across all 20 languages, smoother speaker/headset switching, and synced mute states.",
                 ),
                 AppReleaseHighlight(
                     category = ReleaseHighlightCategory.Fixed,
-                    title = "Audio focus after phone calls",
-                    description = "Calls automatically resume your session mic without reconnecting.",
+                    title = "Voice note silence detection",
+                    description = "Detects silent recordings locally and gives clear feedback when no speech is captured.",
+                ),
+            ),
+        ),
+        AppReleaseNote(
+            version = "1.0.14",
+            versionCode = 16,
+            dateLabel = "Dec 11, 2026",
+            summary = "Faster 500ms hold-to-call from Home, top-20 global languages, and consistent explanation language settings.",
+            highlights = listOf(
+                AppReleaseHighlight(
+                    category = ReleaseHighlightCategory.Improved,
+                    title = "Instant 500ms hold-to-call",
+                    description = "Press and hold the Home voice orb for half a second to jump straight into a call.",
+                ),
+                AppReleaseHighlight(
+                    category = ReleaseHighlightCategory.New,
+                    title = "Top 20 global languages",
+                    description = "Choose from 20 supported languages with dedicated ElevenLabs voices and per-language explanation settings.",
                 ),
             ),
         ),
@@ -150,6 +242,41 @@ internal fun JSONObject.toAppUpdateInfoOrNull(
             AppReleaseCatalog.bundledReleases(currentVersionName, currentVersionCode).first().highlights
         },
     )
+    val releasesArr = optJSONArray("releases")
+    val parsedReleases = if (releasesArr != null) {
+        List(releasesArr.length()) { idx ->
+            val obj = releasesArr.optJSONObject(idx) ?: return@List null
+            val ver = obj.optString("version").ifBlank { return@List null }
+            val code = obj.optInt("versionCode", 0)
+            val relHighlightsArr = obj.optJSONArray("highlights")
+            val relHighlights = if (relHighlightsArr != null) {
+                List(relHighlightsArr.length()) { hIdx ->
+                    val hObj = relHighlightsArr.optJSONObject(hIdx)
+                    val hCat = when (hObj?.optString("category")?.lowercase()) {
+                        "improved" -> ReleaseHighlightCategory.Improved
+                        "fixed" -> ReleaseHighlightCategory.Fixed
+                        else -> ReleaseHighlightCategory.New
+                    }
+                    AppReleaseHighlight(
+                        category = hCat,
+                        title = hObj?.optString("title").orEmpty(),
+                        description = hObj?.optString("description").orEmpty(),
+                    )
+                }.filter { it.title.isNotBlank() }
+            } else {
+                emptyList()
+            }
+            AppReleaseNote(
+                version = ver,
+                versionCode = code,
+                dateLabel = obj.optString("dateLabel").ifBlank { "Today" },
+                summary = obj.optString("summary").orEmpty(),
+                highlights = relHighlights,
+            )
+        }.filterNotNull()
+    } else {
+        emptyList()
+    }
     return AppUpdateInfo(
         latestVersion = latestVersion,
         latestVersionCode = latestCode,
@@ -157,6 +284,7 @@ internal fun JSONObject.toAppUpdateInfoOrNull(
         summary = summary,
         releaseNotes = note,
         storeUrl = optString("storeUrl").ifBlank { AppUpdateInfo.PLAY_STORE_HTTPS_URL },
+        releases = parsedReleases,
     )
 }
 

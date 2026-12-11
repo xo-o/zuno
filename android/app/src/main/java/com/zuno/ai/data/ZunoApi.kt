@@ -1008,9 +1008,11 @@ class ZunoApi(
     suspend fun appUpdateStatus(
         currentVersionCode: Int = BuildConfig.VERSION_CODE,
         currentVersionName: String = BuildConfig.VERSION_NAME,
+        availableVersionCode: Int? = null,
     ): AppUpdateInfo? = try {
+        val availQuery = availableVersionCode?.takeIf { it > 0 }?.let { "&availableVersionCode=$it" }.orEmpty()
         val req = Request.Builder()
-            .url("$apiUrl/app/version?platform=android&versionCode=$currentVersionCode&versionName=$currentVersionName")
+            .url("$apiUrl/app/version?platform=android&versionCode=$currentVersionCode&versionName=$currentVersionName$availQuery")
             .get()
             .build()
         execute(req).toAppUpdateInfoOrNull(currentVersionCode, currentVersionName)

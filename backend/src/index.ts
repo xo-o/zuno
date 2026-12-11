@@ -36,6 +36,7 @@ import { getProfile, getProfileForLanguage, resolveExplanationLanguage, type Lea
 import { variety, voiceInstructions } from "./lib/tutor.js";
 import { resolveTutor, TUTOR_CATALOG } from "./lib/voices.js";
 import { accountDeletionRoutes } from "./routes/account.js";
+import { appVersionRoutes } from "./routes/appVersion.js";
 import { attachmentRoutes } from "./routes/attachments.js";
 import { betaRoutes } from "./routes/beta.js";
 import { chatRoutes } from "./routes/chats.js";
@@ -143,7 +144,8 @@ app.route("/api/schedules", scheduleRoutes);
 app.route("/api/vocabulary", vocabularyRoutes);
 app.route("/api/live-rooms", liveRoomRoutes);
 
-// Public endpoints for the website (heyzuno.app): account deletion by email link and the contact form.
+// Public endpoints for the website (heyzuno.app) and mobile app version checks.
+app.route("/api/app", appVersionRoutes);
 app.route("/api/account/deletion", accountDeletionRoutes);
 app.route("/api/beta", betaRoutes);
 app.route("/api/contact", contactRoutes);

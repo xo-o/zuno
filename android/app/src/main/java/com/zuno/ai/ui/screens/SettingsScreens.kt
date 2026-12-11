@@ -2357,13 +2357,17 @@ fun SettingsWhatsNewScreen(
     val bundled = remember(appVersionName, appVersionCode) {
         AppReleaseCatalog.bundledReleases(appVersionName, appVersionCode)
     }
+    val baseReleases = remember(availableUpdate, bundled) {
+        val remote = availableUpdate?.releases.orEmpty()
+        if (remote.isNotEmpty()) remote else bundled
+    }
     val hasUpdate = availableUpdate?.hasUpdate == true
-    val releases = remember(availableUpdate, bundled) {
+    val releases = remember(availableUpdate, baseReleases, hasUpdate) {
         if (hasUpdate) {
             val upd = availableUpdate!!
-            listOf(upd.releaseNotes) + bundled.filterNot { it.version == upd.latestVersion }
+            listOf(upd.releaseNotes) + baseReleases.filterNot { it.version == upd.latestVersion }
         } else {
-            bundled
+            baseReleases
         }
     }
 
