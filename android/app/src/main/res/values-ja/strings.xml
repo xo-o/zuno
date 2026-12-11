@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Zuno</string>
+
+    <!-- Common -->
+    <string name="common_back">戻る</string>
+    <string name="common_cancel">キャンセル</string>
+    <string name="common_save">保存</string>
+    <string name="common_got_it">了解</string>
+    <string name="common_try_again">再試行</string>
+    <string name="common_coming_soon">%1$s — 近日公開</string>
+
+    <!-- Drawer -->
+    <string name="drawer_free_talk">フリートーク</string>
+    <string name="drawer_topics">トピック</string>
+    <string name="drawer_roleplays">ロールプレイ</string>
+    <string name="drawer_progress">進捗</string>
+    <string name="drawer_vocabulary">単語帳</string>
+    <string name="drawer_unread_count">未読 %1$d 件</string>
+    <string name="drawer_recent_sessions">最近のセッション</string>
+    <string name="drawer_recent_empty">会話、トピック、ロールプレイがここに表示されます。</string>
+    <string name="drawer_upgrade_banner">Zuno Pro でもっと学ぶ</string>
+    <string name="drawer_upgrade_action">アップグレード</string>
+    <string name="drawer_settings">設定</string>
+    <string name="drawer_new_chat">新しいフリートーク</string>
+
+    <!-- Home -->
+    <string name="home_type_instead">テキストで入力</string>
+    <string name="home_greeting_named">%1$sさん、何でも質問・練習しましょう</string>
+    <string name="home_greeting_unnamed">何でも質問・練習しましょう</string>
+
+    <!-- Settings · 1 & 2 · Overview / Scrolled -->
+    <string name="settings_title">設定</string>
+    <string name="settings_free_plan">無料プラン</string>
+    <string name="settings_account">アカウント</string>
+    <string name="settings_learning">学習</string>
+    <string name="settings_app_language">アプリ言語</string>
+    <string name="settings_preferences">環境設定</string>
+    <string name="settings_notifications">通知</string>
+    <string name="settings_about">このアプリについて</string>
+    <string name="settings_contact_support">サポートに連絡</string>
+    <string name="settings_sign_out">ログアウト</string>
+    <string name="settings_delete_account">アカウントを削除</string>
+
+    <!-- Settings · 3 · Preferences & 3a · AI Tutor -->
+    <string name="settings_ai_tutor">AI チューター</string>
+    <string name="settings_ai_tutor_intro">AI チューターを選択してください。各チューターはどの言語でも自然な声で話します。</string>
+    <string name="settings_ai_tutor_active">使用中</string>
+    <string name="settings_ai_tutor_preview_sample">こんにちは、%1$sです！一緒に%2$sを練習しませんか？</string>
+    <string name="settings_pref_voice">AI チューター</string>
+    <string name="settings_pref_voice_warm">温かく親しみやすい</string>
+    <string name="settings_pref_voice_calm">穏やかで丁寧</string>
+    <string name="settings_pref_voice_crisp">はっきり明快</string>
+    <string name="settings_pref_voice_energetic">元気で明るい</string>
+    <string name="settings_pref_voice_steady">落ち着いて明瞭</string>
+    <string name="settings_pref_voice_casual">気さくでリラックス</string>
+    <string name="settings_pref_teaching_style">指導スタイル</string>
+    <string name="settings_pref_style_balanced">バランス</string>
+    <string name="settings_pref_style_gentle">やさしい</string>
+    <string name="settings_pref_style_immersive">イマーシブ</string>
+    <string name="settings_pref_strict_mode">厳格モード</string>
+    <string name="settings_pref_strict_mode_sub">遠慮なく率直に添削します</string>
+    <string name="settings_pref_hands_free">ハンズフリーモード</string>
+    <string name="settings_pref_hands_free_sub">マイクをタップせずに話す</string>
+    <string name="settings_pref_suggest">返答のヒントを表示</string>
+    <string name="settings_pref_suggest_sub">言葉に詰まったときの返答アイデア</string>
+    <string name="settings_pref_show_translations">翻訳を表示</string>
+    <string name="settings_pref_explanations">解説言語</string>
+    <string name="settings_pref_explanations_app_value">%1$s（アプリ言語）</string>
+    <string name="settings_pref_explanations_immersion_value">%1$s（イマーシブ）</string>
+    <string name="settings_explanations_intro">%1$sの練習中に、Zuno が文法・語彙・添削を解説する言語を選んでください。</string>
+    <string name="settings_explanations_match_app">アプリ言語に合わせる</string>
+    <string name="settings_explanations_match_app_sub">現在：%1$s</string>
+    <string name="settings_explanations_immersion">%1$s（イマーシブ）</string>
+    <string name="settings_explanations_immersion_sub">すべての解説を%1$sで表示</string>
+    <string name="settings_pref_teach_in_lang">%1$sで教える</string>
+    <string name="settings_pref_teach_in_lang_sub">%2$sではなく%1$sで解説</string>
+
+    <!-- Settings · 4 · App language -->
+    <string name="settings_lang_intro">メニュー、ボタン、通知に適用されます。環境設定で変更しない限り解説にも使われます。</string>
+    <string name="settings_lang_match_device">端末の言語に合わせる</string>
+    <string name="settings_lang_using_device">%1$sを使用中</string>
+    <string name="settings_lang_en_us">英語（米国）</string>
+    <string name="settings_lang_es">スペイン語</string>
+    <string name="settings_lang_fr">フランス語</string>
+    <string name="settings_lang_de">ドイツ語</string>
+    <string name="settings_lang_it">イタリア語</string>
+    <string name="settings_lang_pt_br">ポルトガル語（ブラジル）</string>
+    <string name="settings_lang_nl">オランダ語</string>
+    <string name="settings_lang_pl">ポーランド語</string>
+
+    <!-- Settings · 5 · Learning -->
+    <string name="settings_learn_studying">学習中</string>
+    <string name="settings_learn_language">言語</string>
+    <string name="settings_learn_accent">アクセント</string>
+    <string name="settings_learn_accent_latam">ラテンアメリカ</string>
+    <string name="settings_learn_accent_spain">スペイン</string>
+    <string name="settings_learn_accent_us">アメリカ</string>
+    <string name="settings_learn_accent_uk">イギリス</string>
+    <string name="settings_learn_your_level">現在のレベル</string>
+    <string name="settings_learn_level_a1_title">A1 · 入門</string>
+    <string name="settings_learn_level_a1_desc">基本的な単語や挨拶を知っており、簡単な文を作り始めています。</string>
+    <string name="settings_learn_level_a2_title">A2 · 初級</string>
+    <string name="settings_learn_level_a2_desc">日常の習慣、買い物、旅行について簡単なやり取りができます。</string>
+    <string name="settings_learn_level_b1_title">B1 · 中級</string>
+    <string name="settings_learn_level_b1_desc">日常会話に対応でき、身近な話題について話せます。</string>
+    <string name="settings_learn_level_b2_title">B2 · 中上級</string>
+    <string name="settings_learn_level_b2_desc">流暢かつ自然に話し、自分の意見を明確に説明できます。</string>
+    <string name="settings_learn_level_c1_title">C1 · 上級</string>
+    <string name="settings_learn_level_c1_desc">複雑な状況でも無理なく考えを表現し、繊細な表現を使いこなせます。</string>
+    <string name="settings_learn_level_c2_title">C2 · 熟達</string>
+    <string name="settings_learn_level_c2_desc">あらゆる話題でネイティブ並みの正確さで理解し話せます。</string>
+    <string name="settings_learn_retake_check">レベルチェックを再受験</string>
+    <string name="settings_learn_retake_check_sub">Zuno と 5 分間チャット</string>
+    <string name="settings_learn_goals">目標</string>
+    <string name="settings_learn_daily_goal">1 日の目標</string>
+    <string name="settings_learn_daily_goal_min">%1$d 分</string>
+    <string name="settings_learn_focus">学習の目的</string>
+    <string name="settings_learn_focus_conversation">日常会話</string>
+    <string name="settings_learn_focus_travel">旅行</string>
+    <string name="settings_learn_focus_work">仕事・キャリア</string>
+    <string name="settings_learn_focus_exams">試験・文法</string>
+
+    <!-- Settings · 6 · Account -->
+    <string name="settings_acc_change_photo">写真を変更</string>
+    <string name="settings_acc_profile">プロフィール</string>
+    <string name="settings_acc_name">名前</string>
+    <string name="settings_acc_email">メールアドレス</string>
+    <string name="settings_acc_signed_in_google">Google でログイン中</string>
+    <string name="settings_acc_subscription">サブスクリプション</string>
+    <string name="settings_acc_plan">プラン</string>
+    <string name="settings_acc_plan_free">無料</string>
+    <string name="settings_acc_restore_purchases">購入を復元</string>
+    <string name="settings_acc_download_data">データをダウンロード</string>
+
+    <!-- Settings · 7 · Notifications -->
+    <string name="settings_notif_practice">練習</string>
+    <string name="settings_notif_daily_reminder">毎日のリマインダー</string>
+    <string name="settings_notif_daily_reminder_sub">連続記録を続けるための通知</string>
+    <string name="settings_notif_reminder_time">リマインダー時刻</string>
+    <string name="settings_notif_scheduled">予定のセッション</string>
+    <string name="settings_notif_scheduled_sub">セッション開始の 10 分前</string>
+    <string name="settings_notif_updates">お知らせ</string>
+    <string name="settings_notif_progress">進捗・マイルストーン</string>
+    <string name="settings_notif_new_topics">新しいトピック・ロールプレイ</string>
+    <string name="settings_notif_email">メール</string>
+    <string name="settings_notif_weekly_summary">週間サマリー</string>
+    <string name="settings_notif_weekly_summary_sub">学習した単語、時間、進捗</string>
+    <string name="settings_notif_product_news">製品ニュース</string>
+    <string name="settings_notif_footnote">端末の設定から通知をオフにすることもできます。</string>
+</resources>

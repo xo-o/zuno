@@ -59,8 +59,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -80,6 +82,8 @@ import com.zuno.ai.avatar.catalog.LocalActiveTutor
 import com.zuno.ai.avatar.catalog.TutorAvatarCatalog
 import com.zuno.ai.avatar.model.TutorAvatarProfile
 import com.zuno.ai.data.AppLanguage
+import com.zuno.ai.data.AppLanguagePrefs
+import com.zuno.ai.data.AppLanguageResolver
 import com.zuno.ai.data.AppUpdateInfo
 import com.zuno.ai.data.Attachment
 import com.zuno.ai.data.AttachmentFiles
@@ -582,22 +586,59 @@ fun ZunoApp(
         onDispose { tts.setAvatarSpeechSink(null) }
     }
 
+    val languagePrefs = remember(context) { AppLanguagePrefs(context) }
+    val initialResolvedLanguage = remember(languagePrefs) {
+        val deviceLang = AppLanguage.fromDeviceLocale(context) ?: AppLanguage.English
+        AppLanguageResolver.resolveInitial(
+            appCompatTag = AppCompatDelegate.getApplicationLocales().toLanguageTags(),
+            storedMode = languagePrefs.mode,
+            storedCode = languagePrefs.savedLanguageCode,
+            deviceLanguage = deviceLang,
+        )
+    }
+
     var matchDeviceLanguage by rememberSaveable {
-        mutableStateOf(AppCompatDelegate.getApplicationLocales().isEmpty)
+        mutableStateOf(initialResolvedLanguage.matchDevice)
     }
 
     var appLanguage by rememberSaveable {
-        val currentTag = AppCompatDelegate.getApplicationLocales().toLanguageTags()
-        mutableStateOf(
-            if (currentTag.isNotBlank()) AppLanguage.fromCode(currentTag)
-            else AppLanguage.fromCode(Locale.getDefault().language)
-        )
+        mutableStateOf(initialResolvedLanguage.language)
+    }
+
+    LaunchedEffect(initialResolvedLanguage) {
+        if (initialResolvedLanguage.shouldPersistExplicit) {
+            languagePrefs.saveExplicit(initialResolvedLanguage.language)
+        }
+        if (initialResolvedLanguage.shouldSyncAppCompat) {
+            val desiredTag = initialResolvedLanguage.language.bcp47
+            if (AppCompatDelegate.getApplicationLocales().toLanguageTags() != desiredTag) {
+                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(desiredTag))
+            }
+        }
     }
 
     LaunchedEffect(profile?.appLanguage) {
         val serverLang = profile?.appLanguage ?: return@LaunchedEffect
-        if (AppCompatDelegate.getApplicationLocales().isEmpty && !matchDeviceLanguage) {
-            appLanguage = serverLang
+        val deviceLang = AppLanguage.fromDeviceLocale(context) ?: AppLanguage.English
+        val resolved = AppLanguageResolver.resolveOnProfileLoaded(
+            currentLanguage = appLanguage,
+            currentMatchDevice = matchDeviceLanguage,
+            storedMode = languagePrefs.mode,
+            serverLanguage = serverLang,
+            deviceLanguage = deviceLang,
+        )
+        if (resolved.language != appLanguage || resolved.matchDevice != matchDeviceLanguage) {
+            appLanguage = resolved.language
+            matchDeviceLanguage = resolved.matchDevice
+        }
+        if (resolved.shouldPersistExplicit) {
+            languagePrefs.saveExplicit(resolved.language)
+        }
+        if (resolved.shouldSyncAppCompat) {
+            val desiredTag = resolved.language.bcp47
+            if (AppCompatDelegate.getApplicationLocales().toLanguageTags() != desiredTag) {
+                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(desiredTag))
+            }
         }
     }
 
@@ -611,24 +652,41 @@ fun ZunoApp(
         context.createConfigurationContext(config)
     }
 
+    val appLayoutDirection = remember(localizedContext) {
+        if (localizedContext.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL) {
+            LayoutDirection.Rtl
+        } else {
+            LayoutDirection.Ltr
+        }
+    }
+
     /** A string in the app language, for callbacks outside composition (toasts, intents). */
     fun str(@StringRes id: Int, vararg args: Any): String = localizedContext.getString(id, *args)
 
     fun selectAppLanguage(newLanguage: AppLanguage) {
+        languagePrefs.saveExplicit(newLanguage)
         matchDeviceLanguage = false
         appLanguage = newLanguage
         zunoViewModel.updateProfile(appLanguage = newLanguage)
+        if (authState is AuthState.SignedIn) {
+            scope.launch { Push.register(context.applicationContext, newLanguage.code) }
+        }
         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(newLanguage.bcp47))
     }
 
     fun toggleMatchDeviceLanguage(enabled: Boolean) {
         matchDeviceLanguage = enabled
         if (enabled) {
-            val deviceLang = AppLanguage.fromDeviceLocale() ?: AppLanguage.English
+            languagePrefs.saveMatchDevice()
+            val deviceLang = AppLanguage.fromDeviceLocale(context) ?: AppLanguage.English
             appLanguage = deviceLang
             zunoViewModel.updateProfile(appLanguage = deviceLang)
+            if (authState is AuthState.SignedIn) {
+                scope.launch { Push.register(context.applicationContext, deviceLang.code) }
+            }
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
         } else {
+            languagePrefs.saveExplicit(appLanguage)
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(appLanguage.bcp47))
         }
     }
@@ -1078,9 +1136,9 @@ fun ZunoApp(
         when (destination) {
             ZunoRoute.OnboardingSetup -> {
                 val readyProfile = (profileSync as ProfileSyncState.Ready).profile
-                val deviceSupported = AppLanguage.fromDeviceLocale() != null
+                val deviceSupported = AppLanguage.fromDeviceLocale(context) != null
                 val initialAppLang = if (!matchDeviceLanguage) appLanguage
-                    else AppLanguage.fromDeviceLocale() ?: readyProfile.appLanguage
+                    else AppLanguage.fromDeviceLocale(context) ?: readyProfile.appLanguage
                 val skipUserLanguage = deviceSupported || !matchDeviceLanguage
                 onboardingViewModel.reset(
                     initialLanguageCode = readyProfile.targetLanguage,
@@ -2053,6 +2111,7 @@ fun ZunoApp(
     CompositionLocalProvider(
         LocalContext provides localizedContext,
         LocalConfiguration provides localizedContext.resources.configuration,
+        LocalLayoutDirection provides appLayoutDirection,
         LocalActiveTutor provides activeTutor,
     ) {
         AnimatedContent(
@@ -2099,6 +2158,7 @@ fun ZunoApp(
                     onOpenPrivacy = { openUrl(PRIVACY_URL) },
                     appLanguage = appLanguage,
                     onSelectAppLanguage = { chosen ->
+                        languagePrefs.saveExplicit(chosen)
                         matchDeviceLanguage = false
                         appLanguage = chosen
                         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(chosen.bcp47))
@@ -2113,6 +2173,8 @@ fun ZunoApp(
                     busy = busy,
                     onSelectAppLanguage = { newLang -> appLanguage = newLang },
                     onConfirmAppLanguage = { newLang ->
+                        languagePrefs.saveExplicit(newLang)
+                        matchDeviceLanguage = false
                         appLanguage = newLang
                         zunoViewModel.updateProfile(appLanguage = newLang)
                         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(newLang.bcp47))

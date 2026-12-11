@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Zuno</string>
+
+    <!-- Common -->
+    <string name="common_back">Geri</string>
+    <string name="common_cancel">İptal</string>
+    <string name="common_save">Kaydet</string>
+    <string name="common_got_it">Anladım</string>
+    <string name="common_try_again">Tekrar dene</string>
+    <string name="common_coming_soon">%1$s — yakında</string>
+
+    <!-- Drawer -->
+    <string name="drawer_free_talk">Serbest Konuşma</string>
+    <string name="drawer_topics">Konular</string>
+    <string name="drawer_roleplays">Rol Yapma</string>
+    <string name="drawer_progress">İlerleme</string>
+    <string name="drawer_vocabulary">Kelime Hazinesi</string>
+    <string name="drawer_unread_count">%1$d okunmamış</string>
+    <string name="drawer_recent_sessions">Son oturumlar</string>
+    <string name="drawer_recent_empty">Konuşmaların, konuların ve rol yapma oturumların burada görünecek.</string>
+    <string name="drawer_upgrade_banner">Zuno Pro ile daha fazlasını aç</string>
+    <string name="drawer_upgrade_action">Yükselt</string>
+    <string name="drawer_settings">Ayarlar</string>
+    <string name="drawer_new_chat">Yeni Serbest Konuşma</string>
+
+    <!-- Home -->
+    <string name="home_type_instead">Bunun yerine yaz</string>
+    <string name="home_greeting_named">Selam %1$s, istediğini sor veya pratik yap</string>
+    <string name="home_greeting_unnamed">İstediğini sor veya pratik yap</string>
+
+    <!-- Settings · 1 & 2 · Overview / Scrolled -->
+    <string name="settings_title">Ayarlar</string>
+    <string name="settings_free_plan">Ücretsiz plan</string>
+    <string name="settings_account">Hesap</string>
+    <string name="settings_learning">Öğrenme</string>
+    <string name="settings_app_language">Uygulama dili</string>
+    <string name="settings_preferences">Tercihler</string>
+    <string name="settings_notifications">Bildirimler</string>
+    <string name="settings_about">Hakkında</string>
+    <string name="settings_contact_support">Destekle iletişime geç</string>
+    <string name="settings_sign_out">Çıkış yap</string>
+    <string name="settings_delete_account">Hesabı sil</string>
+
+    <!-- Settings · 3 · Preferences & 3a · AI Tutor -->
+    <string name="settings_ai_tutor">Yapay Zeka Eğitmeni</string>
+    <string name="settings_ai_tutor_intro">Yapay zeka eğitmenini seç. Her eğitmenin tüm dillerde kendine özgü doğal bir sesi vardır.</string>
+    <string name="settings_ai_tutor_active">Aktif</string>
+    <string name="settings_ai_tutor_preview_sample">Merhaba, ben %1$s! Birlikte %2$s pratiği yapmaya hazır mısın?</string>
+    <string name="settings_pref_voice">Yapay Zeka Eğitmeni</string>
+    <string name="settings_pref_voice_warm">Sıcak &amp; samimi</string>
+    <string name="settings_pref_voice_calm">Sakin &amp; sabırlı</string>
+    <string name="settings_pref_voice_crisp">Net &amp; anlaşılır</string>
+    <string name="settings_pref_voice_energetic">Enerjik</string>
+    <string name="settings_pref_voice_steady">Dengeli &amp; net</string>
+    <string name="settings_pref_voice_casual">Rahat &amp; doğal</string>
+    <string name="settings_pref_teaching_style">Öğretim tarzı</string>
+    <string name="settings_pref_style_balanced">Dengeli</string>
+    <string name="settings_pref_style_gentle">Nazik</string>
+    <string name="settings_pref_style_immersive">Sürükleyici</string>
+    <string name="settings_pref_strict_mode">Katı mod</string>
+    <string name="settings_pref_strict_mode_sub">Dolaysız ve net düzeltmeler</string>
+    <string name="settings_pref_hands_free">Eller serbest modu</string>
+    <string name="settings_pref_hands_free_sub">Mikrofona dokunmadan konuş</string>
+    <string name="settings_pref_suggest">Ne diyeceğimi öner</string>
+    <string name="settings_pref_suggest_sub">Takıldığında yanıt fikirleri</string>
+    <string name="settings_pref_show_translations">Çevirileri göster</string>
+    <string name="settings_pref_explanations">Açıklamalar</string>
+    <string name="settings_pref_explanations_app_value">%1$s (Uygulama)</string>
+    <string name="settings_pref_explanations_immersion_value">%1$s (Tam dalış)</string>
+    <string name="settings_explanations_intro">%1$s pratiği yaparken Zuno\'nun dilbilgisi, kelime ve düzeltmeleri açıklayacağı dili seç.</string>
+    <string name="settings_explanations_match_app">Uygulama diliyle eşleştir</string>
+    <string name="settings_explanations_match_app_sub">Şu an %1$s</string>
+    <string name="settings_explanations_immersion">%1$s (Tam dalış)</string>
+    <string name="settings_explanations_immersion_sub">Tüm açıklamalar %1$s dilinde</string>
+    <string name="settings_pref_teach_in_lang">%1$s dilinde öğret</string>
+    <string name="settings_pref_teach_in_lang_sub">Açıklamalar %2$s değil, %1$s dilinde</string>
+
+    <!-- Settings · 4 · App language -->
+    <string name="settings_lang_intro">Menüler, düğmeler ve bildirimler. Tercihler\'de değiştirilmedikçe açıklamalar da bu dili izler.</string>
+    <string name="settings_lang_match_device">Cihaz diliyle eşleştir</string>
+    <string name="settings_lang_using_device">%1$s kullanılıyor</string>
+    <string name="settings_lang_en_us">İngilizce (ABD)</string>
+    <string name="settings_lang_es">İspanyolca</string>
+    <string name="settings_lang_fr">Fransızca</string>
+    <string name="settings_lang_de">Almanca</string>
+    <string name="settings_lang_it">İtalyanca</string>
+    <string name="settings_lang_pt_br">Portekizce (Brezilya)</string>
+    <string name="settings_lang_nl">Felemenkçe</string>
+    <string name="settings_lang_pl">Lehçe</string>
+
+    <!-- Settings · 5 · Learning -->
+    <string name="settings_learn_studying">Öğrenilen dil</string>
+    <string name="settings_learn_language">Dil</string>
+    <string name="settings_learn_accent">Aksan</string>
+    <string name="settings_learn_accent_latam">Latin Amerika</string>
+    <string name="settings_learn_accent_spain">İspanya</string>
+    <string name="settings_learn_accent_us">Amerika Birleşik Devletleri</string>
+    <string name="settings_learn_accent_uk">Birleşik Krallık</string>
+    <string name="settings_learn_your_level">Seviyen</string>
+    <string name="settings_learn_level_a1_title">A1 · Başlangıç</string>
+    <string name="settings_learn_level_a1_desc">Temel kelimeleri ve selamlaşmaları biliyor, ilk cümlelerini kuruyorsun.</string>
+    <string name="settings_learn_level_a2_title">A2 · Temel</string>
+    <string name="settings_learn_level_a2_desc">Günlük rutinler, alışveriş ve seyahat hakkında basit konuşmalar yapabiliyorsun.</string>
+    <string name="settings_learn_level_b1_title">B1 · Orta</string>
+    <string name="settings_learn_level_b1_desc">Günlük sohbetleri yürütebiliyor ve tanıdık konularda konuşabiliyorsun.</string>
+    <string name="settings_learn_level_b2_title">B2 · Orta üstü</string>
+    <string name="settings_learn_level_b2_desc">Akıcı ve doğal konuşuyor, görüşlerini açıkça ifade edebiliyorsun.</string>
+    <string name="settings_learn_level_c1_title">C1 · İleri</string>
+    <string name="settings_learn_level_c1_desc">Fikirlerini zahmetsizce aktarıyor ve karmaşık durumlarda incelikli bir dil kullanıyorsun.</string>
+    <string name="settings_learn_level_c2_title">C2 · Uzman</string>
+    <string name="settings_learn_level_c2_desc">Her konuda ana dili düzeyinde bir kesinlikle anlıyor ve konuşuyorsun.</string>
+    <string name="settings_learn_retake_check">Seviye testini tekrarla</string>
+    <string name="settings_learn_retake_check_sub">Zuno ile 5 dakikalık sohbet</string>
+    <string name="settings_learn_goals">Hedefler</string>
+    <string name="settings_learn_daily_goal">Günlük hedef</string>
+    <string name="settings_learn_daily_goal_min">%1$d dk</string>
+    <string name="settings_learn_focus">Odak</string>
+    <string name="settings_learn_focus_conversation">Konuşma</string>
+    <string name="settings_learn_focus_travel">Seyahat</string>
+    <string name="settings_learn_focus_work">İş &amp; kariyer</string>
+    <string name="settings_learn_focus_exams">Sınavlar &amp; dilbilgisi</string>
+
+    <!-- Settings · 6 · Account -->
+    <string name="settings_acc_change_photo">Fotoğrafı değiştir</string>
+    <string name="settings_acc_profile">Profil</string>
+    <string name="settings_acc_name">Ad</string>
+    <string name="settings_acc_email">E-posta</string>
+    <string name="settings_acc_signed_in_google">Google ile giriş yapıldı</string>
+    <string name="settings_acc_subscription">Abonelik</string>
+    <string name="settings_acc_plan">Plan</string>
+    <string name="settings_acc_plan_free">Ücretsiz</string>
+    <string name="settings_acc_restore_purchases">Satın alımları geri yükle</string>
+    <string name="settings_acc_download_data">Verilerimi indir</string>
+
+    <!-- Settings · 7 · Notifications -->
+    <string name="settings_notif_practice">Pratik</string>
+    <string name="settings_notif_daily_reminder">Günlük hatırlatıcı</string>
+    <string name="settings_notif_daily_reminder_sub">Serini korumak için küçük bir hatırlatma</string>
+    <string name="settings_notif_reminder_time">Hatırlatma saati</string>
+    <string name="settings_notif_scheduled">Planlı oturumlar</string>
+    <string name="settings_notif_scheduled_sub">Oturum başlamadan 10 dakika önce</string>
+    <string name="settings_notif_updates">Güncellemeler</string>
+    <string name="settings_notif_progress">İlerleme &amp; dönüm noktaları</string>
+    <string name="settings_notif_new_topics">Yeni konular &amp; rol yapmalar</string>
+    <string name="settings_notif_email">E-posta</string>
+    <string name="settings_notif_weekly_summary">Haftalık özet</string>
+    <string name="settings_notif_weekly_summary_sub">Kelimelerin, süren ve ilerlemen</string>
+    <string name="settings_notif_product_news">Ürün haberleri</string>
+    <string name="settings_notif_footnote">Bildirimleri telefonunun ayarlarından da kapatabilirsin.</string>
+</resources>

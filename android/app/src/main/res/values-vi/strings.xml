@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Zuno</string>
+
+    <!-- Common -->
+    <string name="common_back">Quay lại</string>
+    <string name="common_cancel">Hủy</string>
+    <string name="common_save">Lưu</string>
+    <string name="common_got_it">Đã hiểu</string>
+    <string name="common_try_again">Thử lại</string>
+    <string name="common_coming_soon">%1$s — sắp ra mắt</string>
+
+    <!-- Drawer -->
+    <string name="drawer_free_talk">Trò chuyện tự do</string>
+    <string name="drawer_topics">Chủ đề</string>
+    <string name="drawer_roleplays">Nhập vai</string>
+    <string name="drawer_progress">Tiến độ</string>
+    <string name="drawer_vocabulary">Từ vựng</string>
+    <string name="drawer_unread_count">%1$d chưa đọc</string>
+    <string name="drawer_recent_sessions">Phiên gần đây</string>
+    <string name="drawer_recent_empty">Các cuộc trò chuyện, chủ đề và bài nhập vai của bạn sẽ xuất hiện ở đây.</string>
+    <string name="drawer_upgrade_banner">Mở khóa thêm với Zuno Pro</string>
+    <string name="drawer_upgrade_action">Nâng cấp</string>
+    <string name="drawer_settings">Cài đặt</string>
+    <string name="drawer_new_chat">Trò chuyện mới</string>
+
+    <!-- Home -->
+    <string name="home_type_instead">Nhập chữ thay thế</string>
+    <string name="home_greeting_named">Chào %1$s, hỏi hoặc luyện tập bất cứ điều gì</string>
+    <string name="home_greeting_unnamed">Hỏi hoặc luyện tập bất cứ điều gì</string>
+
+    <!-- Settings · 1 & 2 · Overview / Scrolled -->
+    <string name="settings_title">Cài đặt</string>
+    <string name="settings_free_plan">Gói miễn phí</string>
+    <string name="settings_account">Tài khoản</string>
+    <string name="settings_learning">Học tập</string>
+    <string name="settings_app_language">Ngôn ngữ ứng dụng</string>
+    <string name="settings_preferences">Tùy chọn</string>
+    <string name="settings_notifications">Thông báo</string>
+    <string name="settings_about">Giới thiệu</string>
+    <string name="settings_contact_support">Liên hệ hỗ trợ</string>
+    <string name="settings_sign_out">Đăng xuất</string>
+    <string name="settings_delete_account">Xóa tài khoản</string>
+
+    <!-- Settings · 3 · Preferences & 3a · AI Tutor -->
+    <string name="settings_ai_tutor">Gia sư AI</string>
+    <string name="settings_ai_tutor_intro">Chọn gia sư AI của bạn. Mỗi gia sư có giọng nói tự nhiên riêng cho mọi ngôn ngữ.</string>
+    <string name="settings_ai_tutor_active">Đang dùng</string>
+    <string name="settings_ai_tutor_preview_sample">Chào bạn, mình là %1$s! Sẵn sàng cùng luyện %2$s chưa?</string>
+    <string name="settings_pref_voice">Gia sư AI</string>
+    <string name="settings_pref_voice_warm">Ấm áp &amp; thân thiện</string>
+    <string name="settings_pref_voice_calm">Điềm tĩnh &amp; kiên nhẫn</string>
+    <string name="settings_pref_voice_crisp">Rõ ràng &amp; sắc nét</string>
+    <string name="settings_pref_voice_energetic">Năng động</string>
+    <string name="settings_pref_voice_steady">Ổn định &amp; rõ ràng</string>
+    <string name="settings_pref_voice_casual">Thoải mái &amp; gần gũi</string>
+    <string name="settings_pref_teaching_style">Phong cách dạy</string>
+    <string name="settings_pref_style_balanced">Cân bằng</string>
+    <string name="settings_pref_style_gentle">Nhẹ nhàng</string>
+    <string name="settings_pref_style_immersive">Đắm chìm</string>
+    <string name="settings_pref_strict_mode">Chế độ nghiêm khắc</string>
+    <string name="settings_pref_strict_mode_sub">Sửa lỗi thẳng thắn, không vòng vo</string>
+    <string name="settings_pref_hands_free">Chế độ rảnh tay</string>
+    <string name="settings_pref_hands_free_sub">Nói mà không cần chạm micro</string>
+    <string name="settings_pref_suggest">Gợi ý câu trả lời</string>
+    <string name="settings_pref_suggest_sub">Gợi ý khi bạn bị bí từ</string>
+    <string name="settings_pref_show_translations">Hiện bản dịch</string>
+    <string name="settings_pref_explanations">Giải thích</string>
+    <string name="settings_pref_explanations_app_value">%1$s (Ứng dụng)</string>
+    <string name="settings_pref_explanations_immersion_value">%1$s (Đắm chìm)</string>
+    <string name="settings_explanations_intro">Chọn ngôn ngữ Zuno dùng để giải thích ngữ pháp, từ vựng và sửa lỗi khi bạn luyện %1$s.</string>
+    <string name="settings_explanations_match_app">Theo ngôn ngữ ứng dụng</string>
+    <string name="settings_explanations_match_app_sub">Hiện tại là %1$s</string>
+    <string name="settings_explanations_immersion">%1$s (Đắm chìm)</string>
+    <string name="settings_explanations_immersion_sub">Mọi giải thích bằng %1$s</string>
+    <string name="settings_pref_teach_in_lang">Dạy bằng %1$s</string>
+    <string name="settings_pref_teach_in_lang_sub">Giải thích bằng %1$s, không phải %2$s</string>
+
+    <!-- Settings · 4 · App language -->
+    <string name="settings_lang_intro">Menu, nút bấm &amp; thông báo. Phần giải thích cũng dùng ngôn ngữ này trừ khi bạn đổi trong Tùy chọn.</string>
+    <string name="settings_lang_match_device">Theo ngôn ngữ thiết bị</string>
+    <string name="settings_lang_using_device">Đang dùng %1$s</string>
+    <string name="settings_lang_en_us">Tiếng Anh (Mỹ)</string>
+    <string name="settings_lang_es">Tiếng Tây Ban Nha</string>
+    <string name="settings_lang_fr">Tiếng Pháp</string>
+    <string name="settings_lang_de">Tiếng Đức</string>
+    <string name="settings_lang_it">Tiếng Ý</string>
+    <string name="settings_lang_pt_br">Tiếng Bồ Đào Nha (Brazil)</string>
+    <string name="settings_lang_nl">Tiếng Hà Lan</string>
+    <string name="settings_lang_pl">Tiếng Ba Lan</string>
+
+    <!-- Settings · 5 · Learning -->
+    <string name="settings_learn_studying">Đang học</string>
+    <string name="settings_learn_language">Ngôn ngữ</string>
+    <string name="settings_learn_accent">Giọng điệu</string>
+    <string name="settings_learn_accent_latam">Mỹ Latinh</string>
+    <string name="settings_learn_accent_spain">Tây Ban Nha</string>
+    <string name="settings_learn_accent_us">Hoa Kỳ</string>
+    <string name="settings_learn_accent_uk">Vương quốc Anh</string>
+    <string name="settings_learn_your_level">Trình độ của bạn</string>
+    <string name="settings_learn_level_a1_title">A1 · Mới bắt đầu</string>
+    <string name="settings_learn_level_a1_desc">Bạn biết các từ cơ bản, câu chào hỏi và đang ghép những câu đầu tiên.</string>
+    <string name="settings_learn_level_a2_title">A2 · Sơ cấp</string>
+    <string name="settings_learn_level_a2_desc">Bạn có thể giao tiếp đơn giản về thói quen hằng ngày, mua sắm và du lịch.</string>
+    <string name="settings_learn_level_b1_title">B1 · Trung cấp</string>
+    <string name="settings_learn_level_b1_desc">Bạn có thể trò chuyện hằng ngày và nói về các chủ đề quen thuộc.</string>
+    <string name="settings_learn_level_b2_title">B2 · Trung cao cấp</string>
+    <string name="settings_learn_level_b2_desc">Bạn nói trôi chảy, tự nhiên và có thể trình bày quan điểm rõ ràng.</string>
+    <string name="settings_learn_level_c1_title">C1 · Cao cấp</string>
+    <string name="settings_learn_level_c1_desc">Bạn diễn đạt ý tưởng linh hoạt và dùng ngôn ngữ tinh tế trong tình huống phức tạp.</string>
+    <string name="settings_learn_level_c2_title">C2 · Thành thạo</string>
+    <string name="settings_learn_level_c2_desc">Bạn hiểu và nói chính xác như người bản xứ ở mọi chủ đề.</string>
+    <string name="settings_learn_retake_check">Kiểm tra lại trình độ</string>
+    <string name="settings_learn_retake_check_sub">Trò chuyện 5 phút với Zuno</string>
+    <string name="settings_learn_goals">Mục tiêu</string>
+    <string name="settings_learn_daily_goal">Mục tiêu hằng ngày</string>
+    <string name="settings_learn_daily_goal_min">%1$d phút</string>
+    <string name="settings_learn_focus">Trọng tâm</string>
+    <string name="settings_learn_focus_conversation">Giao tiếp</string>
+    <string name="settings_learn_focus_travel">Du lịch</string>
+    <string name="settings_learn_focus_work">Công việc &amp; sự nghiệp</string>
+    <string name="settings_learn_focus_exams">Thi cử &amp; ngữ pháp</string>
+
+    <!-- Settings · 6 · Account -->
+    <string name="settings_acc_change_photo">Đổi ảnh</string>
+    <string name="settings_acc_profile">Hồ sơ</string>
+    <string name="settings_acc_name">Tên</string>
+    <string name="settings_acc_email">Email</string>
+    <string name="settings_acc_signed_in_google">Đã đăng nhập bằng Google</string>
+    <string name="settings_acc_subscription">Gói đăng ký</string>
+    <string name="settings_acc_plan">Gói</string>
+    <string name="settings_acc_plan_free">Miễn phí</string>
+    <string name="settings_acc_restore_purchases">Khôi phục giao dịch</string>
+    <string name="settings_acc_download_data">Tải dữ liệu của tôi</string>
+
+    <!-- Settings · 7 · Notifications -->
+    <string name="settings_notif_practice">Luyện tập</string>
+    <string name="settings_notif_daily_reminder">Nhắc nhở hằng ngày</string>
+    <string name="settings_notif_daily_reminder_sub">Lời nhắc nhỏ để giữ vững chuỗi ngày học</string>
+    <string name="settings_notif_reminder_time">Giờ nhắc nhở</string>
+    <string name="settings_notif_scheduled">Phiên đã lên lịch</string>
+    <string name="settings_notif_scheduled_sub">10 phút trước khi phiên bắt đầu</string>
+    <string name="settings_notif_updates">Cập nhật</string>
+    <string name="settings_notif_progress">Tiến độ &amp; cột mốc</string>
+    <string name="settings_notif_new_topics">Chủ đề &amp; nhập vai mới</string>
+    <string name="settings_notif_email">Email</string>
+    <string name="settings_notif_weekly_summary">Tóm tắt hằng tuần</string>
+    <string name="settings_notif_weekly_summary_sub">Từ vựng, thời gian và tiến độ của bạn</string>
+    <string name="settings_notif_product_news">Tin tức sản phẩm</string>
+    <string name="settings_notif_footnote">Bạn cũng có thể tắt thông báo trong cài đặt điện thoại.</string>
+</resources>

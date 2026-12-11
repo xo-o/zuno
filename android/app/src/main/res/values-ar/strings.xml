@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Zuno</string>
+
+    <!-- Common -->
+    <string name="common_back">رجوع</string>
+    <string name="common_cancel">إلغاء</string>
+    <string name="common_save">حفظ</string>
+    <string name="common_got_it">فهمت</string>
+    <string name="common_try_again">حاول مجدداً</string>
+    <string name="common_coming_soon">%1$s — قريباً</string>
+
+    <!-- Drawer -->
+    <string name="drawer_free_talk">محادثة حرة</string>
+    <string name="drawer_topics">المواضيع</string>
+    <string name="drawer_roleplays">تمثيل الأدوار</string>
+    <string name="drawer_progress">التقدم</string>
+    <string name="drawer_vocabulary">المفردات</string>
+    <string name="drawer_unread_count">%1$d غير مقروءة</string>
+    <string name="drawer_recent_sessions">الجلسات الأخيرة</string>
+    <string name="drawer_recent_empty">ستظهر محادثاتك ومواضيعك ومشاهد تمثيل الأدوار هنا.</string>
+    <string name="drawer_upgrade_banner">احصل على المزيد مع Zuno Pro</string>
+    <string name="drawer_upgrade_action">ترقية</string>
+    <string name="drawer_settings">الإعدادات</string>
+    <string name="drawer_new_chat">محادثة حرة جديدة</string>
+
+    <!-- Home -->
+    <string name="home_type_instead">اكتب بدلاً من ذلك</string>
+    <string name="home_greeting_named">مرحباً %1$s، اسأل أو تدرّب على أي شيء</string>
+    <string name="home_greeting_unnamed">اسأل أو تدرّب على أي شيء</string>
+
+    <!-- Settings · 1 & 2 · Overview / Scrolled -->
+    <string name="settings_title">الإعدادات</string>
+    <string name="settings_free_plan">الخطة المجانية</string>
+    <string name="settings_account">الحساب</string>
+    <string name="settings_learning">التعلّم</string>
+    <string name="settings_app_language">لغة التطبيق</string>
+    <string name="settings_preferences">التفضيلات</string>
+    <string name="settings_notifications">الإشعارات</string>
+    <string name="settings_about">حول التطبيق</string>
+    <string name="settings_contact_support">التواصل مع الدعم</string>
+    <string name="settings_sign_out">تسجيل الخروج</string>
+    <string name="settings_delete_account">حذف الحساب</string>
+
+    <!-- Settings · 3 · Preferences & 3a · AI Tutor -->
+    <string name="settings_ai_tutor">مدرب الذكاء الاصطناعي</string>
+    <string name="settings_ai_tutor_intro">اختر مدربك بالذكاء الاصطناعي. لكل مدرب صوت طبيعي خاص به في جميع اللغات.</string>
+    <string name="settings_ai_tutor_active">نشط</string>
+    <string name="settings_ai_tutor_preview_sample">مرحباً، أنا %1$s! هل أنت مستعد للتدرّب على %2$s معاً؟</string>
+    <string name="settings_pref_voice">مدرب الذكاء الاصطناعي</string>
+    <string name="settings_pref_voice_warm">دافئ وودود</string>
+    <string name="settings_pref_voice_calm">هادئ وصبور</string>
+    <string name="settings_pref_voice_crisp">واضح ودقيق</string>
+    <string name="settings_pref_voice_energetic">نشيط</string>
+    <string name="settings_pref_voice_steady">متزن وواضح</string>
+    <string name="settings_pref_voice_casual">عفوي ومريح</string>
+    <string name="settings_pref_teaching_style">أسلوب التدريس</string>
+    <string name="settings_pref_style_balanced">متوازن</string>
+    <string name="settings_pref_style_gentle">لطيف</string>
+    <string name="settings_pref_style_immersive">انغماسي</string>
+    <string name="settings_pref_strict_mode">الوضع الصارم</string>
+    <string name="settings_pref_strict_mode_sub">تصحيحات مباشرة دون مجاملة</string>
+    <string name="settings_pref_hands_free">وضع التحدث الحر</string>
+    <string name="settings_pref_hands_free_sub">تحدّث دون الضغط على الميكروفون</string>
+    <string name="settings_pref_suggest">اقتراح ما يمكنك قوله</string>
+    <string name="settings_pref_suggest_sub">أفكار للرد عندما تتوقف</string>
+    <string name="settings_pref_show_translations">إظهار الترجمات</string>
+    <string name="settings_pref_explanations">الشروحات</string>
+    <string name="settings_pref_explanations_app_value">%1$s (التطبيق)</string>
+    <string name="settings_pref_explanations_immersion_value">%1$s (انغماس)</string>
+    <string name="settings_explanations_intro">اختر اللغة التي يستخدمها Zuno لشرح القواعد والمفردات والتصحيحات أثناء تدرّبك على %1$s.</string>
+    <string name="settings_explanations_match_app">مطابقة لغة التطبيق</string>
+    <string name="settings_explanations_match_app_sub">حالياً %1$s</string>
+    <string name="settings_explanations_immersion">%1$s (انغماس)</string>
+    <string name="settings_explanations_immersion_sub">جميع الشروحات باللغة %1$s</string>
+    <string name="settings_pref_teach_in_lang">التدريس باللغة %1$s</string>
+    <string name="settings_pref_teach_in_lang_sub">الشروحات باللغة %1$s، وليست %2$s</string>
+
+    <!-- Settings · 4 · App language -->
+    <string name="settings_lang_intro">القوائم والأزرار والإشعارات. تتبع الشروحات هذه اللغة ما لم يتم تغييرها في التفضيلات.</string>
+    <string name="settings_lang_match_device">مطابقة لغة الجهاز</string>
+    <string name="settings_lang_using_device">استخدام %1$s</string>
+    <string name="settings_lang_en_us">الإنجليزية (الولايات المتحدة)</string>
+    <string name="settings_lang_es">الإسبانية</string>
+    <string name="settings_lang_fr">الفرنسية</string>
+    <string name="settings_lang_de">الألمانية</string>
+    <string name="settings_lang_it">الإيطالية</string>
+    <string name="settings_lang_pt_br">البرتغالية (البرازيل)</string>
+    <string name="settings_lang_nl">الهولندية</string>
+    <string name="settings_lang_pl">البولندية</string>
+
+    <!-- Settings · 5 · Learning -->
+    <string name="settings_learn_studying">قيد التعلّم</string>
+    <string name="settings_learn_language">اللغة</string>
+    <string name="settings_learn_accent">اللهجة</string>
+    <string name="settings_learn_accent_latam">أمريكا اللاتينية</string>
+    <string name="settings_learn_accent_spain">إسبانيا</string>
+    <string name="settings_learn_accent_us">الولايات المتحدة</string>
+    <string name="settings_learn_accent_uk">المملكة المتحدة</string>
+    <string name="settings_learn_your_level">مستواك</string>
+    <string name="settings_learn_level_a1_title">A1 · مبتدئ</string>
+    <string name="settings_learn_level_a1_desc">تعرف الكلمات الأساسية والتحيات وتبدأ في تكوين جملك الأولى.</string>
+    <string name="settings_learn_level_a2_title">A2 · أساسي</string>
+    <string name="settings_learn_level_a2_desc">يمكنك إجراء محادثات بسيطة حول الروتين اليومي والتسوق والسفر.</string>
+    <string name="settings_learn_level_b1_title">B1 · متوسط</string>
+    <string name="settings_learn_level_b1_desc">يمكنك خوض المحادثات اليومية والتحدث في المواضيع المألوفة.</string>
+    <string name="settings_learn_level_b2_title">B2 · فوق المتوسط</string>
+    <string name="settings_learn_level_b2_desc">تتحدث بطلاقة وعفوية ويمكنك توضيح وجهات نظرك بوضوح.</string>
+    <string name="settings_learn_level_c1_title">C1 · متقدم</string>
+    <string name="settings_learn_level_c1_desc">تعبّر عن أفكارك بسلاسة وتستخدم لغة دقيقة في المواقف المعقدة.</string>
+    <string name="settings_learn_level_c2_title">C2 · إتقان</string>
+    <string name="settings_learn_level_c2_desc">تفهم وتتحدث بدقة تقارب المتحدثين الأصليين في أي موضوع.</string>
+    <string name="settings_learn_retake_check">إعادة اختبار المستوى</string>
+    <string name="settings_learn_retake_check_sub">محادثة لمدة 5 دقائق مع Zuno</string>
+    <string name="settings_learn_goals">الأهداف</string>
+    <string name="settings_learn_daily_goal">الهدف اليومي</string>
+    <string name="settings_learn_daily_goal_min">%1$d د</string>
+    <string name="settings_learn_focus">التركيز</string>
+    <string name="settings_learn_focus_conversation">المحادثة</string>
+    <string name="settings_learn_focus_travel">السفر</string>
+    <string name="settings_learn_focus_work">العمل والمسار المهني</string>
+    <string name="settings_learn_focus_exams">الاختبارات والقواعد</string>
+
+    <!-- Settings · 6 · Account -->
+    <string name="settings_acc_change_photo">تغيير الصورة</string>
+    <string name="settings_acc_profile">الملف الشخصي</string>
+    <string name="settings_acc_name">الاسم</string>
+    <string name="settings_acc_email">البريد الإلكتروني</string>
+    <string name="settings_acc_signed_in_google">تم تسجيل الدخول عبر Google</string>
+    <string name="settings_acc_subscription">الاشتراك</string>
+    <string name="settings_acc_plan">الخطة</string>
+    <string name="settings_acc_plan_free">مجانية</string>
+    <string name="settings_acc_restore_purchases">استعادة المشتريات</string>
+    <string name="settings_acc_download_data">تنزيل بياناتي</string>
+
+    <!-- Settings · 7 · Notifications -->
+    <string name="settings_notif_practice">التدريب</string>
+    <string name="settings_notif_daily_reminder">التذكير اليومي</string>
+    <string name="settings_notif_daily_reminder_sub">تذكير لطيف للحفاظ على سلسلتك</string>
+    <string name="settings_notif_reminder_time">وقت التذكير</string>
+    <string name="settings_notif_scheduled">الجلسات المجدولة</string>
+    <string name="settings_notif_scheduled_sub">قبل بدء الجلسة بـ 10 دقائق</string>
+    <string name="settings_notif_updates">التحديثات</string>
+    <string name="settings_notif_progress">التقدم والإنجازات</string>
+    <string name="settings_notif_new_topics">مواضيع ومشاهد تمثيل أدوار جديدة</string>
+    <string name="settings_notif_email">البريد الإلكتروني</string>
+    <string name="settings_notif_weekly_summary">الملخص الأسبوعي</string>
+    <string name="settings_notif_weekly_summary_sub">كلماتك ووقتك وتقدمك</string>
+    <string name="settings_notif_product_news">أخبار المنتج</string>
+    <string name="settings_notif_footnote">يمكنك أيضاً إيقاف الإشعارات من إعدادات هاتفك.</string>
+</resources>

@@ -1177,7 +1177,8 @@ fun SettingsAppLanguageScreen(
     }
     val listState = rememberLazyListState()
     val listShape = RoundedCornerShape(ZunoRadius.xxxxl)
-    val deviceLang = remember { AppLanguage.fromDeviceLocale() ?: AppLanguage.English }
+    val screenContext = LocalContext.current
+    val deviceLang = remember(screenContext) { AppLanguage.fromDeviceLocale(screenContext) ?: AppLanguage.English }
     val deviceLangLabel = deviceLang.subtitleRes?.let { stringResource(it) } ?: deviceLang.displayName(selectedLanguage)
 
     Column(

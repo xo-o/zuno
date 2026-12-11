@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Zuno</string>
+
+    <!-- Common -->
+    <string name="common_back">वापस</string>
+    <string name="common_cancel">रद्द करें</string>
+    <string name="common_save">सहेजें</string>
+    <string name="common_got_it">समझ गया</string>
+    <string name="common_try_again">फिर से कोशिश करें</string>
+    <string name="common_coming_soon">%1$s — जल्द आ रहा है</string>
+
+    <!-- Drawer -->
+    <string name="drawer_free_talk">फ़्री टॉक</string>
+    <string name="drawer_topics">टॉपिक्स</string>
+    <string name="drawer_roleplays">रोलप्ले</string>
+    <string name="drawer_progress">प्रगति</string>
+    <string name="drawer_vocabulary">शब्दावली</string>
+    <string name="drawer_unread_count">%1$d अपठित</string>
+    <string name="drawer_recent_sessions">हाल के सत्र</string>
+    <string name="drawer_recent_empty">आपकी बातचीत, टॉपिक्स और रोलप्ले यहाँ दिखेंगे।</string>
+    <string name="drawer_upgrade_banner">Zuno Pro के साथ और अधिक पाएं</string>
+    <string name="drawer_upgrade_action">अपग्रेड</string>
+    <string name="drawer_settings">सेटिंग्स</string>
+    <string name="drawer_new_chat">नया फ़्री टॉक</string>
+
+    <!-- Home -->
+    <string name="home_type_instead">टाइप करें</string>
+    <string name="home_greeting_named">नमस्ते %1$s, कुछ भी पूछें या अभ्यास करें</string>
+    <string name="home_greeting_unnamed">कुछ भी पूछें या अभ्यास करें</string>
+
+    <!-- Settings · 1 & 2 · Overview / Scrolled -->
+    <string name="settings_title">सेटिंग्स</string>
+    <string name="settings_free_plan">फ़्री प्लान</string>
+    <string name="settings_account">खाता</string>
+    <string name="settings_learning">सीखना</string>
+    <string name="settings_app_language">ऐप की भाषा</string>
+    <string name="settings_preferences">प्राथमिकताएँ</string>
+    <string name="settings_notifications">सूचनाएँ</string>
+    <string name="settings_about">ऐप के बारे में</string>
+    <string name="settings_contact_support">सहायता से संपर्क करें</string>
+    <string name="settings_sign_out">साइन आउट</string>
+    <string name="settings_delete_account">खाता हटाएँ</string>
+
+    <!-- Settings · 3 · Preferences & 3a · AI Tutor -->
+    <string name="settings_ai_tutor">AI ट्यूटर</string>
+    <string name="settings_ai_tutor_intro">अपना AI ट्यूटर चुनें। हर ट्यूटर की सभी भाषाओं में अपनी स्वाभाविक आवाज़ है।</string>
+    <string name="settings_ai_tutor_active">सक्रिय</string>
+    <string name="settings_ai_tutor_preview_sample">नमस्ते, मैं %1$s हूँ! साथ में %2$s का अभ्यास करने के लिए तैयार हैं?</string>
+    <string name="settings_pref_voice">AI ट्यूटर</string>
+    <string name="settings_pref_voice_warm">सौम्य और मिलनसार</string>
+    <string name="settings_pref_voice_calm">शांत और धैर्यवान</string>
+    <string name="settings_pref_voice_crisp">स्पष्ट और सटीक</string>
+    <string name="settings_pref_voice_energetic">ऊर्जावान</string>
+    <string name="settings_pref_voice_steady">स्थिर और स्पष्ट</string>
+    <string name="settings_pref_voice_casual">सहज और आरामदायक</string>
+    <string name="settings_pref_teaching_style">सिखाने की शैली</string>
+    <string name="settings_pref_style_balanced">संतुलित</string>
+    <string name="settings_pref_style_gentle">सौम्य</string>
+    <string name="settings_pref_style_immersive">इमर्सिव</string>
+    <string name="settings_pref_strict_mode">सख़्त मोड</string>
+    <string name="settings_pref_strict_mode_sub">सीधे और स्पष्ट सुधार, बिना किसी संकोच के</string>
+    <string name="settings_pref_hands_free">हैंड्स-फ़्री मोड</string>
+    <string name="settings_pref_hands_free_sub">माइक दबाए बिना बात करें</string>
+    <string name="settings_pref_suggest">क्या कहें, इसके सुझाव</string>
+    <string name="settings_pref_suggest_sub">अटकने पर जवाब के आइडिया</string>
+    <string name="settings_pref_show_translations">अनुवाद दिखाएँ</string>
+    <string name="settings_pref_explanations">व्याख्या की भाषा</string>
+    <string name="settings_pref_explanations_app_value">%1$s (ऐप)</string>
+    <string name="settings_pref_explanations_immersion_value">%1$s (इमर्शन)</string>
+    <string name="settings_explanations_intro">चुनें कि %1$s का अभ्यास करते समय Zuno व्याकरण, शब्दावली और सुधार किस भाषा में समझाए।</string>
+    <string name="settings_explanations_match_app">ऐप की भाषा के अनुसार</string>
+    <string name="settings_explanations_match_app_sub">वर्तमान में %1$s</string>
+    <string name="settings_explanations_immersion">%1$s (इमर्शन)</string>
+    <string name="settings_explanations_immersion_sub">सभी व्याख्याएँ %1$s में</string>
+    <string name="settings_pref_teach_in_lang">%1$s में सिखाएँ</string>
+    <string name="settings_pref_teach_in_lang_sub">%2$s के बजाय %1$s में व्याख्या</string>
+
+    <!-- Settings · 4 · App language -->
+    <string name="settings_lang_intro">मेनू, बटन और सूचनाएँ। प्राथमिकताओं में न बदलने पर व्याख्याएँ भी इसी भाषा में होंगी।</string>
+    <string name="settings_lang_match_device">डिवाइस की भाषा के अनुसार</string>
+    <string name="settings_lang_using_device">%1$s का उपयोग हो रहा है</string>
+    <string name="settings_lang_en_us">अंग्रेज़ी (US)</string>
+    <string name="settings_lang_es">स्पैनिश</string>
+    <string name="settings_lang_fr">फ़्रेंच</string>
+    <string name="settings_lang_de">जर्मन</string>
+    <string name="settings_lang_it">इटैलियन</string>
+    <string name="settings_lang_pt_br">पुर्तगाली (ब्राज़ील)</string>
+    <string name="settings_lang_nl">डच</string>
+    <string name="settings_lang_pl">पोलिश</string>
+
+    <!-- Settings · 5 · Learning -->
+    <string name="settings_learn_studying">अध्ययन</string>
+    <string name="settings_learn_language">भाषा</string>
+    <string name="settings_learn_accent">उच्चारण</string>
+    <string name="settings_learn_accent_latam">लैटिन अमेरिका</string>
+    <string name="settings_learn_accent_spain">स्पेन</string>
+    <string name="settings_learn_accent_us">अमेरिका</string>
+    <string name="settings_learn_accent_uk">यूनाइटेड किंगडम</string>
+    <string name="settings_learn_your_level">आपका स्तर</string>
+    <string name="settings_learn_level_a1_title">A1 · शुरुआती</string>
+    <string name="settings_learn_level_a1_desc">आप बुनियादी शब्द और अभिवादन जानते हैं और अपने पहले वाक्य बना रहे हैं।</string>
+    <string name="settings_learn_level_a2_title">A2 · प्राथमिक</string>
+    <string name="settings_learn_level_a2_desc">आप दिनचर्या, खरीदारी और यात्रा से जुड़ी सरल बातचीत कर सकते हैं।</string>
+    <string name="settings_learn_level_b1_title">B1 · मध्यम</string>
+    <string name="settings_learn_level_b1_desc">आप रोज़मर्रा की बातचीत संभाल सकते हैं और परिचित विषयों पर बोल सकते हैं।</string>
+    <string name="settings_learn_level_b2_title">B2 · उच्च मध्यम</string>
+    <string name="settings_learn_level_b2_desc">आप धाराप्रवाह और सहजता से बोलते हैं और अपने विचार स्पष्ट रूप से रख सकते हैं।</string>
+    <string name="settings_learn_level_c1_title">C1 · उन्नत</string>
+    <string name="settings_learn_level_c1_desc">आप जटिल स्थितियों में सहजता से विचार व्यक्त करते हैं और सटीक भाषा का उपयोग करते हैं।</string>
+    <string name="settings_learn_level_c2_title">C2 · प्रवीण</string>
+    <string name="settings_learn_level_c2_desc">आप किसी भी विषय पर मूल वक्ता जैसी सटीकता से समझते और बोलते हैं।</string>
+    <string name="settings_learn_retake_check">स्तर जाँच फिर से दें</string>
+    <string name="settings_learn_retake_check_sub">Zuno के साथ 5 मिनट की चैट</string>
+    <string name="settings_learn_goals">लक्ष्य</string>
+    <string name="settings_learn_daily_goal">दैनिक लक्ष्य</string>
+    <string name="settings_learn_daily_goal_min">%1$d मिनट</string>
+    <string name="settings_learn_focus">मुख्य उद्देश्य</string>
+    <string name="settings_learn_focus_conversation">बातचीत</string>
+    <string name="settings_learn_focus_travel">यात्रा</string>
+    <string name="settings_learn_focus_work">काम और करियर</string>
+    <string name="settings_learn_focus_exams">परीक्षा और व्याकरण</string>
+
+    <!-- Settings · 6 · Account -->
+    <string name="settings_acc_change_photo">फ़ोटो बदलें</string>
+    <string name="settings_acc_profile">प्रोफ़ाइल</string>
+    <string name="settings_acc_name">नाम</string>
+    <string name="settings_acc_email">ईमेल</string>
+    <string name="settings_acc_signed_in_google">Google से साइन इन</string>
+    <string name="settings_acc_subscription">सदस्यता</string>
+    <string name="settings_acc_plan">प्लान</string>
+    <string name="settings_acc_plan_free">फ़्री</string>
+    <string name="settings_acc_restore_purchases">खरीदारी पुनर्स्थापित करें</string>
+    <string name="settings_acc_download_data">मेरा डेटा डाउनलोड करें</string>
+
+    <!-- Settings · 7 · Notifications -->
+    <string name="settings_notif_practice">अभ्यास</string>
+    <string name="settings_notif_daily_reminder">दैनिक रिमाइंडर</string>
+    <string name="settings_notif_daily_reminder_sub">आपकी स्ट्रीक बनाए रखने के लिए हल्का संकेत</string>
+    <string name="settings_notif_reminder_time">रिमाइंडर समय</string>
+    <string name="settings_notif_scheduled">निर्धारित सत्र</string>
+    <string name="settings_notif_scheduled_sub">सत्र शुरू होने से 10 मिनट पहले</string>
+    <string name="settings_notif_updates">अपडेट्स</string>
+    <string name="settings_notif_progress">प्रगति और उपलब्धियाँ</string>
+    <string name="settings_notif_new_topics">नए टॉपिक्स और रोलप्ले</string>
+    <string name="settings_notif_email">ईमेल</string>
+    <string name="settings_notif_weekly_summary">साप्ताहिक सारांश</string>
+    <string name="settings_notif_weekly_summary_sub">आपके शब्द, समय और प्रगति</string>
+    <string name="settings_notif_product_news">प्रोडक्ट समाचार</string>
+    <string name="settings_notif_footnote">आप अपने फ़ोन की सेटिंग्स से भी सूचनाएँ बंद कर सकते हैं।</string>
+</resources>

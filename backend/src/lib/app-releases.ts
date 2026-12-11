@@ -23,6 +23,33 @@ export const ANDROID_STORE_URL =
  */
 export const ANDROID_RELEASES: readonly AppReleaseEntry[] = [
   {
+    version: "1.0.17",
+    versionCode: 19,
+    dateLabel: "Dec 11, 2026",
+    summary:
+      "9 new global UI languages including Chinese & Arabic (with full RTL layout), plus rock-solid app language persistence.",
+    highlights: [
+      {
+        category: "new",
+        title: "9 new global UI languages",
+        description:
+          "Full app menus and notifications in Chinese, Hindi, Arabic, Russian, Indonesian, Japanese, Korean, Turkish, and Vietnamese.",
+      },
+      {
+        category: "new",
+        title: "Right-to-left (RTL) layout for Arabic",
+        description:
+          "Switching to Arabic now mirrors navigation, rows, and directional icons cleanly across the app.",
+      },
+      {
+        category: "fixed",
+        title: "App language now persists reliably",
+        description:
+          "Your selected app language stays saved across restarts and Play Store installs, with accurate device-language matching on Android 13+.",
+      },
+    ],
+  },
+  {
     version: "1.0.16",
     versionCode: 18,
     dateLabel: "Dec 11, 2026",

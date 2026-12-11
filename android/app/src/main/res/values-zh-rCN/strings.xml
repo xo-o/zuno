@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Zuno</string>
+
+    <!-- Common -->
+    <string name="common_back">返回</string>
+    <string name="common_cancel">取消</string>
+    <string name="common_save">保存</string>
+    <string name="common_got_it">知道了</string>
+    <string name="common_try_again">重试</string>
+    <string name="common_coming_soon">%1$s — 即将推出</string>
+
+    <!-- Drawer -->
+    <string name="drawer_free_talk">自由对话</string>
+    <string name="drawer_topics">主题课程</string>
+    <string name="drawer_roleplays">角色扮演</string>
+    <string name="drawer_progress">学习进度</string>
+    <string name="drawer_vocabulary">词汇本</string>
+    <string name="drawer_unread_count">%1$d 条未读</string>
+    <string name="drawer_recent_sessions">最近会话</string>
+    <string name="drawer_recent_empty">你的对话、主题课程和角色扮演会显示在这里。</string>
+    <string name="drawer_upgrade_banner">升级 Zuno Pro，解锁更多功能</string>
+    <string name="drawer_upgrade_action">升级</string>
+    <string name="drawer_settings">设置</string>
+    <string name="drawer_new_chat">新建自由对话</string>
+
+    <!-- Home -->
+    <string name="home_type_instead">改用文字输入</string>
+    <string name="home_greeting_named">嗨 %1$s，想问什么或练什么都可以</string>
+    <string name="home_greeting_unnamed">想问什么或练什么都可以</string>
+
+    <!-- Settings · 1 & 2 · Overview / Scrolled -->
+    <string name="settings_title">设置</string>
+    <string name="settings_free_plan">免费版</string>
+    <string name="settings_account">账号</string>
+    <string name="settings_learning">学习</string>
+    <string name="settings_app_language">应用语言</string>
+    <string name="settings_preferences">偏好设置</string>
+    <string name="settings_notifications">通知</string>
+    <string name="settings_about">关于</string>
+    <string name="settings_contact_support">联系客服</string>
+    <string name="settings_sign_out">退出登录</string>
+    <string name="settings_delete_account">删除账号</string>
+
+    <!-- Settings · 3 · Preferences & 3a · AI Tutor -->
+    <string name="settings_ai_tutor">AI 导师</string>
+    <string name="settings_ai_tutor_intro">选择你的 AI 导师。每位导师在各种语言中都拥有自然的声音。</string>
+    <string name="settings_ai_tutor_active">使用中</string>
+    <string name="settings_ai_tutor_preview_sample">嗨，我是 %1$s！准备好一起练习%2$s了吗？</string>
+    <string name="settings_pref_voice">AI 导师</string>
+    <string name="settings_pref_voice_warm">温暖亲切</string>
+    <string name="settings_pref_voice_calm">沉稳耐心</string>
+    <string name="settings_pref_voice_crisp">干练清晰</string>
+    <string name="settings_pref_voice_energetic">充满活力</string>
+    <string name="settings_pref_voice_steady">稳重清晰</string>
+    <string name="settings_pref_voice_casual">轻松随性</string>
+    <string name="settings_pref_teaching_style">教学风格</string>
+    <string name="settings_pref_style_balanced">均衡</string>
+    <string name="settings_pref_style_gentle">温和</string>
+    <string name="settings_pref_style_immersive">沉浸式</string>
+    <string name="settings_pref_strict_mode">严格模式</string>
+    <string name="settings_pref_strict_mode_sub">直接纠错，毫不委婉</string>
+    <string name="settings_pref_hands_free">免提模式</string>
+    <string name="settings_pref_hands_free_sub">无需点击麦克风即可说话</string>
+    <string name="settings_pref_suggest">回复建议</string>
+    <string name="settings_pref_suggest_sub">卡壳时提供回复灵感</string>
+    <string name="settings_pref_show_translations">显示翻译</string>
+    <string name="settings_pref_explanations">讲解语言</string>
+    <string name="settings_pref_explanations_app_value">%1$s（应用语言）</string>
+    <string name="settings_pref_explanations_immersion_value">%1$s（沉浸式）</string>
+    <string name="settings_explanations_intro">选择你在练习%1$s时，Zuno 用来讲解语法、词汇和纠错的语言。</string>
+    <string name="settings_explanations_match_app">跟随应用语言</string>
+    <string name="settings_explanations_match_app_sub">当前为 %1$s</string>
+    <string name="settings_explanations_immersion">%1$s（沉浸式）</string>
+    <string name="settings_explanations_immersion_sub">全部使用%1$s讲解</string>
+    <string name="settings_pref_teach_in_lang">使用%1$s教学</string>
+    <string name="settings_pref_teach_in_lang_sub">使用%1$s讲解，而非%2$s</string>
+
+    <!-- Settings · 4 · App language -->
+    <string name="settings_lang_intro">应用于菜单、按钮和通知。除非在偏好设置中另行指定，否则讲解语言也会跟随此项。</string>
+    <string name="settings_lang_match_device">跟随系统语言</string>
+    <string name="settings_lang_using_device">当前使用 %1$s</string>
+    <string name="settings_lang_en_us">英语（美国）</string>
+    <string name="settings_lang_es">西班牙语</string>
+    <string name="settings_lang_fr">法语</string>
+    <string name="settings_lang_de">德语</string>
+    <string name="settings_lang_it">意大利语</string>
+    <string name="settings_lang_pt_br">葡萄牙语（巴西）</string>
+    <string name="settings_lang_nl">荷兰语</string>
+    <string name="settings_lang_pl">波兰语</string>
+
+    <!-- Settings · 5 · Learning -->
+    <string name="settings_learn_studying">正在学习</string>
+    <string name="settings_learn_language">语言</string>
+    <string name="settings_learn_accent">口音</string>
+    <string name="settings_learn_accent_latam">拉丁美洲</string>
+    <string name="settings_learn_accent_spain">西班牙</string>
+    <string name="settings_learn_accent_us">美国</string>
+    <string name="settings_learn_accent_uk">英国</string>
+    <string name="settings_learn_your_level">当前水平</string>
+    <string name="settings_learn_level_a1_title">A1 · 入门</string>
+    <string name="settings_learn_level_a1_desc">掌握基础词汇和问候语，正在学习造简单句子。</string>
+    <string name="settings_learn_level_a2_title">A2 · 初级</string>
+    <string name="settings_learn_level_a2_desc">能就日常生活、购物和旅行进行简单交流。</string>
+    <string name="settings_learn_level_b1_title">B1 · 中级</string>
+    <string name="settings_learn_level_b1_desc">能应对日常对话，并讨论熟悉的话题。</string>
+    <string name="settings_learn_level_b2_title">B2 · 中高级</string>
+    <string name="settings_learn_level_b2_desc">表达流畅自然，能清晰阐述自己的观点。</string>
+    <string name="settings_learn_level_c1_title">C1 · 高级</string>
+    <string name="settings_learn_level_c1_desc">表达自如，能在复杂情境中准确运用细腻的措辞。</string>
+    <string name="settings_learn_level_c2_title">C2 · 精通</string>
+    <string name="settings_learn_level_c2_desc">在各类话题上都能以接近母语的精准度理解和表达。</string>
+    <string name="settings_learn_retake_check">重新测试水平</string>
+    <string name="settings_learn_retake_check_sub">与 Zuno 进行 5 分钟对话</string>
+    <string name="settings_learn_goals">目标</string>
+    <string name="settings_learn_daily_goal">每日目标</string>
+    <string name="settings_learn_daily_goal_min">%1$d 分钟</string>
+    <string name="settings_learn_focus">学习重点</string>
+    <string name="settings_learn_focus_conversation">日常会话</string>
+    <string name="settings_learn_focus_travel">旅行</string>
+    <string name="settings_learn_focus_work">工作与职场</string>
+    <string name="settings_learn_focus_exams">考试与语法</string>
+
+    <!-- Settings · 6 · Account -->
+    <string name="settings_acc_change_photo">更换头像</string>
+    <string name="settings_acc_profile">个人资料</string>
+    <string name="settings_acc_name">姓名</string>
+    <string name="settings_acc_email">邮箱</string>
+    <string name="settings_acc_signed_in_google">已通过 Google 登录</string>
+    <string name="settings_acc_subscription">订阅</string>
+    <string name="settings_acc_plan">方案</string>
+    <string name="settings_acc_plan_free">免费</string>
+    <string name="settings_acc_restore_purchases">恢复购买</string>
+    <string name="settings_acc_download_data">下载我的数据</string>
+
+    <!-- Settings · 7 · Notifications -->
+    <string name="settings_notif_practice">练习</string>
+    <string name="settings_notif_daily_reminder">每日提醒</string>
+    <string name="settings_notif_daily_reminder_sub">提醒你保持连续学习记录</string>
+    <string name="settings_notif_reminder_time">提醒时间</string>
+    <string name="settings_notif_scheduled">计划课程</string>
+    <string name="settings_notif_scheduled_sub">开始前 10 分钟提醒</string>
+    <string name="settings_notif_updates">动态更新</string>
+    <string name="settings_notif_progress">进度与里程碑</string>
+    <string name="settings_notif_new_topics">新主题与角色扮演</string>
+    <string name="settings_notif_email">邮件</string>
+    <string name="settings_notif_weekly_summary">每周总结</string>
+    <string name="settings_notif_weekly_summary_sub">你的词汇量、学习时长与进度</string>
+    <string name="settings_notif_product_news">产品资讯</string>
+    <string name="settings_notif_footnote">你也可以在手机系统设置中关闭通知。</string>
+</resources>

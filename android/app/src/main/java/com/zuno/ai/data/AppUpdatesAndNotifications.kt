@@ -122,6 +122,29 @@ object AppReleaseCatalog {
             version = currentVersionName,
             versionCode = currentVersionCode,
             dateLabel = "Dec 11, 2026",
+            summary = "9 new global UI languages including Chinese & Arabic (with full RTL layout), plus rock-solid app language persistence.",
+            highlights = listOf(
+                AppReleaseHighlight(
+                    category = ReleaseHighlightCategory.New,
+                    title = "9 new global UI languages",
+                    description = "Full app menus and notifications in Chinese, Hindi, Arabic, Russian, Indonesian, Japanese, Korean, Turkish, and Vietnamese.",
+                ),
+                AppReleaseHighlight(
+                    category = ReleaseHighlightCategory.New,
+                    title = "Right-to-left (RTL) layout for Arabic",
+                    description = "Switching to Arabic now mirrors navigation, rows, and directional icons cleanly across the app.",
+                ),
+                AppReleaseHighlight(
+                    category = ReleaseHighlightCategory.Fixed,
+                    title = "App language now persists reliably",
+                    description = "Your selected app language stays saved across restarts and Play Store installs, with accurate device-language matching on Android 13+.",
+                ),
+            ),
+        ),
+        AppReleaseNote(
+            version = "1.0.16",
+            versionCode = 18,
+            dateLabel = "Dec 11, 2026",
             summary = "Native Google Play in-app updates, live What's New release history, and reliable update status checks.",
             highlights = listOf(
                 AppReleaseHighlight(

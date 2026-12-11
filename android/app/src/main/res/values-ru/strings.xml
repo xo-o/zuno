@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Zuno</string>
+
+    <!-- Common -->
+    <string name="common_back">Назад</string>
+    <string name="common_cancel">Отмена</string>
+    <string name="common_save">Сохранить</string>
+    <string name="common_got_it">Понятно</string>
+    <string name="common_try_again">Повторить</string>
+    <string name="common_coming_soon">%1$s — скоро</string>
+
+    <!-- Drawer -->
+    <string name="drawer_free_talk">Свободный разговор</string>
+    <string name="drawer_topics">Темы</string>
+    <string name="drawer_roleplays">Ролевые игры</string>
+    <string name="drawer_progress">Прогресс</string>
+    <string name="drawer_vocabulary">Словарь</string>
+    <string name="drawer_unread_count">Непрочитано: %1$d</string>
+    <string name="drawer_recent_sessions">Недавние сессии</string>
+    <string name="drawer_recent_empty">Здесь появятся ваши разговоры, темы и ролевые игры.</string>
+    <string name="drawer_upgrade_banner">Больше возможностей с Zuno Pro</string>
+    <string name="drawer_upgrade_action">Улучшить</string>
+    <string name="drawer_settings">Настройки</string>
+    <string name="drawer_new_chat">Новый разговор</string>
+
+    <!-- Home -->
+    <string name="home_type_instead">Написать текстом</string>
+    <string name="home_greeting_named">Привет, %1$s! Спроси или попрактикуй что угодно</string>
+    <string name="home_greeting_unnamed">Спроси или попрактикуй что угодно</string>
+
+    <!-- Settings · 1 & 2 · Overview / Scrolled -->
+    <string name="settings_title">Настройки</string>
+    <string name="settings_free_plan">Бесплатный тариф</string>
+    <string name="settings_account">Аккаунт</string>
+    <string name="settings_learning">Обучение</string>
+    <string name="settings_app_language">Язык приложения</string>
+    <string name="settings_preferences">Предпочтения</string>
+    <string name="settings_notifications">Уведомления</string>
+    <string name="settings_about">О приложении</string>
+    <string name="settings_contact_support">Связаться с поддержкой</string>
+    <string name="settings_sign_out">Выйти</string>
+    <string name="settings_delete_account">Удалить аккаунт</string>
+
+    <!-- Settings · 3 · Preferences & 3a · AI Tutor -->
+    <string name="settings_ai_tutor">ИИ-репетитор</string>
+    <string name="settings_ai_tutor_intro">Выберите своего ИИ-репетитора. У каждого репетитора свой естественный голос на всех языках.</string>
+    <string name="settings_ai_tutor_active">Активен</string>
+    <string name="settings_ai_tutor_preview_sample">Привет, я %1$s! Готовы попрактиковать %2$s вместе?</string>
+    <string name="settings_pref_voice">ИИ-репетитор</string>
+    <string name="settings_pref_voice_warm">Тёплый и дружелюбный</string>
+    <string name="settings_pref_voice_calm">Спокойный и терпеливый</string>
+    <string name="settings_pref_voice_crisp">Чёткий и ясный</string>
+    <string name="settings_pref_voice_energetic">Энергичный</string>
+    <string name="settings_pref_voice_steady">Ровный и понятный</string>
+    <string name="settings_pref_voice_casual">Непринуждённый</string>
+    <string name="settings_pref_teaching_style">Стиль обучения</string>
+    <string name="settings_pref_style_balanced">Сбалансированный</string>
+    <string name="settings_pref_style_gentle">Мягкий</string>
+    <string name="settings_pref_style_immersive">С погружением</string>
+    <string name="settings_pref_strict_mode">Строгий режим</string>
+    <string name="settings_pref_strict_mode_sub">Прямые исправления без прикрас</string>
+    <string name="settings_pref_hands_free">Режим без рук</string>
+    <string name="settings_pref_hands_free_sub">Говорите, не нажимая на микрофон</string>
+    <string name="settings_pref_suggest">Подсказывать ответы</string>
+    <string name="settings_pref_suggest_sub">Идеи для ответа, если вы в тупике</string>
+    <string name="settings_pref_show_translations">Показывать переводы</string>
+    <string name="settings_pref_explanations">Объяснения</string>
+    <string name="settings_pref_explanations_app_value">%1$s (приложение)</string>
+    <string name="settings_pref_explanations_immersion_value">%1$s (погружение)</string>
+    <string name="settings_explanations_intro">Выберите язык, на котором Zuno объясняет грамматику, слова и исправления во время практики (%1$s).</string>
+    <string name="settings_explanations_match_app">Как в приложении</string>
+    <string name="settings_explanations_match_app_sub">Сейчас: %1$s</string>
+    <string name="settings_explanations_immersion">%1$s (погружение)</string>
+    <string name="settings_explanations_immersion_sub">Все объяснения на языке: %1$s</string>
+    <string name="settings_pref_teach_in_lang">Обучать на языке: %1$s</string>
+    <string name="settings_pref_teach_in_lang_sub">Объяснения: %1$s, а не %2$s</string>
+
+    <!-- Settings · 4 · App language -->
+    <string name="settings_lang_intro">Меню, кнопки и уведомления. Объяснения используют этот язык, если в предпочтениях не выбрано иное.</string>
+    <string name="settings_lang_match_device">Язык устройства</string>
+    <string name="settings_lang_using_device">Используется: %1$s</string>
+    <string name="settings_lang_en_us">Английский (США)</string>
+    <string name="settings_lang_es">Испанский</string>
+    <string name="settings_lang_fr">Французский</string>
+    <string name="settings_lang_de">Немецкий</string>
+    <string name="settings_lang_it">Итальянский</string>
+    <string name="settings_lang_pt_br">Португальский (Бразилия)</string>
+    <string name="settings_lang_nl">Нидерландский</string>
+    <string name="settings_lang_pl">Польский</string>
+
+    <!-- Settings · 5 · Learning -->
+    <string name="settings_learn_studying">Изучаемый язык</string>
+    <string name="settings_learn_language">Язык</string>
+    <string name="settings_learn_accent">Акцент</string>
+    <string name="settings_learn_accent_latam">Латинская Америка</string>
+    <string name="settings_learn_accent_spain">Испания</string>
+    <string name="settings_learn_accent_us">США</string>
+    <string name="settings_learn_accent_uk">Великобритания</string>
+    <string name="settings_learn_your_level">Ваш уровень</string>
+    <string name="settings_learn_level_a1_title">A1 · Начальный</string>
+    <string name="settings_learn_level_a1_desc">Вы знаете базовые слова и приветствия и составляете первые предложения.</string>
+    <string name="settings_learn_level_a2_title">A2 · Элементарный</string>
+    <string name="settings_learn_level_a2_desc">Вы справляетесь с простыми диалогами о повседневных делах, покупках и поездках.</string>
+    <string name="settings_learn_level_b1_title">B1 · Средний</string>
+    <string name="settings_learn_level_b1_desc">Вы поддерживаете повседневные беседы и говорите на знакомые темы.</string>
+    <string name="settings_learn_level_b2_title">B2 · Выше среднего</string>
+    <string name="settings_learn_level_b2_desc">Вы говорите бегло и спонтанно и умеете ясно излагать свою точку зрения.</string>
+    <string name="settings_learn_level_c1_title">C1 · Продвинутый</string>
+    <string name="settings_learn_level_c1_desc">Вы свободно выражаете мысли и используете тонкие оттенки языка в сложных ситуациях.</string>
+    <string name="settings_learn_level_c2_title">C2 · В совершенстве</string>
+    <string name="settings_learn_level_c2_desc">Вы понимаете и говорите с точностью носителя языка на любые темы.</string>
+    <string name="settings_learn_retake_check">Пройти проверку уровня снова</string>
+    <string name="settings_learn_retake_check_sub">5-минутный чат с Zuno</string>
+    <string name="settings_learn_goals">Цели</string>
+    <string name="settings_learn_daily_goal">Цель на день</string>
+    <string name="settings_learn_daily_goal_min">%1$d мин</string>
+    <string name="settings_learn_focus">Направление</string>
+    <string name="settings_learn_focus_conversation">Разговорная речь</string>
+    <string name="settings_learn_focus_travel">Путешествия</string>
+    <string name="settings_learn_focus_work">Работа и карьера</string>
+    <string name="settings_learn_focus_exams">Экзамены и грамматика</string>
+
+    <!-- Settings · 6 · Account -->
+    <string name="settings_acc_change_photo">Изменить фото</string>
+    <string name="settings_acc_profile">Профиль</string>
+    <string name="settings_acc_name">Имя</string>
+    <string name="settings_acc_email">Эл. почта</string>
+    <string name="settings_acc_signed_in_google">Вход через Google</string>
+    <string name="settings_acc_subscription">Подписка</string>
+    <string name="settings_acc_plan">Тариф</string>
+    <string name="settings_acc_plan_free">Бесплатный</string>
+    <string name="settings_acc_restore_purchases">Восстановить покупки</string>
+    <string name="settings_acc_download_data">Скачать мои данные</string>
+
+    <!-- Settings · 7 · Notifications -->
+    <string name="settings_notif_practice">Практика</string>
+    <string name="settings_notif_daily_reminder">Ежедневное напоминание</string>
+    <string name="settings_notif_daily_reminder_sub">Напоминание, чтобы не прерывать серию</string>
+    <string name="settings_notif_reminder_time">Время напоминания</string>
+    <string name="settings_notif_scheduled">Запланированные сессии</string>
+    <string name="settings_notif_scheduled_sub">За 10 минут до начала сессии</string>
+    <string name="settings_notif_updates">Обновления</string>
+    <string name="settings_notif_progress">Прогресс и достижения</string>
+    <string name="settings_notif_new_topics">Новые темы и ролевые игры</string>
+    <string name="settings_notif_email">Эл. почта</string>
+    <string name="settings_notif_weekly_summary">Еженедельная сводка</string>
+    <string name="settings_notif_weekly_summary_sub">Ваши слова, время и прогресс</string>
+    <string name="settings_notif_product_news">Новости продукта</string>
+    <string name="settings_notif_footnote">Вы также можете отключить уведомления в настройках телефона.</string>
+</resources>

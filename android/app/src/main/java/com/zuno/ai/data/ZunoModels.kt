@@ -70,14 +70,36 @@ enum class AppLanguage(
         fun fromCodeOrNull(code: String?): AppLanguage? {
             if (code.isNullOrBlank()) return null
             val primary = code.lowercase(Locale.ROOT).substringBefore('-').substringBefore('_')
-            val normalized = if (primary == "fil") "tl" else primary
+            val normalized = when (primary) {
+                "fil" -> "tl"
+                "in" -> "id"
+                else -> primary
+            }
             return entries.firstOrNull { it.code == normalized }
         }
 
         fun fromCode(code: String?): AppLanguage = fromCodeOrNull(code) ?: English
 
-        fun fromDeviceLocale(locale: Locale = Locale.getDefault()): AppLanguage? =
-            fromCodeOrNull(locale.language)
+        /**
+         * Reads the true OS system locale (unaffected by in-app `Locale.setDefault(...)` or
+         * Android 13+ per-app `AppCompatDelegate.setApplicationLocales(...)` overrides).
+         */
+        fun systemLocale(context: android.content.Context? = null): Locale {
+            if (context != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                val sys = runCatching {
+                    context.getSystemService(android.app.LocaleManager::class.java)?.systemLocales
+                }.getOrNull()
+                if (sys != null && !sys.isEmpty) return sys[0]
+            }
+            return runCatching {
+                android.content.res.Resources.getSystem()?.configuration?.locales?.takeIf { !it.isEmpty }?.get(0)
+            }.getOrNull() ?: Locale.getDefault()
+        }
+
+        fun fromDeviceLocale(
+            context: android.content.Context? = null,
+            locale: Locale = systemLocale(context),
+        ): AppLanguage? = fromCodeOrNull(locale.language)
     }
 }
 

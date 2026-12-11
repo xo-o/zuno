@@ -58,8 +58,8 @@ android {
         applicationId = "com.zuno.ai"
         minSdk = 26
         targetSdk = 36
-        versionCode = 18
-        versionName = "1.0.16"
+        versionCode = 19
+        versionName = "1.0.17"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -128,7 +128,18 @@ android {
     }
 
     androidResources {
-        localeFilters += listOf("en", "es", "fr", "de", "it", "pt-rBR", "nl", "pl")
+        localeFilters += listOf(
+            "en", "es", "fr", "de", "it", "pt-rBR", "nl", "pl",
+            "zh-rCN", "hi", "ar", "ru", "in", "ja", "ko", "tr", "vi",
+        )
+    }
+
+    bundle {
+        language {
+            // Keep all translated string bundles in Play Store AAB installs so in-app
+            // language switching works even when the device OS is single-language (e.g. English-only).
+            enableSplit = false
+        }
     }
 }
 

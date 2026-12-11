@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Zuno</string>
+
+    <!-- Common -->
+    <string name="common_back">Kembali</string>
+    <string name="common_cancel">Batal</string>
+    <string name="common_save">Simpan</string>
+    <string name="common_got_it">Mengerti</string>
+    <string name="common_try_again">Coba lagi</string>
+    <string name="common_coming_soon">%1$s — segera hadir</string>
+
+    <!-- Drawer -->
+    <string name="drawer_free_talk">Obrolan Bebas</string>
+    <string name="drawer_topics">Topik</string>
+    <string name="drawer_roleplays">Roleplay</string>
+    <string name="drawer_progress">Progres</string>
+    <string name="drawer_vocabulary">Kosakata</string>
+    <string name="drawer_unread_count">%1$d belum dibaca</string>
+    <string name="drawer_recent_sessions">Sesi terbaru</string>
+    <string name="drawer_recent_empty">Percakapan, topik, dan roleplay kamu akan muncul di sini.</string>
+    <string name="drawer_upgrade_banner">Dapatkan lebih banyak dengan Zuno Pro</string>
+    <string name="drawer_upgrade_action">Upgrade</string>
+    <string name="drawer_settings">Pengaturan</string>
+    <string name="drawer_new_chat">Obrolan Bebas Baru</string>
+
+    <!-- Home -->
+    <string name="home_type_instead">Ketik saja</string>
+    <string name="home_greeting_named">Hai %1$s, tanya atau latih apa saja</string>
+    <string name="home_greeting_unnamed">Tanya atau latih apa saja</string>
+
+    <!-- Settings · 1 & 2 · Overview / Scrolled -->
+    <string name="settings_title">Pengaturan</string>
+    <string name="settings_free_plan">Paket Gratis</string>
+    <string name="settings_account">Akun</string>
+    <string name="settings_learning">Belajar</string>
+    <string name="settings_app_language">Bahasa aplikasi</string>
+    <string name="settings_preferences">Preferensi</string>
+    <string name="settings_notifications">Notifikasi</string>
+    <string name="settings_about">Tentang</string>
+    <string name="settings_contact_support">Hubungi dukungan</string>
+    <string name="settings_sign_out">Keluar</string>
+    <string name="settings_delete_account">Hapus akun</string>
+
+    <!-- Settings · 3 · Preferences & 3a · AI Tutor -->
+    <string name="settings_ai_tutor">Tutor AI</string>
+    <string name="settings_ai_tutor_intro">Pilih tutor AI kamu. Setiap tutor punya suara alami sendiri di semua bahasa.</string>
+    <string name="settings_ai_tutor_active">Aktif</string>
+    <string name="settings_ai_tutor_preview_sample">Hai, aku %1$s! Siap latihan %2$s bareng?</string>
+    <string name="settings_pref_voice">Tutor AI</string>
+    <string name="settings_pref_voice_warm">Hangat &amp; ramah</string>
+    <string name="settings_pref_voice_calm">Tenang &amp; sabar</string>
+    <string name="settings_pref_voice_crisp">Tegas &amp; jelas</string>
+    <string name="settings_pref_voice_energetic">Energik</string>
+    <string name="settings_pref_voice_steady">Stabil &amp; jelas</string>
+    <string name="settings_pref_voice_casual">Santai &amp; akrab</string>
+    <string name="settings_pref_teaching_style">Gaya mengajar</string>
+    <string name="settings_pref_style_balanced">Seimbang</string>
+    <string name="settings_pref_style_gentle">Lembut</string>
+    <string name="settings_pref_style_immersive">Imersif</string>
+    <string name="settings_pref_strict_mode">Mode ketat</string>
+    <string name="settings_pref_strict_mode_sub">Koreksi langsung, tanpa basa-basi</string>
+    <string name="settings_pref_hands_free">Mode bebas genggam</string>
+    <string name="settings_pref_hands_free_sub">Bicara tanpa mengetuk mikrofon</string>
+    <string name="settings_pref_suggest">Sarankan balasan</string>
+    <string name="settings_pref_suggest_sub">Ide balasan saat kamu bingung</string>
+    <string name="settings_pref_show_translations">Tampilkan terjemahan</string>
+    <string name="settings_pref_explanations">Penjelasan</string>
+    <string name="settings_pref_explanations_app_value">%1$s (Aplikasi)</string>
+    <string name="settings_pref_explanations_immersion_value">%1$s (Imersi)</string>
+    <string name="settings_explanations_intro">Pilih bahasa yang digunakan Zuno untuk menjelaskan tata bahasa, kosakata, dan koreksi saat kamu berlatih %1$s.</string>
+    <string name="settings_explanations_match_app">Ikuti bahasa aplikasi</string>
+    <string name="settings_explanations_match_app_sub">Saat ini %1$s</string>
+    <string name="settings_explanations_immersion">%1$s (Imersi)</string>
+    <string name="settings_explanations_immersion_sub">Semua penjelasan dalam %1$s</string>
+    <string name="settings_pref_teach_in_lang">Ajarkan dalam %1$s</string>
+    <string name="settings_pref_teach_in_lang_sub">Penjelasan dalam %1$s, bukan %2$s</string>
+
+    <!-- Settings · 4 · App language -->
+    <string name="settings_lang_intro">Menu, tombol &amp; notifikasi. Penjelasan mengikuti ini kecuali diubah di Preferensi.</string>
+    <string name="settings_lang_match_device">Ikuti bahasa perangkat</string>
+    <string name="settings_lang_using_device">Menggunakan %1$s</string>
+    <string name="settings_lang_en_us">Inggris (AS)</string>
+    <string name="settings_lang_es">Spanyol</string>
+    <string name="settings_lang_fr">Prancis</string>
+    <string name="settings_lang_de">Jerman</string>
+    <string name="settings_lang_it">Italia</string>
+    <string name="settings_lang_pt_br">Portugis (Brasil)</string>
+    <string name="settings_lang_nl">Belanda</string>
+    <string name="settings_lang_pl">Polandia</string>
+
+    <!-- Settings · 5 · Learning -->
+    <string name="settings_learn_studying">Sedang dipelajari</string>
+    <string name="settings_learn_language">Bahasa</string>
+    <string name="settings_learn_accent">Aksen</string>
+    <string name="settings_learn_accent_latam">Amerika Latin</string>
+    <string name="settings_learn_accent_spain">Spanyol</string>
+    <string name="settings_learn_accent_us">Amerika Serikat</string>
+    <string name="settings_learn_accent_uk">Britania Raya</string>
+    <string name="settings_learn_your_level">Level kamu</string>
+    <string name="settings_learn_level_a1_title">A1 · Pemula</string>
+    <string name="settings_learn_level_a1_desc">Kamu tahu kata dasar dan sapaan serta mulai menyusun kalimat pertama.</string>
+    <string name="settings_learn_level_a2_title">A2 · Dasar</string>
+    <string name="settings_learn_level_a2_desc">Kamu bisa bercakap sederhana tentang rutinitas harian, belanja, dan perjalanan.</string>
+    <string name="settings_learn_level_b1_title">B1 · Menengah</string>
+    <string name="settings_learn_level_b1_desc">Kamu bisa menangani percakapan sehari-hari dan membahas topik yang akrab.</string>
+    <string name="settings_learn_level_b2_title">B2 · Menengah atas</string>
+    <string name="settings_learn_level_b2_desc">Kamu berbicara lancar dan spontan serta dapat menjelaskan sudut pandang dengan jelas.</string>
+    <string name="settings_learn_level_c1_title">C1 · Mahir</string>
+    <string name="settings_learn_level_c1_desc">Kamu menyampaikan ide dengan mudah dan memakai bahasa bernuansa di situasi kompleks.</string>
+    <string name="settings_learn_level_c2_title">C2 · Penguasaan</string>
+    <string name="settings_learn_level_c2_desc">Kamu memahami dan berbicara setara penutur asli di berbagai topik.</string>
+    <string name="settings_learn_retake_check">Ulangi tes level</string>
+    <string name="settings_learn_retake_check_sub">Obrolan 5 menit dengan Zuno</string>
+    <string name="settings_learn_goals">Target</string>
+    <string name="settings_learn_daily_goal">Target harian</string>
+    <string name="settings_learn_daily_goal_min">%1$d mnt</string>
+    <string name="settings_learn_focus">Fokus</string>
+    <string name="settings_learn_focus_conversation">Percakapan</string>
+    <string name="settings_learn_focus_travel">Perjalanan</string>
+    <string name="settings_learn_focus_work">Kerja &amp; karier</string>
+    <string name="settings_learn_focus_exams">Ujian &amp; tata bahasa</string>
+
+    <!-- Settings · 6 · Account -->
+    <string name="settings_acc_change_photo">Ubah foto</string>
+    <string name="settings_acc_profile">Profil</string>
+    <string name="settings_acc_name">Nama</string>
+    <string name="settings_acc_email">Email</string>
+    <string name="settings_acc_signed_in_google">Masuk dengan Google</string>
+    <string name="settings_acc_subscription">Langganan</string>
+    <string name="settings_acc_plan">Paket</string>
+    <string name="settings_acc_plan_free">Gratis</string>
+    <string name="settings_acc_restore_purchases">Pulihkan pembelian</string>
+    <string name="settings_acc_download_data">Unduh data saya</string>
+
+    <!-- Settings · 7 · Notifications -->
+    <string name="settings_notif_practice">Latihan</string>
+    <string name="settings_notif_daily_reminder">Pengingat harian</string>
+    <string name="settings_notif_daily_reminder_sub">Pengingat agar streak kamu tetap terjaga</string>
+    <string name="settings_notif_reminder_time">Waktu pengingat</string>
+    <string name="settings_notif_scheduled">Sesi terjadwal</string>
+    <string name="settings_notif_scheduled_sub">10 menit sebelum sesi dimulai</string>
+    <string name="settings_notif_updates">Pembaruan</string>
+    <string name="settings_notif_progress">Progres &amp; pencapaian</string>
+    <string name="settings_notif_new_topics">Topik &amp; roleplay baru</string>
+    <string name="settings_notif_email">Email</string>
+    <string name="settings_notif_weekly_summary">Ringkasan mingguan</string>
+    <string name="settings_notif_weekly_summary_sub">Kata, waktu, dan progres kamu</string>
+    <string name="settings_notif_product_news">Berita produk</string>
+    <string name="settings_notif_footnote">Kamu juga bisa mematikan notifikasi di pengaturan ponselmu.</string>
+</resources>
