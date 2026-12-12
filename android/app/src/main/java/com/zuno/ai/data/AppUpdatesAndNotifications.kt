@@ -398,7 +398,7 @@ fun formatRelativeNotificationTime(
 
 fun buildSystemNotificationItems(
     profile: Profile?,
-    chatsOverview: ChatsOverview?,
+    messagesOverview: MessagesOverview?,
     liveRooms: LiveRoomsBrowse?,
     schedules: List<Schedule>,
     appUpdateInfo: AppUpdateInfo?,
@@ -446,7 +446,7 @@ fun buildSystemNotificationItems(
     pushNotifications.forEach { addItem(it) }
 
     // 3. Peer messages from unified chats overview
-    chatsOverview?.conversations
+    messagesOverview?.conversations
         ?.filter { it.kind == UnifiedChatKind.Peer }
         ?.sortedByDescending { it.updatedAtMillis }
         ?.take(6)

@@ -1991,9 +1991,9 @@ internal fun LessonEvaluation.toRequestBody(conversationId: String?): JSONObject
     }
 }
 
-// ── Unified Chats, Peer Messaging & 1:1 Call Rooms ──────────────────────────
+// ── Unified Messages, Peer Messaging & 1:1 Call Rooms ───────────────────────
 
-enum class ChatsFilter { Conversations, AiFriends, People }
+enum class MessagesFilter { All, AiFriends, People }
 
 data class PeerLearner(
     val id: String,
@@ -2037,7 +2037,7 @@ data class UnifiedChatItem(
     val avatarUrl: String?,
 )
 
-data class ChatsOverview(
+data class MessagesOverview(
     val openToSpeak: Boolean,
     val language: String,
     val languageName: String,
@@ -2161,10 +2161,10 @@ internal fun JSONObject.toUnifiedChatItem() = UnifiedChatItem(
     avatarUrl = optStringOrNull("avatarUrl"),
 )
 
-internal fun JSONObject.toChatsOverview(): ChatsOverview {
+internal fun JSONObject.toMessagesOverview(): MessagesOverview {
     val speakers = optJSONArray("openSpeakers")?.objects()?.map { it.toPeerLearner() }.orEmpty()
     val convs = optJSONArray("conversations")?.objects()?.map { it.toUnifiedChatItem() }.orEmpty()
-    return ChatsOverview(
+    return MessagesOverview(
         openToSpeak = optBoolean("openToSpeak", true),
         language = optString("language", "es"),
         languageName = optString("languageName", "Spanish"),

@@ -44,7 +44,7 @@ data class ContinueSessionUi(
     val subtitle: String,
 )
 
-enum class HomeNavTab { Home, Learn, Zuno, Chats, More }
+enum class HomeNavTab { Home, Learn, Zuno, Messages, More }
 
 /**
  * Top Bar · Home (Sidebar) (`3095:3567`):

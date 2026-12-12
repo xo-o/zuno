@@ -1,12 +1,12 @@
-# 05 · Chats (AI Friends & People)
+# 05 · Messages (AI Friends & People)
 
-**Figma Sections:** [`05 · Chats`](https://www.figma.com/design/9ERB1VeMLPgQLUSyfQdsMG/ZunoAI-V2?node-id=2837-24615) (`2837:24615`) · [`AI Friend Chat` Page](https://www.figma.com/design/9ERB1VeMLPgQLUSyfQdsMG/ZunoAI-V2?node-id=11088-13921) (`00` `11088:13921`, `01` `11203:3051`, `02` `11203:3521`, `03` `11203:4051`, `04` `11203:4325`)
+**Figma Sections:** [`05 · Messages`](https://www.figma.com/design/9ERB1VeMLPgQLUSyfQdsMG/ZunoAI-V2?node-id=2837-24615) (`2837:24615`) · [`AI Friend Chat` Page](https://www.figma.com/design/9ERB1VeMLPgQLUSyfQdsMG/ZunoAI-V2?node-id=11088-13921) (`00` `11088:13921`, `01` `11203:3051`, `02` `11203:3521`, `03` `11203:4051`, `04` `11203:4325`)
 
 ---
 
 ## 1. Overview
 
-Chats is the unified messaging and calling hub for both **AI Friends** (6 distinct AI personalities for target-language-first social chat and video calls) and **People** (saved language partners and learners currently **Open to speak**). Learners can text, send voice notes (tapping the right-side **Voice waves** button when the composer is empty to start recording; typing text or attaching files switches that slot exclusively to **Send** so both never appear together), make video/voice calls, toggle captions during live calls, manage partners, and handle call invites cleanly whether in or out of the app. (Open-ended, native-first **Free Talk** with Zuno lives on **Home** rather than in `Chats`.)
+Chats is the unified messaging and calling hub for both **AI Friends** (6 distinct AI personalities for target-language-first social chat and video calls) and **People** (saved language partners and learners currently **Open to speak**). Learners can text, send voice notes (tapping the right-side **Voice waves** button when the composer is empty to start recording; typing text or attaching files switches that slot exclusively to **Send** so both never appear together), make video/voice calls, toggle captions during live calls, manage partners, and handle call invites cleanly whether in or out of the app. (Open-ended, native-first **Free Talk** with Zuno lives on **Home** rather than in `Messages`.)
 
 ---
 

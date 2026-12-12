@@ -373,7 +373,7 @@ fun ZunoSectionTopBar(
     showSearch: Boolean = false,
     searchActive: Boolean = false,
     onSearchToggle: () -> Unit = {},
-    searchDescription: String = stringResource(R.string.chats_search),
+    searchDescription: String = stringResource(R.string.messages_search),
     showAdd: Boolean = false,
     onAdd: () -> Unit = {},
     addDescription: String = stringResource(R.string.cd_add),

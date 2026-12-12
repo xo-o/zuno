@@ -20,7 +20,7 @@ import com.zuno.ai.data.AttachmentFiles
 import com.zuno.ai.data.AttachmentKind
 import com.zuno.ai.data.AttachmentStatus
 import com.zuno.ai.data.BuilderTurnMessage
-import com.zuno.ai.data.ChatsOverview
+import com.zuno.ai.data.MessagesOverview
 import com.zuno.ai.data.CoachPrompts
 import com.zuno.ai.data.ConversationKind
 import com.zuno.ai.data.DiscoverRoleplay
@@ -259,8 +259,8 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
     private val _chats = MutableStateFlow<Map<String, ChatState>>(emptyMap())
     val chats: StateFlow<Map<String, ChatState>> = _chats.asStateFlow()
 
-    private val _chatsOverview = MutableStateFlow(Loadable<ChatsOverview>())
-    val chatsOverview: StateFlow<Loadable<ChatsOverview>> = _chatsOverview.asStateFlow()
+    private val _messagesOverview = MutableStateFlow(Loadable<MessagesOverview>())
+    val messagesOverview: StateFlow<Loadable<MessagesOverview>> = _messagesOverview.asStateFlow()
 
     private val _peerChats = MutableStateFlow<Map<String, PeerConversationThread>>(emptyMap())
     val peerChats: StateFlow<Map<String, PeerConversationThread>> = _peerChats.asStateFlow()
@@ -615,7 +615,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         _courseBuilder.value = CourseBuilderState()
         _roleplayBuilder.value = RoleplayBuilderState()
         _chats.value = emptyMap()
-        _chatsOverview.value = Loadable()
+        _messagesOverview.value = Loadable()
         _peerChats.value = emptyMap()
         _coachPrompts.value = CoachPrompts()
         _vocabLibrary.value = Loadable()
@@ -734,7 +734,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         _roleplays.value = Loadable()
         _discoverCourses.value = Loadable()
         _discoverRoleplays.value = Loadable()
-        _chatsOverview.value = Loadable()
+        _messagesOverview.value = Loadable()
         _peerChats.value = emptyMap()
         _schedules.value = Loadable()
         _scheduleTargets.value = Loadable()
@@ -1591,7 +1591,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         launchSafely {
             cacheThread(api.conversation(id))
             _recent.update { list -> list.map { if (it.conversationId == id || it.id == id) it.copy(unread = false) else it } }
-            _chatsOverview.update { state ->
+            _messagesOverview.update { state ->
                 val current = state.items ?: return@update state
                 val updated = current.conversations.map { if (it.conversationId == id) it.copy(unread = false) else it }
                 state.copy(items = current.copy(conversations = updated, unreadCount = updated.count { it.unread }))
@@ -1612,7 +1612,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         restoredDrafts.remove(id)
         _chats.update { it - id }
         _recent.update { list -> list.filterNot { it.id == id || it.conversationId == id } }
-        _chatsOverview.update { state ->
+        _messagesOverview.update { state ->
             val current = state.items ?: return@update state
             val updated = current.conversations.filterNot { it.conversationId == id || it.id == id }
             state.copy(items = current.copy(conversations = updated, unreadCount = updated.count { it.unread }))
@@ -1625,10 +1625,10 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
     fun renameConversation(id: String, title: String, onRenamed: () -> Unit) {
         val previous = _chats.value[id]?.conversation ?: return
         val recentBefore = _recent.value
-        val overviewBefore = _chatsOverview.value
+        val overviewBefore = _messagesOverview.value
         updateChat(id) { it.copy(conversation = it.conversation.copy(title = title)) }
         _recent.update { list -> list.map { if (it.id == id) it.copy(title = title) else it } }
-        _chatsOverview.update { state ->
+        _messagesOverview.update { state ->
             val current = state.items ?: return@update state
             val updated = current.conversations.map { item ->
                 if (item.conversationId == id) {
@@ -1654,7 +1654,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
                 handleAuth(e)
                 updateChat(id) { it.copy(conversation = previous) }
                 _recent.value = recentBefore
-                _chatsOverview.value = overviewBefore
+                _messagesOverview.value = overviewBefore
                 if (!e.unauthorized) e.message?.let { _messages.tryEmit(it) }
             }
         }
@@ -1663,9 +1663,9 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
     /** Pins (or unpins) the chat to the top of the drawer & chats list. */
     fun setPinned(id: String, pinned: Boolean, onDone: (Boolean) -> Unit) {
         val previous = _chats.value[id]?.conversation ?: return
-        val overviewBefore = _chatsOverview.value
+        val overviewBefore = _messagesOverview.value
         updateChat(id) { it.copy(conversation = it.conversation.copy(pinned = pinned)) }
-        _chatsOverview.update { state ->
+        _messagesOverview.update { state ->
             val current = state.items ?: return@update state
             val updated = current.conversations.map { item ->
                 if (item.conversationId == id) item.copy(pinned = pinned) else item
@@ -1681,7 +1681,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: ApiException) {
                 handleAuth(e)
                 updateChat(id) { it.copy(conversation = previous) }
-                _chatsOverview.value = overviewBefore
+                _messagesOverview.value = overviewBefore
                 if (!e.unauthorized) e.message?.let { _messages.tryEmit(it) }
             }
         }
@@ -1775,7 +1775,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 refreshRecent()
                 if (wasDraft && !result.conversation.tutorId.isNullOrBlank()) {
-                    loadChatsOverview(silent = true)
+                    loadMessagesOverview(silent = true)
                 }
                 refreshProfileStats()
             } catch (e: ApiException) {
@@ -1994,7 +1994,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
             val saved = api.saveTranscript(conversationId, turns)
             updateChat(conversationId) { it.copy(messages = it.messages + saved) }
             refreshRecent()
-            loadChatsOverview(silent = true)
+            loadMessagesOverview(silent = true)
             refreshProfileStats()
         }
     }
@@ -2020,7 +2020,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
             // Refresh thread to pick up any server-backfilled translations on spoken assistant turns.
             runCatching { api.conversation(conversationId) }.onSuccess { cacheThread(it) }
             refreshRecent()
-            loadChatsOverview(silent = true)
+            loadMessagesOverview(silent = true)
             refreshProfileStats()
         }
     }
@@ -2077,7 +2077,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 refreshRecent()
                 if (wasDraft && !draftTutorId.isNullOrBlank()) {
-                    loadChatsOverview(silent = true)
+                    loadMessagesOverview(silent = true)
                 }
                 refreshProfileStats()
                 onDone(true)
@@ -2171,7 +2171,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
             is PresenceEvent.ChannelChanged,
             -> {
                 if (_profile.value != null) {
-                    loadChatsOverview(silent = true)
+                    loadMessagesOverview(silent = true)
                 }
             }
             is PresenceEvent.LearnerOnline,
@@ -2182,7 +2182,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
                     is PresenceEvent.LearnerUpdated -> event.learner
                     else -> return
                 }
-                _chatsOverview.update { state ->
+                _messagesOverview.update { state ->
                     val current = state.items ?: return@update state
                     val isPartner = current.partners.any { it.id == incoming.id }
                     val updatedLearner = incoming.copy(isPartner = isPartner, online = true)
@@ -2213,7 +2213,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             is PresenceEvent.LearnerOffline -> {
-                _chatsOverview.update { state ->
+                _messagesOverview.update { state ->
                     val current = state.items ?: return@update state
                     val nextOpenSpeakers = current.openSpeakers.filterNot { it.id == event.userId }
                     val nextPartners = current.partners.map { partner ->
@@ -2269,7 +2269,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun markPeerChatRead(conversationId: String) {
-        _chatsOverview.update { state ->
+        _messagesOverview.update { state ->
             val current = state.items ?: return@update state
             val updatedConvs = current.conversations.map { item ->
                 if (item.peerConversationId == conversationId) item.copy(unread = false) else item
@@ -2283,28 +2283,28 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
 
     // ── Unified Chats, Peer Messaging & 1:1 Call Rooms ──────────────────────
 
-    fun loadChatsOverview(silent: Boolean = false) {
-        if (!silent) _chatsOverview.update { it.copy(loading = true, error = null) }
+    fun loadMessagesOverview(silent: Boolean = false) {
+        if (!silent) _messagesOverview.update { it.copy(loading = true, error = null) }
         viewModelScope.launch {
             try {
-                _chatsOverview.value = Loadable(api.chatsOverview())
+                _messagesOverview.value = Loadable(api.messagesOverview())
             } catch (e: ApiException) {
                 handleAuth(e)
-                if (!silent) _chatsOverview.update { it.copy(loading = false, error = e.message) }
+                if (!silent) _messagesOverview.update { it.copy(loading = false, error = e.message) }
             }
         }
     }
 
     fun toggleOpenToSpeak(enabled: Boolean) {
-        val previous = _chatsOverview.value.items ?: return
-        _chatsOverview.update { state -> state.copy(items = state.items?.copy(openToSpeak = enabled)) }
+        val previous = _messagesOverview.value.items ?: return
+        _messagesOverview.update { state -> state.copy(items = state.items?.copy(openToSpeak = enabled)) }
         viewModelScope.launch {
             try {
                 val updated = api.setOpenToSpeak(enabled)
-                _chatsOverview.update { state -> state.copy(items = state.items?.copy(openToSpeak = updated)) }
+                _messagesOverview.update { state -> state.copy(items = state.items?.copy(openToSpeak = updated)) }
             } catch (e: ApiException) {
                 handleAuth(e)
-                _chatsOverview.update { it.copy(items = previous) }
+                _messagesOverview.update { it.copy(items = previous) }
                 if (!e.unauthorized) e.message?.let { _messages.tryEmit(it) }
             }
         }
@@ -2321,7 +2321,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
                         } else thread
                     }
                 }
-                loadChatsOverview(silent = true)
+                loadMessagesOverview(silent = true)
                 onDone(add)
             } catch (e: ApiException) {
                 handleAuth(e)
@@ -2333,7 +2333,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
     fun openPeerChat(partnerId: String, onOpened: (PeerConversationThread) -> Unit) = runBusy {
         val thread = api.openPeerChat(partnerId)
         _peerChats.update { it + (thread.conversation.id to thread) }
-        loadChatsOverview(silent = true)
+        loadMessagesOverview(silent = true)
         onOpened(thread)
     }
 
@@ -2445,7 +2445,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
                         messages = current.messages.map { if (it.id == tempId) saved else it },
                     ))
                 }
-                loadChatsOverview(silent = true)
+                loadMessagesOverview(silent = true)
                 onSent()
             } catch (e: ApiException) {
                 handleAuth(e)
@@ -2501,7 +2501,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
                         messages = current.messages.map { if (it.id == tempId) saved else it },
                     ))
                 }
-                loadChatsOverview(silent = true)
+                loadMessagesOverview(silent = true)
                 onSent()
             } catch (e: ApiException) {
                 handleAuth(e)
@@ -2569,7 +2569,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         val blocked = api.reportPeerUser(conversationId, reason, details, alsoBlock)
         if (blocked) {
             _peerChats.update { it - conversationId }
-            loadChatsOverview(silent = true)
+            loadMessagesOverview(silent = true)
         }
         onSent(blocked)
     }
@@ -2577,7 +2577,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
     fun deletePeerChat(conversationId: String, onDeleted: () -> Unit) = launchSafely {
         api.deletePeerChat(conversationId)
         _peerChats.update { it - conversationId }
-        loadChatsOverview(silent = true)
+        loadMessagesOverview(silent = true)
         onDeleted()
     }
 
@@ -2627,7 +2627,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 api.endPeerCall(callId, durationSec, isVideo)
                 loadPeerChat(conversationId, silent = true)
-                loadChatsOverview(silent = true)
+                loadMessagesOverview(silent = true)
                 refreshProfileStats()
                 onDone()
             } catch (e: ApiException) {
@@ -2755,7 +2755,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
                 val updated = api.updatePrivacySettings(openToSpeak, allowCallInvites, whoCanMessage)
                 _privacySettings.value = updated
                 if (openToSpeak != null) {
-                    _chatsOverview.update { s -> s.copy(items = s.items?.copy(openToSpeak = updated.openToSpeak)) }
+                    _messagesOverview.update { s -> s.copy(items = s.items?.copy(openToSpeak = updated.openToSpeak)) }
                 }
             } catch (e: ApiException) {
                 handleAuth(e)

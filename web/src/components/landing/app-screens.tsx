@@ -171,7 +171,7 @@ export function SpeakingScreen() {
           <ArrowLeft className="size-6" strokeWidth={1.75} />
         </span>
         <span className="text-[15px] leading-5 tracking-[-0.2px]">
-          <span className="font-semibold text-foreground">Free talk</span>{" "}
+          <span className="font-semibold text-foreground">Free Talk</span>{" "}
           <span className="font-normal text-muted-foreground">· 00:42</span>
         </span>
         <span className="flex size-11 items-center justify-center">
@@ -189,7 +189,7 @@ export function SpeakingScreen() {
 
         <div className="flex flex-col items-start gap-2">
           <span className="text-[11px] leading-[14px] text-faint">
-            Zuno · Free talk
+            Zuno · Free Talk
           </span>
           <div className="max-w-[92%] rounded-[18px] rounded-tl-[4px] border border-border bg-card px-4 py-3 text-[14px] leading-5">
             Say “¿Me trae la cuenta, por favor?” — natural and polite anywhere

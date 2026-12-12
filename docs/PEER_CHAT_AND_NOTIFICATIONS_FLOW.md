@@ -1,6 +1,6 @@
 # Zuno AI — Peer Chat, 1:1 Calls & Push Notifications Flow
 
-**Figma Reference:** [`Chats` (`2837:24615`)](https://www.figma.com/design/TeAncQWV4v2VSmxNGDGIxJ/ZunoAI?node-id=2837-24615) · [`Chats · 17 · Call Invite — Notification & Missed` (`2876:16836`)](https://www.figma.com/design/TeAncQWV4v2VSmxNGDGIxJ/ZunoAI?node-id=2876-16836)  
+**Figma Reference:** [`Messages` (`2837:24615`)](https://www.figma.com/design/TeAncQWV4v2VSmxNGDGIxJ/ZunoAI?node-id=2837-24615) · [`Messages · 17 · Call Invite — Notification & Missed` (`2876:16836`)](https://www.figma.com/design/TeAncQWV4v2VSmxNGDGIxJ/ZunoAI?node-id=2876-16836)  
 **Target Stack:** Android (`Kotlin / Jetpack Compose` + `FirebaseMessagingService` + `LiveKit`), Backend (`Node.js / Hono / Drizzle / Firebase Admin SDK`)
 
 ---
@@ -13,9 +13,9 @@
      - **User IS in that chat** (`isAppInForeground == true` AND active route is `PeerChat(X)` or `PeerCall(X)`):
        - **Suppress** the Android system notification.
        - Emit an in-app `PeerPushEvent` so `PeerChatScreen` refreshes immediately (showing the new message bubble or `CallRoomInviteCard` + `IncomingInviteNotificationBanner`) without waiting for the 2-second poll.
-     - **User is NOT in that chat** (app is backgrounded/killed, OR user is on `Home`, `Chats` list, `Settings`, an AI `Chat`, or a *different* `PeerChat(Y)`):
+     - **User is NOT in that chat** (app is backgrounded/killed, OR user is on `Home`, `Messages` list, `Settings`, an AI `Chat`, or a *different* `PeerChat(Y)`):
        - **Post** the Android system notification on the dedicated `messages` or `call_invites` channel.
-       - Also emit `PeerPushEvent` so if `ChatsScreen` is open, its unread dot and snippet update immediately.
+       - Also emit `PeerPushEvent` so if `MessagesScreen` is open, its unread dot and snippet update immediately.
 2. **Automatic Notification Cleanup**
    - Opening `PeerChat(X)` or `PeerCall(X)` cancels any active system notifications tagged `peer:<X>` in the notification shade.
 3. **Per-Chat Mute Enforcement**
@@ -30,7 +30,7 @@
 ```text
 User A (Sender)                     Backend (Hono)                        User B (Recipient Android)
 ───────────────                     ──────────────                        ──────────────────────────
-POST /api/chats/people/:id/messages
+POST /api/messages/people/:id/messages
         │
         ├──────────────────────────► Insert peer_message
         │                            Update lastMessageText & unreadCount
@@ -55,7 +55,7 @@ POST /api/chats/people/:id/messages
 User A (Host)                       Backend (Hono)                        User B (Guest Android)
 ─────────────                       ──────────────                        ──────────────────────
 Tap Phone / "Invite to talk"
-POST /api/chats/people/:id/call ──► Mark prior waiting calls "missed"
+POST /api/messages/people/:id/call ──► Mark prior waiting calls "missed"
         │                           Create peer_call_room (status="waiting")
         │                           Insert peer_message (kind="call_invite")
         │                           Increment guest unreadCount
@@ -87,7 +87,7 @@ Evaluated by `Push.isInPeerChat(peerConversationId)` in `android/app/src/main/ja
 | User B App State | Active Route | Incoming Chat ID | `isInPeerChat` | System Notification Posted? | In-App Refresh? |
 |---|---|---|---|---|---|
 | Killed / Backgrounded (`onStop`) | Any | `conv-1` | `false` | **Yes** | N/A (opened on tap) |
-| Foreground (`onStart`) | `Home`, `Chats`, `Settings`, `Topics` | `conv-1` | `false` | **Yes** | Yes (`Chats` overview refreshes) |
+| Foreground (`onStart`) | `Home`, `Messages`, `Settings`, `Topics` | `conv-1` | `false` | **Yes** | Yes (`Messages` overview refreshes) |
 | Foreground (`onStart`) | `Chat(ai-conv)` (AI Tutor) | `conv-1` | `false` | **Yes** | Yes |
 | Foreground (`onStart`) | `PeerChat(conv-2)` (Different peer) | `conv-1` | `false` | **Yes** | Yes |
 | Foreground (`onStart`) | `PeerChat(conv-1)` (Same peer chat) | `conv-1` | **`true`** | **No (suppressed)** | **Yes (instant reload)** |
@@ -109,18 +109,18 @@ Evaluated by `Push.isInPeerChat(peerConversationId)` in `android/app/src/main/ja
 - **Devices (`backend/src/routes/devices.ts`)**
   - `POST /api/devices` — Upserts `{ pushToken, platform, timezone, appLanguage }` for the signed-in user.
   - `DELETE /api/devices/:pushToken` — Removes the token on sign-out.
-- **Unified Chats & Peer Calls (`backend/src/routes/chats.ts`, `backend/src/lib/peers.ts`)**
-  - `GET /api/chats/overview` — Returns `openToSpeak`, `openSpeakers`, `partners`, and unified `conversations` (AI + Peer sorted by `updatedAt`).
-  - `PATCH /api/chats/open-to-speak` — Toggles `{ openToSpeak: boolean }`.
-  - `POST /api/chats/people/:partnerId/open` — Finds or creates a `peer_conversation` and returns thread detail.
-  - `GET /api/chats/people/:conversationId` — Returns thread detail, resets viewer's `unreadCount` to `0`, and returns `activeCall`.
-  - `POST /api/chats/people/:conversationId/messages` — Persists message, increments recipient unread count, and sends `peer_message` push (unless muted).
-  - `PATCH /api/chats/people/:conversationId` — Sets `{ muted: boolean }` for caller.
-  - `POST /api/chats/people/:conversationId/call` — Creates `peer_call_room`, inserts `call_invite` message, increments unread count, mints host LiveKit token, and sends `peer_invite` push (unless muted).
-  - `POST /api/chats/calls/:callId/join` — Marks waiting call `"active"` and mints LiveKit token for caller.
-  - `POST /api/chats/calls/:callId/decline` — Marks call `"declined"` and updates `call_invite` message to `"missed_invite"`.
-  - `POST /api/chats/calls/:callId/ping` — Sends a `peer_invite` reminder push (`peerPingTitle` / `peerPingBody`) to the partner.
-  - `POST /api/chats/calls/:callId/end` — Marks call `"ended"`, converts waiting invite into `call_summary`, and updates conversation snippet.
+- **Unified Messages & Peer Calls (`backend/src/routes/messages.ts`, `backend/src/lib/peers.ts`)**
+  - `GET /api/messages/overview` — Returns `openToSpeak`, `openSpeakers`, `partners`, and unified `conversations` (AI + Peer sorted by `updatedAt`).
+  - `PATCH /api/messages/open-to-speak` — Toggles `{ openToSpeak: boolean }`.
+  - `POST /api/messages/people/:partnerId/open` — Finds or creates a `peer_conversation` and returns thread detail.
+  - `GET /api/messages/people/:conversationId` — Returns thread detail, resets viewer's `unreadCount` to `0`, and returns `activeCall`.
+  - `POST /api/messages/people/:conversationId/messages` — Persists message, increments recipient unread count, and sends `peer_message` push (unless muted).
+  - `PATCH /api/messages/people/:conversationId` — Sets `{ muted: boolean }` for caller.
+  - `POST /api/messages/people/:conversationId/call` — Creates `peer_call_room`, inserts `call_invite` message, increments unread count, mints host LiveKit token, and sends `peer_invite` push (unless muted).
+  - `POST /api/messages/calls/:callId/join` — Marks waiting call `"active"` and mints LiveKit token for caller.
+  - `POST /api/messages/calls/:callId/decline` — Marks call `"declined"` and updates `call_invite` message to `"missed_invite"`.
+  - `POST /api/messages/calls/:callId/ping` — Sends a `peer_invite` reminder push (`peerPingTitle` / `peerPingBody`) to the partner.
+  - `POST /api/messages/calls/:callId/end` — Marks call `"ended"`, converts waiting invite into `call_summary`, and updates conversation snippet.
 
 ### 4.3 FCM Data-Only Payloads (`backend/src/lib/push.ts`)
 All pushes are sent via Firebase Admin `sendEachForMulticast` as **data-only**, `android.priority = "high"` messages so `ZunoMessagingService` always controls channel, gating, grouping, and deep links:
@@ -143,7 +143,7 @@ All pushes are sent via Firebase Admin `sendEachForMulticast` as **data-only**, 
 | `push/Push.kt` | Defines `Push.Channel`, tracks `isAppInForeground` + `activePeerConversationId`, emits `Push.peerEvents`, builds/posts notifications (`show`), clears per-chat notifications (`clearPeerNotifications`), handles `ZunoMessagingService`, `ScheduleActionReceiver`, and `PeerCallActionReceiver`. |
 | `push/DeepLink.kt` | Parses `Intent` extras into `DeepLink.PeerChat(peerConversationId, partnerId, callId, joinCall)`, `Chat`, `Schedule`, `Topic`. |
 | `MainActivity.kt` | Updates `Push.setAppForeground(true/false)` in `onStart()` / `onStop()`, ensures channels exist, and forwards launch / `onNewIntent` deep links to `ZunoApp`. |
-| `ui/ZunoApp.kt` | Updates `Push.setActivePeerConversation(...)` on route changes, clears peer notifications on entry, collects `Push.peerEvents` for instant silent refresh, runs a 3s silent poll + `ON_RESUME` refresh while `Chats` is open, requests `POST_NOTIFICATIONS` on first `Chats` / `PeerChat` / `Open to speak` use, and handles `DeepLink.PeerChat` (including `joinCall = true`). |
+| `ui/ZunoApp.kt` | Updates `Push.setActivePeerConversation(...)` on route changes, clears peer notifications on entry, collects `Push.peerEvents` for instant silent refresh, runs a 3s silent poll + `ON_RESUME` refresh while `Messages` is open, requests `POST_NOTIFICATIONS` on first `Messages` / `PeerChat` / `Open to speak` use, and handles `DeepLink.PeerChat` (including `joinCall = true`). |
 | `ui/screens/PeerChatScreen.kt` | Renders text bubbles, `CallRoomInviteCard`, `MissedInviteCard`, `PeerCallSummaryCard`, in-app `IncomingInviteNotificationBanner`, and polls every 2s as a fallback alongside instant `Push.peerEvents`. |
 | `AndroidManifest.xml` | Registers `ZunoMessagingService`, `ScheduleActionReceiver`, and `PeerCallActionReceiver`. |
 
@@ -165,6 +165,6 @@ All pushes are sent via Firebase Admin `sendEachForMulticast` as **data-only**, 
    - Confirm `POST /api/devices` returned `204` and a row exists in `device` for your `user_id`.
 3. **Test "Not in That Chat" Suppression**
    - **Scenario A (In active chat)**: Open a 1:1 `PeerChat` with a partner (or a seeded learner like Lucía). Have the partner send a message or call invite (or send a message to Lucía and stay on the screen for 1s). Verify the reply/invite appears in-app with **no** system notification.
-   - **Scenario B (On another screen)**: Send a message to Lucía and immediately tap Back to `Chats` or `Home` within 700ms (or have a second user send a message/invite while you are on `Home` / `Chats` / another `PeerChat`). Verify a system notification appears on the `Messages` or `Call invites` channel, and tapping it navigates straight to that `PeerChat`.
+   - **Scenario B (On another screen)**: Send a message to Lucía and immediately tap Back to `Messages` or `Home` within 700ms (or have a second user send a message/invite while you are on `Home` / `Messages` / another `PeerChat`). Verify a system notification appears on the `Messages` or `Call invites` channel, and tapping it navigates straight to that `PeerChat`.
    - **Scenario C (App backgrounded)**: Press Home on Android while viewing `PeerChat(X)` and have a partner send a message/invite. Verify the system notification appears (because `isAppInForeground == false`).
    - **Scenario D (Muted chat)**: Mute the peer conversation in the overflow menu (`Mute chat`) and verify no system notification is sent.

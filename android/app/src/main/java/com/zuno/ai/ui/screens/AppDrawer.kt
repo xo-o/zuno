@@ -56,7 +56,7 @@ enum class DrawerDestination(@param:StringRes val labelRes: Int, val label: Stri
     Roleplays(R.string.drawer_roleplays, "Roleplays", R.drawable.zuno_ic_t_sparkles),
     Vocabulary(R.string.drawer_vocabulary, "Vocabulary", R.drawable.zuno_ic_bookmark),
     Scheduled(R.string.drawer_scheduled, "Scheduled", R.drawable.zuno_ic_t_calendar),
-    Chats(R.string.chats_title, "Chats", R.drawable.zuno_ic_messages_square),
+    Messages(R.string.messages_title, "Messages", R.drawable.zuno_ic_messages_square),
     LiveRooms(R.string.home_explore_live_rooms, "Live rooms", R.drawable.zuno_ic_radio),
     Community(R.string.home_explore_community, "Community & Partners", R.drawable.zuno_ic_t_users),
     Progress(R.string.drawer_progress, "Progress", R.drawable.zuno_ic_trending_up),
@@ -89,7 +89,7 @@ fun AppDrawer(
     modifier: Modifier = Modifier,
     vocabDueCount: Int = 0,
     scheduledTimeLabel: String? = null,
-    unreadChatsCount: Int = 0,
+    unreadMessagesCount: Int = 0,
     unreadNotificationsCount: Int = 0,
     activeLiveRoomsCount: Int = 0,
     partnersOnlineCount: Int = 0,
@@ -213,13 +213,13 @@ fun AppDrawer(
 
             DrawerSectionEyebrow(stringResource(R.string.drawer_section_live_social))
             ZunoMenuItem(
-                label = stringResource(DrawerDestination.Chats.labelRes),
-                icon = DrawerDestination.Chats.icon,
-                active = activeDestination == DrawerDestination.Chats,
-                trailing = if (unreadChatsCount > 0) {
+                label = stringResource(DrawerDestination.Messages.labelRes),
+                icon = DrawerDestination.Messages.icon,
+                active = activeDestination == DrawerDestination.Messages,
+                trailing = if (unreadMessagesCount > 0) {
                     {
                         Text(
-                            text = stringResource(R.string.drawer_unread_count, unreadChatsCount),
+                            text = stringResource(R.string.drawer_unread_count, unreadMessagesCount),
                             style = ZunoType.Micro,
                             color = ZunoColors.TextTertiary,
                             maxLines = 1,
@@ -228,7 +228,7 @@ fun AppDrawer(
                 } else {
                     null
                 },
-                onClick = { onDestination(DrawerDestination.Chats) },
+                onClick = { onDestination(DrawerDestination.Messages) },
             )
             ZunoMenuItem(
                 label = stringResource(DrawerDestination.LiveRooms.labelRes),
@@ -363,7 +363,7 @@ fun AppDrawer(
                 leadingIcon = R.drawable.zuno_ic_settings,
             )
             ZunoButton(
-                label = stringResource(R.string.drawer_new_chat),
+                label = stringResource(R.string.drawer_new_session),
                 onClick = onNewChat,
                 size = ZunoButtonSize.Medium,
                 leadingIcon = R.drawable.zuno_ic_plus_inverse,

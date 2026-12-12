@@ -28,7 +28,7 @@ import com.zuno.ai.data.AppUpdateCheckOutcome
 import com.zuno.ai.data.AppUpdateInfo
 import com.zuno.ai.data.Attachment
 import com.zuno.ai.data.CartesiaAudioPlayer
-import com.zuno.ai.data.ChatsFilter
+import com.zuno.ai.data.MessagesFilter
 import com.zuno.ai.data.CoachPrompts
 import com.zuno.ai.data.Conversation
 import com.zuno.ai.data.ConversationKind
@@ -571,7 +571,7 @@ internal fun SettingsAndNotificationsRouteHost(
     modifier: Modifier = Modifier,
 ) {
     val ttsSpeaking by tts.isSpeaking.collectAsStateWithLifecycle()
-    val chatsOverview by zunoViewModel.chatsOverview.collectAsStateWithLifecycle()
+    val messagesOverview by zunoViewModel.messagesOverview.collectAsStateWithLifecycle()
     val privacySettings by zunoViewModel.privacySettings.collectAsStateWithLifecycle()
     val notificationPrefs by zunoViewModel.notificationPrefs.collectAsStateWithLifecycle()
     val preferences = profile?.preferences
@@ -579,7 +579,7 @@ internal fun SettingsAndNotificationsRouteHost(
     when (screen) {
         ZunoRoute.Notifications -> {
             LaunchedEffect(Unit) {
-                zunoViewModel.loadChatsOverview(silent = true)
+                zunoViewModel.loadMessagesOverview(silent = true)
                 zunoViewModel.loadLiveRooms(silent = true)
                 if (!hasLoadedSchedules) zunoViewModel.loadSchedules()
             }
@@ -598,7 +598,7 @@ internal fun SettingsAndNotificationsRouteHost(
                                 zunoViewModel.markPeerChatRead(convId)
                                 navigate(ZunoRoute.PeerChat(convId, pId))
                             } else {
-                                openSection(ZunoRoute.Chats(ChatsFilter.People))
+                                openSection(ZunoRoute.Messages(MessagesFilter.People))
                             }
                         }
                         SystemNotificationKind.LiveRoomInvite -> {
@@ -754,7 +754,7 @@ internal fun SettingsAndNotificationsRouteHost(
             },
             onDeleteAccount = onDeleteAccount,
             onBack = pop,
-            openToSpeak = chatsOverview.items?.openToSpeak ?: true,
+            openToSpeak = messagesOverview.items?.openToSpeak ?: true,
             onToggleOpenToSpeak = { enabled -> zunoViewModel.toggleOpenToSpeak(enabled) },
             onOpenPrivacy = { navigate(ZunoRoute.SettingsPrivacy) },
             modifier = modifier,
@@ -1559,7 +1559,7 @@ internal fun PeerChatRouteContainer(
     toasts: ToastController,
     localizedContext: Context,
     withMicrophone: (() -> Unit) -> Unit,
-    onRequestChatsNotificationsOnce: () -> Unit,
+    onRequestMessagesNotificationsOnce: () -> Unit,
     onAttach: () -> Unit,
     onOpenAttachment: (Attachment) -> Unit,
     onStartCall: () -> Unit,
@@ -1605,7 +1605,7 @@ internal fun PeerChatRouteContainer(
     LaunchedEffect(peerConversationId) {
         zunoViewModel.loadPeerChat(peerConversationId)
         zunoViewModel.markPeerChatRead(peerConversationId)
-        onRequestChatsNotificationsOnce()
+        onRequestMessagesNotificationsOnce()
     }
     LaunchedEffect(peerConversationId, thread?.messages?.size) {
         if (thread != null) {

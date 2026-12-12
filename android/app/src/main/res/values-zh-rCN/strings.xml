@@ -22,7 +22,7 @@
     <string name="drawer_upgrade_banner">升级 Zuno Pro，解锁更多功能</string>
     <string name="drawer_upgrade_action">升级</string>
     <string name="drawer_settings">设置</string>
-    <string name="drawer_new_chat">新建自由对话</string>
+    <string name="drawer_new_session">新会话</string>
 
     <!-- Home -->
     <string name="home_type_instead">改用文字输入</string>

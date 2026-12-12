@@ -23,8 +23,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.zuno.ai.data.AppLanguage
-import com.zuno.ai.data.ChatsFilter
-import com.zuno.ai.data.ChatsOverview
+import com.zuno.ai.data.MessagesFilter
+import com.zuno.ai.data.MessagesOverview
 import com.zuno.ai.data.CoachPromptItem
 import com.zuno.ai.data.CoachPrompts
 import com.zuno.ai.data.HeatmapDay
@@ -54,7 +54,7 @@ import com.zuno.ai.model.Speaker
 import com.zuno.ai.ui.components.ContinueSessionUi
 import com.zuno.ai.ui.components.ZunoDialog
 import com.zuno.ai.ui.screens.ChatScreen
-import com.zuno.ai.ui.screens.ChatsScreen
+import com.zuno.ai.ui.screens.MessagesScreen
 import com.zuno.ai.ui.screens.CommunityScreen
 import com.zuno.ai.ui.screens.HomeCopy
 import com.zuno.ai.ui.screens.HomeScreen
@@ -338,12 +338,12 @@ class HomeScreensUiTest {
                                     continueSession = if (stage == "home_active") activeSession else null,
                                     recentSessions = recentSessions,
                                     vocabDueCount = 12,
-                                    unreadChatsCount = 2,
+                                    unreadMessagesCount = 2,
                                     onStreakClick = {},
                                     onAvatarClick = {},
                                     onDailyGoalContinue = {},
                                     onOpenCourses = {},
-                                    onOpenChats = { chatsOpenedCount += 1 },
+                                    onOpenMessages = { chatsOpenedCount += 1 },
                                     onOpenRoleplays = {},
                                     onOpenScheduled = {},
                                     onOpenSettings = {},
@@ -426,7 +426,7 @@ class HomeScreensUiTest {
                                 onToggleOpenToSpeak = {},
                                 onTalkToPartner = {},
                                 onInviteClick = {},
-                                onOpenChats = {},
+                                onOpenMessages = {},
                                 onBack = {},
                                 modifier = Modifier.fillMaxSize(),
                             )
@@ -838,7 +838,7 @@ class HomeScreensUiTest {
     fun drawerChatsNavigationWorks() {
         var destination by mutableStateOf("home")
         val now = System.currentTimeMillis()
-        val overview = ChatsOverview(
+        val overview = MessagesOverview(
             openToSpeak = true,
             language = "es",
             languageName = "Spanish",
@@ -897,9 +897,9 @@ class HomeScreensUiTest {
                 activity.setContent {
                     ZunoTheme {
                         when (destination) {
-                            "chats" -> ChatsScreen(
+                            "messages" -> MessagesScreen(
                                 overview = Loadable(overview),
-                                initialFilter = ChatsFilter.Conversations,
+                                initialFilter = MessagesFilter.All,
                                 onRetry = {},
                                 onOpenAiConversation = {},
                                 onStartAiFriendChat = {},
@@ -939,12 +939,12 @@ class HomeScreensUiTest {
                                 showUpgrade = true,
                                 continueSession = null,
                                 recentSessions = recentSessions,
-                                unreadChatsCount = unreadCount,
+                                unreadMessagesCount = unreadCount,
                                 onStreakClick = {},
                                 onAvatarClick = {},
                                 onDailyGoalContinue = {},
                                 onOpenCourses = {},
-                                onOpenChats = { destination = "chats" },
+                                onOpenMessages = { destination = "messages" },
                                 onOpenRoleplays = {},
                                 onOpenScheduled = {},
                                 onOpenSettings = {},
@@ -973,14 +973,14 @@ class HomeScreensUiTest {
             assertTrue("Expected Free Talk to stay on Home", destination == "home")
             waitForText("Hey Noah, ask or practice anything")
 
-            // 2. Re-open drawer, tap Chats -> navigates to ChatsScreen -> Back to Home
+            // 2. Re-open drawer, tap Chats -> navigates to MessagesScreen -> Back to Home
             tapText("Open navigation menu")
             waitForText("Chats")
             tapText("Chats")
             waitForText("Conversations")
             waitForText("Pedir un café")
             waitForText("Lucía M.")
-            assertTrue("Expected navigation to ChatsScreen", destination == "chats")
+            assertTrue("Expected navigation to MessagesScreen", destination == "messages")
 
             tapText("Back")
             waitForText("Hey Noah, ask or practice anything")

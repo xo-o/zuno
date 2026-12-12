@@ -139,7 +139,7 @@ fun HomeScreen(
     recentSessions: List<RecentSession> = emptyList(),
     vocabDueCount: Int = 0,
     nextRoleplayTitle: String? = null,
-    unreadChatsCount: Int = 0,
+    unreadMessagesCount: Int = 0,
     unreadNotificationsCount: Int = 0,
     activeLiveRoomsCount: Int = 0,
     partnersOnlineCount: Int = 0,
@@ -153,9 +153,9 @@ fun HomeScreen(
     onNotificationsClick: () -> Unit = onAvatarClick,
     onDailyGoalContinue: () -> Unit,
     onOpenCourses: () -> Unit,
-    onOpenChats: () -> Unit,
-    onOpenPartners: () -> Unit = onOpenChats,
-    onOpenLiveRooms: () -> Unit = onOpenChats,
+    onOpenMessages: () -> Unit,
+    onOpenPartners: () -> Unit = onOpenMessages,
+    onOpenLiveRooms: () -> Unit = onOpenMessages,
     onOpenVocabulary: () -> Unit = {},
     onOpenProgress: () -> Unit = onStreakClick,
     onOpenRoleplays: () -> Unit,
@@ -233,7 +233,7 @@ fun HomeScreen(
                 selectedSessionId = continueSession?.conversationId,
                 vocabDueCount = vocabDueCount,
                 scheduledTimeLabel = scheduledTimeLabel,
-                unreadChatsCount = unreadChatsCount,
+                unreadMessagesCount = unreadMessagesCount,
                 unreadNotificationsCount = unreadNotificationsCount,
                 activeLiveRoomsCount = activeLiveRoomsCount,
                 partnersOnlineCount = partnersOnlineCount,
@@ -248,14 +248,14 @@ fun HomeScreen(
                             DrawerDestination.Roleplays -> onOpenRoleplays()
                             DrawerDestination.Vocabulary -> onOpenVocabulary()
                             DrawerDestination.Scheduled -> onOpenScheduled()
-                            DrawerDestination.Chats -> onOpenChats()
+                            DrawerDestination.Messages -> onOpenMessages()
                             DrawerDestination.LiveRooms -> onOpenLiveRooms()
                             DrawerDestination.Community -> onOpenPartners()
                             DrawerDestination.Progress -> onOpenProgress()
                         }
                     }
                 },
-                onSearchSessions = { closeAndRun(onOpenChats) },
+                onSearchSessions = { closeAndRun(onOpenMessages) },
                 onSession = { session -> closeAndRun { onOpenRecentSession(session) } },
                 onUpgrade = { closeAndRun(onUpgrade) },
                 onSettings = { closeAndRun(onOpenSettings) },
@@ -462,7 +462,7 @@ private fun HomeScreenActivePreview() {
             onAvatarClick = {},
             onDailyGoalContinue = {},
             onOpenCourses = {},
-            onOpenChats = {},
+            onOpenMessages = {},
             onOpenRoleplays = {},
             onOpenScheduled = {},
             onOpenSettings = {},

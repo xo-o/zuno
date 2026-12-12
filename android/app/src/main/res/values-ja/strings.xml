@@ -22,7 +22,7 @@
     <string name="drawer_upgrade_banner">Zuno Pro でもっと学ぶ</string>
     <string name="drawer_upgrade_action">アップグレード</string>
     <string name="drawer_settings">設定</string>
-    <string name="drawer_new_chat">新しいフリートーク</string>
+    <string name="drawer_new_session">新しいセッション</string>
 
     <!-- Home -->
     <string name="home_type_instead">テキストで入力</string>

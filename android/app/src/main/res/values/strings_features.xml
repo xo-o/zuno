@@ -203,7 +203,7 @@
     <!-- Home voice orb & voice mode -->
     <string name="home_percent">%1$d%%</string>
     <string name="home_start">Start</string>
-    <string name="home_free_talk_title">Free talk</string>
+    <string name="home_free_talk_title">Free Talk</string>
     <string name="home_partners_count">%1$d online</string>
     <string name="home_explore_upgrade_text">Unlock unlimited roleplays</string>
     <string name="home_explore_upgrade_action">Zuno Pro</string>
@@ -270,38 +270,37 @@
     <string name="onboarding_go_home">Go to Home</string>
 
     <!-- Chats (2837:24615) -->
-    <string name="chats_title">Chats</string>
-    <string name="chats_search">Search</string>
-    <string name="chats_new_chat">New chat</string>
-    <string name="chats_open_to_speak">Open to speak</string>
-    <string name="chats_search_placeholder">Search conversations or people…</string>
-    <string name="chats_new_sheet_search_placeholder">Search AI friends or people…</string>
-    <string name="chats_filter_all">All</string>
-    <string name="chats_filter_ai_tutor">AI Tutor</string>
-    <string name="chats_filter_conversations">Conversations</string>
-    <string name="chats_filter_ai_friends">AI Friends</string>
-    <string name="chats_filter_people">People</string>
-    <string name="chats_ai_friends_header">Pick an AI friend to start a chat</string>
-    <string name="chats_partners_header">Partners</string>
-    <string name="chats_partners_saved">Saved</string>
-    <string name="chats_online_count">%1$d online</string>
-    <string name="chats_matches_in_conversations">Matches in Conversations</string>
-    <string name="chats_matches_in_ai_friends">Matches in AI Friends</string>
-    <string name="chats_action_chat">Chat</string>
-    <string name="chats_action_talk">Talk</string>
-    <string name="chats_action_message">Message</string>
-    <string name="chats_empty_conversations_title">Start a conversation</string>
-    <string name="chats_empty_conversations_body">AI friends and learners are ready to talk.</string>
-    <string name="chats_empty_conversations_cta">Start chatting</string>
-    <string name="chats_empty_conversations_browse_online">or browse %1$d people online</string>
-    <string name="chats_empty_conversations_browse_people">or browse People</string>
-    <string name="chats_empty_people_title">No people available yet</string>
-    <string name="chats_empty_people_body">Add practice partners or talk with an AI friend while learners come online.</string>
-    <string name="chats_empty_people_cta">Browse AI Friends</string>
-    <string name="chats_recent_header">Recent</string>
-    <string name="chats_empty_search_title">No results for “%1$s”</string>
-    <string name="chats_empty_search_body">Try a different name, topic, or switch filter tabs.</string>
-    <string name="chats_empty_search_cta">Clear search</string>
+    <string name="messages_title">Messages</string>
+    <string name="messages_search">Search</string>
+    <string name="messages_new_message">New message</string>
+    <string name="messages_open_to_speak">Open to speak</string>
+    <string name="messages_search_placeholder">Search conversations or people…</string>
+    <string name="messages_new_sheet_search_placeholder">Search AI friends or people…</string>
+    <string name="messages_filter_all">All</string>
+    <string name="messages_filter_ai_tutor">AI Tutor</string>
+    <string name="messages_filter_ai_friends">AI Friends</string>
+    <string name="messages_filter_people">People</string>
+    <string name="messages_ai_friends_header">Pick an AI friend to start a chat</string>
+    <string name="messages_partners_header">Partners</string>
+    <string name="messages_partners_saved">Saved</string>
+    <string name="messages_online_count">%1$d online</string>
+    <string name="messages_matches_in_all">Matches in Messages</string>
+    <string name="messages_matches_in_ai_friends">Matches in AI Friends</string>
+    <string name="messages_action_chat">Chat</string>
+    <string name="messages_action_talk">Talk</string>
+    <string name="messages_action_message">Message</string>
+    <string name="messages_empty_conversations_title">Start a conversation</string>
+    <string name="messages_empty_conversations_body">AI friends and learners are ready to talk.</string>
+    <string name="messages_empty_conversations_cta">Start chatting</string>
+    <string name="messages_empty_conversations_browse_online">or browse %1$d people online</string>
+    <string name="messages_empty_conversations_browse_people">or browse People</string>
+    <string name="messages_empty_people_title">No people available yet</string>
+    <string name="messages_empty_people_body">Add practice partners or talk with an AI friend while learners come online.</string>
+    <string name="messages_empty_people_cta">Browse AI Friends</string>
+    <string name="messages_recent_header">Recent</string>
+    <string name="messages_empty_search_title">No results for “%1$s”</string>
+    <string name="messages_empty_search_body">Try a different name, topic, or switch filter tabs.</string>
+    <string name="messages_empty_search_cta">Clear search</string>
 
     <!-- AI Friend personas (Chats) -->
     <string name="ai_friend_role_level">AI Friend · %1$s</string>
@@ -1152,7 +1151,7 @@
     <!-- ChatScreen & ChatsScreen -->
     <string name="chat_ui_today">Today</string>
     <string name="chat_ui_today_time">Today · %1$s</string>
-    <string name="chat_ui_free_talk_lang_level">Free talk · %1$s</string>
+    <string name="chat_ui_free_talk_lang_level">Free Talk · %1$s</string>
     <string name="chat_ui_ai_badge">AI</string>
     <string name="chat_ui_native_lang">Native %1$s</string>
     <string name="chat_ui_now_cap">Now</string>

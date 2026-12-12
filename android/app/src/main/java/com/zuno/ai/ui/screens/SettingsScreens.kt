@@ -1859,7 +1859,7 @@ fun SettingsAccountScreen(
         ) {
             ZunoSettingsGroup(modifier = Modifier.padding(horizontal = ZunoSpace.s12)) {
                 ZunoSettingsRow(
-                    title = stringResource(R.string.chats_open_to_speak),
+                    title = stringResource(R.string.messages_open_to_speak),
                     subtitle = stringResource(R.string.account_privacy_open_sheet_sub),
                     icon = R.drawable.zuno_ic_t_globe,
                     checked = openToSpeak,
@@ -1909,7 +1909,7 @@ fun SettingsPrivacyScreen(
         ) {
             ZunoSettingsGroup {
                 ZunoSettingsRow(
-                    title = stringResource(R.string.chats_open_to_speak),
+                    title = stringResource(R.string.messages_open_to_speak),
                     subtitle = stringResource(R.string.account_privacy_open_sub, "$languageName $level"),
                     icon = R.drawable.zuno_ic_user_plus,
                     checked = current.openToSpeak,

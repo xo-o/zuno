@@ -52,8 +52,8 @@ import com.zuno.ai.R
 import com.zuno.ai.avatar.catalog.LocalActiveTutor
 import com.zuno.ai.avatar.catalog.TutorAvatarCatalog
 import com.zuno.ai.avatar.model.TutorAvatarProfile
-import com.zuno.ai.data.ChatsFilter
-import com.zuno.ai.data.ChatsOverview
+import com.zuno.ai.data.MessagesFilter
+import com.zuno.ai.data.MessagesOverview
 import com.zuno.ai.data.PeerLearner
 import com.zuno.ai.data.UnifiedChatItem
 import com.zuno.ai.data.UnifiedChatKind
@@ -83,9 +83,9 @@ import com.zuno.ai.ui.theme.zunoLayout
 import com.zuno.ai.viewmodel.Loadable
 
 @Composable
-fun ChatsScreen(
-    overview: Loadable<ChatsOverview>,
-    initialFilter: ChatsFilter,
+fun MessagesScreen(
+    overview: Loadable<MessagesOverview>,
+    initialFilter: MessagesFilter,
     onRetry: () -> Unit,
     onOpenAiConversation: (String) -> Unit,
     onStartAiFriendChat: (String) -> Unit,
@@ -164,7 +164,7 @@ fun ChatsScreen(
     }
 
     val isConversationsEmpty = data != null &&
-        selectedFilter == ChatsFilter.Conversations &&
+        selectedFilter == MessagesFilter.All &&
         data.conversations.isEmpty() &&
         query.isEmpty()
 
@@ -182,7 +182,7 @@ fun ChatsScreen(
                 .navigationBarsPadding(),
         ) {
             ZunoSectionTopBar(
-                title = stringResource(R.string.chats_title),
+                title = stringResource(R.string.messages_title),
                 onBack = onBack,
                 showSearch = showSearch,
                 searchActive = searchVisible,
@@ -190,10 +190,10 @@ fun ChatsScreen(
                     searchVisible = !searchVisible
                     if (!searchVisible) searchQuery = ""
                 },
-                searchDescription = stringResource(R.string.chats_search),
+                searchDescription = stringResource(R.string.messages_search),
                 showAdd = true,
                 onAdd = { showNewChatSheet = true },
-                addDescription = stringResource(R.string.chats_new_chat),
+                addDescription = stringResource(R.string.messages_new_message),
             )
 
             if (data == null) {
@@ -213,26 +213,26 @@ fun ChatsScreen(
                 ) {
                     if (searchVisible) {
                         item(key = "search-field") {
-                            ChatsSearchField(
+                            MessagesSearchField(
                                 query = searchQuery,
                                 onQueryChange = { searchQuery = it },
-                                placeholder = stringResource(R.string.chats_search_placeholder),
+                                placeholder = stringResource(R.string.messages_search_placeholder),
                                 autoFocus = true,
                             )
                         }
                     }
 
                     item(key = "filters") {
-                        ChatsFilterChipsRow(
+                        MessagesFilterChipsRow(
                             selected = selectedFilter,
                             onSelect = { selectedFilter = it },
                         )
                     }
 
                     val noSearchResults = query.isNotEmpty() && when (selectedFilter) {
-                        ChatsFilter.Conversations -> filteredConversations.isEmpty()
-                        ChatsFilter.AiFriends -> filteredAiFriends.isEmpty()
-                        ChatsFilter.People -> filteredPartners.isEmpty() && filteredOpenSpeakers.isEmpty()
+                        MessagesFilter.All -> filteredConversations.isEmpty()
+                        MessagesFilter.AiFriends -> filteredAiFriends.isEmpty()
+                        MessagesFilter.People -> filteredPartners.isEmpty() && filteredOpenSpeakers.isEmpty()
                     }
 
                     if (noSearchResults) {
@@ -246,11 +246,11 @@ fun ChatsScreen(
                             ) {
                                 ZunoEmptyState(
                                     icon = R.drawable.zuno_ic_search,
-                                    title = stringResource(R.string.chats_empty_search_title, searchQuery.trim()),
-                                    description = stringResource(R.string.chats_empty_search_body),
+                                    title = stringResource(R.string.messages_empty_search_title, searchQuery.trim()),
+                                    description = stringResource(R.string.messages_empty_search_body),
                                 )
                                 ZunoButton(
-                                    label = stringResource(R.string.chats_empty_search_cta),
+                                    label = stringResource(R.string.messages_empty_search_cta),
                                     onClick = { searchQuery = "" },
                                     variant = ZunoButtonVariant.Secondary,
                                     size = ZunoButtonSize.Medium,
@@ -259,13 +259,13 @@ fun ChatsScreen(
                         }
                     } else {
                         when (selectedFilter) {
-                            ChatsFilter.Conversations -> {
+                            MessagesFilter.All -> {
                                 if (filteredConversations.isEmpty()) {
                                     item(key = "empty-conversations") {
                                         EmptyConversationsSection(
                                             openSpeakers = data.openSpeakers,
-                                            onStartChatting = { selectedFilter = ChatsFilter.AiFriends },
-                                            onBrowsePeople = { selectedFilter = ChatsFilter.People },
+                                            onStartChatting = { selectedFilter = MessagesFilter.AiFriends },
+                                            onBrowsePeople = { selectedFilter = MessagesFilter.People },
                                             modifier = Modifier.fillParentMaxHeight(0.76f),
                                         )
                                     }
@@ -292,7 +292,7 @@ fun ChatsScreen(
                                                     openToSpeak = item.openToSpeak,
                                                     online = item.openToSpeak,
                                                     isPartner = false,
-                                                    activeLabel = if (item.openToSpeak) context.getString(R.string.chats_open_to_speak) else "",
+                                                    activeLabel = if (item.openToSpeak) context.getString(R.string.messages_open_to_speak) else "",
                                                 )
                                             onOpenPeerChat(partner)
                                         }
@@ -301,7 +301,7 @@ fun ChatsScreen(
                                     if (query.isNotEmpty()) {
                                         item(key = "search-conv-matches") {
                                             ConversationsSection(
-                                                header = stringResource(R.string.chats_matches_in_conversations),
+                                                header = stringResource(R.string.messages_matches_in_all),
                                                 trailingMeta = filteredConversations.size.toString(),
                                                 items = filteredConversations,
                                                 onClickItem = openUnifiedChat,
@@ -321,7 +321,7 @@ fun ChatsScreen(
                                             if (recentItems.isNotEmpty()) {
                                                 item(key = "recent-convs") {
                                                     ConversationsSection(
-                                                        header = stringResource(R.string.chats_recent_header),
+                                                        header = stringResource(R.string.messages_recent_header),
                                                         items = recentItems,
                                                         onClickItem = openUnifiedChat,
                                                     )
@@ -340,13 +340,13 @@ fun ChatsScreen(
                                 }
                             }
 
-                            ChatsFilter.AiFriends -> {
+                            MessagesFilter.AiFriends -> {
                                 item(key = "ai-friends-list") {
                                     AiFriendsSection(
                                         header = if (query.isNotEmpty()) {
-                                            stringResource(R.string.chats_matches_in_ai_friends)
+                                            stringResource(R.string.messages_matches_in_ai_friends)
                                         } else {
-                                            stringResource(R.string.chats_ai_friends_header)
+                                            stringResource(R.string.messages_ai_friends_header)
                                         },
                                         trailingMeta = if (query.isNotEmpty()) filteredAiFriends.size.toString() else null,
                                         friends = filteredAiFriends,
@@ -356,15 +356,15 @@ fun ChatsScreen(
                                 }
                             }
 
-                            ChatsFilter.People -> {
+                            MessagesFilter.People -> {
                                 if (filteredPartners.isEmpty() && filteredOpenSpeakers.isEmpty()) {
                                     item(key = "empty-people") {
                                         ChatsEmptyHero(
                                             icon = R.drawable.zuno_ic_users,
-                                            title = stringResource(R.string.chats_empty_people_title),
-                                            description = stringResource(R.string.chats_empty_people_body),
-                                            ctaLabel = stringResource(R.string.chats_empty_people_cta),
-                                            onCta = { selectedFilter = ChatsFilter.AiFriends },
+                                            title = stringResource(R.string.messages_empty_people_title),
+                                            description = stringResource(R.string.messages_empty_people_body),
+                                            ctaLabel = stringResource(R.string.messages_empty_people_cta),
+                                            onCta = { selectedFilter = MessagesFilter.AiFriends },
                                             modifier = Modifier.fillParentMaxHeight(0.75f),
                                         )
                                     }
@@ -372,8 +372,8 @@ fun ChatsScreen(
                                     if (filteredPartners.isNotEmpty()) {
                                         item(key = "people-partners") {
                                             PeopleListSection(
-                                                header = stringResource(R.string.chats_partners_header),
-                                                trailingMeta = stringResource(R.string.chats_partners_saved),
+                                                header = stringResource(R.string.messages_partners_header),
+                                                trailingMeta = stringResource(R.string.messages_partners_saved),
                                                 learners = filteredPartners,
                                                 isPartnersSection = true,
                                                 onSelectMember = { selectedMember = it },
@@ -384,8 +384,8 @@ fun ChatsScreen(
                                     if (filteredOpenSpeakers.isNotEmpty()) {
                                         item(key = "people-open") {
                                             PeopleListSection(
-                                                header = stringResource(R.string.chats_open_to_speak),
-                                                trailingMeta = stringResource(R.string.chats_online_count, filteredOpenSpeakers.size),
+                                                header = stringResource(R.string.messages_open_to_speak),
+                                                trailingMeta = stringResource(R.string.messages_online_count, filteredOpenSpeakers.size),
                                                 learners = filteredOpenSpeakers,
                                                 isPartnersSection = false,
                                                 onSelectMember = { selectedMember = it },
@@ -481,7 +481,7 @@ fun ChatsScreen(
 }
 
 @Composable
-fun ChatsSearchField(
+fun MessagesSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
     placeholder: String,
@@ -550,14 +550,14 @@ fun ChatsSearchField(
 }
 
 @Composable
-private fun ChatsFilterChipsRow(
-    selected: ChatsFilter,
-    onSelect: (ChatsFilter) -> Unit,
+private fun MessagesFilterChipsRow(
+    selected: MessagesFilter,
+    onSelect: (MessagesFilter) -> Unit,
 ) {
     val tabs = listOf(
-        ChatsFilter.Conversations to stringResource(R.string.chats_filter_conversations),
-        ChatsFilter.AiFriends to stringResource(R.string.chats_filter_ai_friends),
-        ChatsFilter.People to stringResource(R.string.chats_filter_people),
+        MessagesFilter.All to stringResource(R.string.messages_filter_all),
+        MessagesFilter.AiFriends to stringResource(R.string.messages_filter_ai_friends),
+        MessagesFilter.People to stringResource(R.string.messages_filter_people),
     )
     ZunoSegmentedTabs(
         labels = tabs.map { it.second },
@@ -811,7 +811,7 @@ private fun AiFriendRow(
             )
         }
         ZunoButton(
-            label = stringResource(R.string.chats_action_chat),
+            label = stringResource(R.string.messages_action_chat),
             onClick = onChat,
             variant = ZunoButtonVariant.Secondary,
             size = ZunoButtonSize.Small,
@@ -847,7 +847,7 @@ private fun PeopleListSection(
                 val interests = learner.interests.take(2).joinToString(" & ")
                 val subtitle = if (isPartnersSection) {
                     val statusText = if (isOpenOnline) {
-                        stringResource(R.string.chats_open_to_speak)
+                        stringResource(R.string.messages_open_to_speak)
                     } else {
                         learner.activeLabel.ifBlank { "${learner.languageName} ${learner.level}" }
                     }
@@ -926,7 +926,7 @@ private fun PersonActionRow(
             )
         }
         ZunoButton(
-            label = stringResource(R.string.chats_action_chat),
+            label = stringResource(R.string.messages_action_chat),
             onClick = onChat,
             variant = ZunoButtonVariant.Secondary,
             size = ZunoButtonSize.Small,
@@ -1002,13 +1002,13 @@ private fun EmptyConversationsSection(
             verticalArrangement = Arrangement.spacedBy(ZunoSpace.s4),
         ) {
             Text(
-                text = stringResource(R.string.chats_empty_conversations_title),
+                text = stringResource(R.string.messages_empty_conversations_title),
                 style = ZunoType.TitleMedium,
                 color = ZunoColors.TextPrimary,
                 textAlign = TextAlign.Center,
             )
             Text(
-                text = stringResource(R.string.chats_empty_conversations_body),
+                text = stringResource(R.string.messages_empty_conversations_body),
                 style = ZunoType.BodySmall,
                 color = ZunoColors.TextTertiary,
                 textAlign = TextAlign.Center,
@@ -1021,15 +1021,15 @@ private fun EmptyConversationsSection(
             verticalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
         ) {
             ZunoButton(
-                label = stringResource(R.string.chats_empty_conversations_cta),
+                label = stringResource(R.string.messages_empty_conversations_cta),
                 onClick = onStartChatting,
                 variant = ZunoButtonVariant.Primary,
                 size = ZunoButtonSize.Medium,
             )
             val browseLabel = if (openSpeakers.isNotEmpty()) {
-                stringResource(R.string.chats_empty_conversations_browse_online, openSpeakers.size)
+                stringResource(R.string.messages_empty_conversations_browse_online, openSpeakers.size)
             } else {
-                stringResource(R.string.chats_empty_conversations_browse_people)
+                stringResource(R.string.messages_empty_conversations_browse_people)
             }
             Text(
                 text = browseLabel,
@@ -1118,7 +1118,7 @@ private fun NewChatSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = stringResource(R.string.chats_new_chat),
+                    text = stringResource(R.string.messages_new_message),
                     style = ZunoType.Headline,
                     color = ZunoColors.TextPrimary,
                 )
@@ -1132,15 +1132,15 @@ private fun NewChatSheet(
                 )
             }
 
-            ChatsSearchField(
+            MessagesSearchField(
                 query = query,
                 onQueryChange = { query = it },
-                placeholder = stringResource(R.string.chats_new_sheet_search_placeholder),
+                placeholder = stringResource(R.string.messages_new_sheet_search_placeholder),
             )
 
             if (filteredFriends.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8)) {
-                    SectionHeaderRow(title = stringResource(R.string.chats_filter_ai_friends))
+                    SectionHeaderRow(title = stringResource(R.string.messages_filter_ai_friends))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1186,7 +1186,7 @@ private fun NewChatSheet(
 
             if (filteredPartners.isNotEmpty()) {
                 PeopleListSection(
-                    header = stringResource(R.string.chats_partners_header),
+                    header = stringResource(R.string.messages_partners_header),
                     trailingMeta = null,
                     learners = filteredPartners.take(4),
                     isPartnersSection = true,
@@ -1197,7 +1197,7 @@ private fun NewChatSheet(
 
             if (filteredSpeakers.isNotEmpty()) {
                 PeopleListSection(
-                    header = stringResource(R.string.chats_open_to_speak),
+                    header = stringResource(R.string.messages_open_to_speak),
                     trailingMeta = null,
                     learners = filteredSpeakers.take(4),
                     isPartnersSection = false,
@@ -1313,7 +1313,7 @@ private fun AiFriendProfileSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ZunoButton(
-                    label = stringResource(R.string.chats_action_talk),
+                    label = stringResource(R.string.messages_action_talk),
                     onClick = onStartVoiceCall,
                     leadingIcon = R.drawable.zuno_ic_t_phone,
                     leadingIconTint = ZunoColors.IconOnInverse,
@@ -1322,7 +1322,7 @@ private fun AiFriendProfileSheet(
                     modifier = Modifier.weight(1f),
                 )
                 ZunoButton(
-                    label = stringResource(R.string.chats_action_message),
+                    label = stringResource(R.string.messages_action_message),
                     onClick = onMessage,
                     leadingIcon = R.drawable.zuno_ic_t_message_circle,
                     leadingIconTint = ZunoColors.IconPrimary,
@@ -1453,7 +1453,7 @@ fun MemberProfileSheet(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     ZunoButton(
-                        label = stringResource(R.string.chats_action_talk),
+                        label = stringResource(R.string.messages_action_talk),
                         onClick = onInviteToTalk,
                         leadingIcon = R.drawable.zuno_ic_t_phone,
                         leadingIconTint = ZunoColors.IconOnInverse,
@@ -1462,7 +1462,7 @@ fun MemberProfileSheet(
                         modifier = Modifier.weight(1f),
                     )
                     ZunoButton(
-                        label = stringResource(R.string.chats_action_message),
+                        label = stringResource(R.string.messages_action_message),
                         onClick = onSendMessage,
                         leadingIcon = R.drawable.zuno_ic_t_message_circle,
                         leadingIconTint = ZunoColors.IconPrimary,

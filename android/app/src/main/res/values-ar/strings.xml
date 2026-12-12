@@ -22,7 +22,7 @@
     <string name="drawer_upgrade_banner">احصل على المزيد مع Zuno Pro</string>
     <string name="drawer_upgrade_action">ترقية</string>
     <string name="drawer_settings">الإعدادات</string>
-    <string name="drawer_new_chat">محادثة حرة جديدة</string>
+    <string name="drawer_new_session">جلسة جديدة</string>
 
     <!-- Home -->
     <string name="home_type_instead">اكتب بدلاً من ذلك</string>

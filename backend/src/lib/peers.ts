@@ -182,7 +182,7 @@ async function assertCanMessage(senderId: string, recipientId: string, hasExisti
   }
 }
 
-export async function getChatsOverview(userId: string, uiLang?: string | null) {
+export async function getMessagesOverview(userId: string, uiLang?: string | null) {
   const profile = await getProfile(userId);
   const viewerLang = uiLang ?? profile.nativeLanguage;
   const now = new Date();
@@ -268,7 +268,7 @@ export async function getChatsOverview(userId: string, uiLang?: string | null) {
   const openSpeakers = serializedLearners.filter((l) => l.openToSpeak && l.online);
   const partners = serializedLearners.filter((l) => l.isPartner);
 
-  // AI Friend conversations only (scoped strictly to Chats: kind === "freetalk" AND tutorId IS NOT NULL).
+  // AI Friend conversations only (scoped strictly to Messages: kind === "freetalk" AND tutorId IS NOT NULL).
   // Home Free Talk (`tutorId IS NULL`), Topics (`lesson`), and Roleplays stay in Home / Sidebar Recent Sessions.
   const [aiConvs, peerConvs] = await Promise.all([
     db.query.conversation.findMany({

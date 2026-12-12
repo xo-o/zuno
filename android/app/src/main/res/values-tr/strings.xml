@@ -22,7 +22,7 @@
     <string name="drawer_upgrade_banner">Zuno Pro ile daha fazlasını aç</string>
     <string name="drawer_upgrade_action">Yükselt</string>
     <string name="drawer_settings">Ayarlar</string>
-    <string name="drawer_new_chat">Yeni Serbest Konuşma</string>
+    <string name="drawer_new_session">Yeni oturum</string>
 
     <!-- Home -->
     <string name="home_type_instead">Bunun yerine yaz</string>

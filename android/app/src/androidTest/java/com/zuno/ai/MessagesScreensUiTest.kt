@@ -21,8 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.zuno.ai.data.ChatsFilter
-import com.zuno.ai.data.ChatsOverview
+import com.zuno.ai.data.MessagesFilter
+import com.zuno.ai.data.MessagesOverview
 import com.zuno.ai.data.CoachPromptItem
 import com.zuno.ai.data.CoachPrompts
 import com.zuno.ai.data.Message
@@ -42,7 +42,7 @@ import com.zuno.ai.ui.components.ZunoMenuAction
 import com.zuno.ai.ui.components.ZunoReportSheet
 import com.zuno.ai.ui.components.ZunoShareSheet
 import com.zuno.ai.ui.screens.ChatScreen
-import com.zuno.ai.ui.screens.ChatsScreen
+import com.zuno.ai.ui.screens.MessagesScreen
 import com.zuno.ai.ui.screens.PeerCallScreen
 import com.zuno.ai.ui.screens.PeerChatScreen
 import com.zuno.ai.ui.screens.VoiceCallMode
@@ -59,7 +59,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
-class ChatsScreensUiTest {
+class MessagesScreensUiTest {
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
@@ -185,7 +185,7 @@ class ChatsScreensUiTest {
         )
 
         val now = System.currentTimeMillis()
-        val sampleOverview = ChatsOverview(
+        val sampleOverview = MessagesOverview(
             openToSpeak = true,
             language = "es",
             languageName = "Spanish",
@@ -266,7 +266,7 @@ class ChatsScreensUiTest {
             ),
         )
 
-        var stage by mutableStateOf("chats")
+        var stage by mutableStateOf("messages")
         var openToSpeak by mutableStateOf(true)
         var partnerJoined by mutableStateOf(false)
         var peerInviteJoined by mutableStateOf(false)
@@ -298,7 +298,7 @@ class ChatsScreensUiTest {
                 ),
             ) + sampleOverview.conversations.drop(1),
         )
-        val emptyOverview = ChatsOverview(
+        val emptyOverview = MessagesOverview(
             openToSpeak = true,
             language = "es",
             languageName = "Spanish",
@@ -318,9 +318,9 @@ class ChatsScreensUiTest {
                 activity.setContent {
                     ZunoTheme {
                         when (stage) {
-                            "chats" -> ChatsScreen(
+                            "messages" -> MessagesScreen(
                                 overview = Loadable((if (hasPinned) pinnedOverview else sampleOverview).copy(openToSpeak = openToSpeak)),
-                                initialFilter = ChatsFilter.Conversations,
+                                initialFilter = MessagesFilter.All,
                                 onRetry = {},
                                 onOpenAiConversation = { stage = "ai_chat" },
                                 onStartAiFriendChat = { stage = "ai_chat" },
@@ -332,9 +332,9 @@ class ChatsScreensUiTest {
                                 modifier = Modifier.fillMaxSize(),
                             )
 
-                            "chats_empty" -> ChatsScreen(
+                            "chats_empty" -> MessagesScreen(
                                 overview = Loadable(emptyOverview),
-                                initialFilter = ChatsFilter.Conversations,
+                                initialFilter = MessagesFilter.All,
                                 onRetry = {},
                                 onOpenAiConversation = {},
                                 onStartAiFriendChat = {},
@@ -359,7 +359,7 @@ class ChatsScreensUiTest {
                                     placeholder = "Message Sofía in Spanish…",
                                     typingHint = null,
                                     menu = emptyList(),
-                                    onBack = { stage = "chats" },
+                                    onBack = { stage = "messages" },
                                     onRetryLoad = {},
                                     onSend = {},
                                     onDraftChanged = {},
@@ -408,7 +408,7 @@ class ChatsScreensUiTest {
                                     placeholder = "Responde en español…",
                                     typingHint = null,
                                     menu = chatMenu,
-                                    onBack = { stage = "chats" },
+                                    onBack = { stage = "messages" },
                                     onRetryLoad = {},
                                     onSend = {},
                                     onDraftChanged = {},
@@ -495,7 +495,7 @@ class ChatsScreensUiTest {
                                     activeCall = PeerCallRoom("c1", "p1", lucia.id, "me", "peer-c1", "waiting", false, null, 0),
                                 ),
                                 onRefresh = {},
-                                onBack = { stage = "chats" },
+                                onBack = { stage = "messages" },
                                 onSendMessage = {},
                                 onStartCall = { stage = "peer_call" },
                                 onJoinCall = {

@@ -45,7 +45,7 @@ export const createConversationSchema = z.object({
   kind: z.literal("freetalk").default("freetalk"),
   /** "Find my level": the tutor runs a short level check and sets the learner's level. */
   levelCheck: z.boolean().default(false),
-  /** Optional Chats AI Friend persona id (scoped to this conversation; null uses Home Zuno Free Talk). */
+  /** Optional Messages AI Friend persona id (scoped to this conversation; null uses Home Zuno Free Talk). */
   tutorId: z.enum(TUTOR_IDS).optional(),
 });
 export const sendMessageSchema = z
@@ -163,7 +163,7 @@ export const conversationRoutes = new Hono<AuthEnv>()
     const [freeTalks, courses, roleplays, pinnedChildren] = await Promise.all([
       db.query.conversation.findMany({
         // Home Free Talk threads only (tutorId IS NULL) that have at least 1 message.
-        // AI Friend social threads live strictly in Chats (`GET /api/chats/overview`).
+        // AI Friend social threads live strictly in Messages (`GET /api/messages/overview`).
         where: and(
           eq(conversation.userId, userId),
           eq(conversation.kind, "freetalk"),

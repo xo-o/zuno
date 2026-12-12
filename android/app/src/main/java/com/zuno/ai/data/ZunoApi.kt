@@ -698,27 +698,27 @@ class ZunoApi(
 
     // Unified Chats, Peer Messaging & 1:1 Call Rooms
 
-    suspend fun chatsOverview(): ChatsOverview = get("/chats/overview").toChatsOverview()
+    suspend fun messagesOverview(): MessagesOverview = get("/messages/overview").toMessagesOverview()
 
     suspend fun setOpenToSpeak(openToSpeak: Boolean): Boolean =
-        send("PATCH", "/chats/open-to-speak", JSONObject().put("openToSpeak", openToSpeak)).optBoolean("openToSpeak", openToSpeak)
+        send("PATCH", "/messages/open-to-speak", JSONObject().put("openToSpeak", openToSpeak)).optBoolean("openToSpeak", openToSpeak)
 
     suspend fun addPartner(partnerId: String) {
-        send("POST", "/chats/partners/$partnerId")
+        send("POST", "/messages/partners/$partnerId")
     }
 
     suspend fun removePartner(partnerId: String) {
-        send("DELETE", "/chats/partners/$partnerId")
+        send("DELETE", "/messages/partners/$partnerId")
     }
 
     suspend fun openPeerChat(partnerId: String): PeerConversationThread =
-        send("POST", "/chats/people/$partnerId/open").toPeerConversationThread()
+        send("POST", "/messages/people/$partnerId/open").toPeerConversationThread()
 
     suspend fun peerChat(conversationId: String): PeerConversationThread =
-        get("/chats/people/$conversationId").toPeerConversationThread()
+        get("/messages/people/$conversationId").toPeerConversationThread()
 
     suspend fun markPeerChatRead(conversationId: String) {
-        send("POST", "/chats/people/$conversationId/read")
+        send("POST", "/messages/people/$conversationId/read")
     }
 
     suspend fun sendPeerMessage(
@@ -730,7 +730,7 @@ class ZunoApi(
         if (attachmentIds.isNotEmpty()) {
             body.put("attachmentIds", JSONArray(attachmentIds))
         }
-        return send("POST", "/chats/people/$conversationId/messages", body)
+        return send("POST", "/messages/people/$conversationId/messages", body)
             .getJSONObject("message")
             .toPeerMessage()
     }
@@ -750,17 +750,17 @@ class ZunoApi(
             )
             .addFormDataPart("durationSec", durationSec.toString())
             .addFormDataPart("waveform", JSONArray(waveform.map { it.toDouble() }).toString())
-        val res = execute(request("/chats/people/$conversationId/voice-note").post(builder.build()).build())
+        val res = execute(request("/messages/people/$conversationId/voice-note").post(builder.build()).build())
         return res.getJSONObject("message").toPeerMessage()
     }
 
     suspend fun translatePeerMessage(conversationId: String, messageId: String): String =
-        send("POST", "/chats/people/$conversationId/messages/$messageId/translate")
+        send("POST", "/messages/people/$conversationId/messages/$messageId/translate")
             .optString("translation")
             .trim()
 
     suspend fun mutePeerChat(conversationId: String, muted: Boolean): Boolean =
-        send("PATCH", "/chats/people/$conversationId", JSONObject().put("muted", muted)).optBoolean("muted", muted)
+        send("PATCH", "/messages/people/$conversationId", JSONObject().put("muted", muted)).optBoolean("muted", muted)
 
     suspend fun reportPeerUser(
         conversationId: String,
@@ -772,31 +772,31 @@ class ZunoApi(
             .put("reason", reason)
             .put("alsoBlock", alsoBlock)
         if (details.isNotBlank()) body.put("details", details.trim())
-        return send("POST", "/chats/people/$conversationId/report", body).optBoolean("blocked", alsoBlock)
+        return send("POST", "/messages/people/$conversationId/report", body).optBoolean("blocked", alsoBlock)
     }
 
     suspend fun deletePeerChat(conversationId: String) {
-        send("DELETE", "/chats/people/$conversationId")
+        send("DELETE", "/messages/people/$conversationId")
     }
 
     suspend fun startPeerCall(conversationId: String, cameraEnabled: Boolean = false): StartPeerCallResult =
-        send("POST", "/chats/people/$conversationId/call", JSONObject().put("cameraEnabled", cameraEnabled))
+        send("POST", "/messages/people/$conversationId/call", JSONObject().put("cameraEnabled", cameraEnabled))
             .toStartPeerCallResult()
 
     suspend fun joinPeerCall(callId: String): JoinPeerCallResult =
-        send("POST", "/chats/calls/$callId/join").toJoinPeerCallResult()
+        send("POST", "/messages/calls/$callId/join").toJoinPeerCallResult()
 
     suspend fun declinePeerCall(callId: String): PeerCallRoom =
-        send("POST", "/chats/calls/$callId/decline").getJSONObject("call").toPeerCallRoom()
+        send("POST", "/messages/calls/$callId/decline").getJSONObject("call").toPeerCallRoom()
 
     suspend fun pingPeerCall(callId: String) {
-        send("POST", "/chats/calls/$callId/ping")
+        send("POST", "/messages/calls/$callId/ping")
     }
 
     suspend fun endPeerCall(callId: String, durationSec: Int, isVideo: Boolean): PeerMessage =
         send(
             "POST",
-            "/chats/calls/$callId/end",
+            "/messages/calls/$callId/end",
             JSONObject().put("durationSec", durationSec).put("isVideo", isVideo),
         ).getJSONObject("summaryMessage").toPeerMessage()
 
@@ -815,7 +815,7 @@ class ZunoApi(
         contextLabel?.takeIf { it.isNotBlank() }?.let { body.put("contextLabel", it) }
         partnerName?.takeIf { it.isNotBlank() }?.let { body.put("partnerName", it) }
         lastLine?.takeIf { it.isNotBlank() }?.let { body.put("lastLine", it) }
-        return send("POST", "/chats/coach-prompts", body).toCoachPrompts()
+        return send("POST", "/messages/coach-prompts", body).toCoachPrompts()
     }
 
     suspend fun explain(messageId: String): String =

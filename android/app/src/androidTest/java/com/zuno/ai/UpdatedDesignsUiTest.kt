@@ -262,7 +262,7 @@ class UpdatedDesignsUiTest {
                                 onAvatarClick = {},
                                 onDailyGoalContinue = {},
                                 onOpenCourses = {},
-                                onOpenChats = {},
+                                onOpenMessages = {},
                                 onOpenRoleplays = {},
                                 onOpenScheduled = {},
                                 onOpenSettings = {},

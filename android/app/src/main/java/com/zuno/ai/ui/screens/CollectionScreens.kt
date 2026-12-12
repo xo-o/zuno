@@ -469,7 +469,7 @@ fun CoursesScreen(
                     searching = !searching
                     if (!searching) query = ""
                 },
-                searchDescription = stringResource(R.string.chats_search),
+                searchDescription = stringResource(R.string.messages_search),
                 showAdd = true,
                 onAdd = { showAddSheet = true },
             )
@@ -632,7 +632,7 @@ fun RoleplaysScreen(
                     searching = !searching
                     if (!searching) query = ""
                 },
-                searchDescription = stringResource(R.string.chats_search),
+                searchDescription = stringResource(R.string.messages_search),
                 showAdd = true,
                 onAdd = { showAddSheet = true },
             )

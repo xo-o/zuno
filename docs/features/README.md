@@ -14,7 +14,7 @@ These documents describe how every feature in ZunoAI works from a learner's poin
 | 02 | **Home & Free Talk** | `02 · Home` (`2032:2367`) | [02-home-and-free-talk.md](./02-home-and-free-talk.md) |
 | 03 | **Topics & Guided Lessons** | `03 · Topics` (`2677:27327`) | [03-topics.md](./03-topics.md) |
 | 04 | **Roleplays** | `04 · Roleplays` (`2076:2686`) | [04-roleplays.md](./04-roleplays.md) |
-| 05 | **Chats (AI Friends & People)** | `05 · Chats` (`2837:24615`) | [05-chats.md](./05-chats.md) |
+| 05 | **Chats (AI Friends & People)** | `05 · Messages` (`2837:24615`) | [05-messages.md](./05-messages.md) |
 | 06 | **Chat Actions** | `06 · Chat actions` (`2169:5406`) | [06-chat-actions.md](./06-chat-actions.md) |
 | 07 | **Attachments & Chat Reminders** | `07 · Attachments` (`2109:2823`) | [07-attachments.md](./07-attachments.md) |
 | 08 | **Scheduled Practice** | `08 · Scheduled` (`2117:3586`) | [08-scheduled-practice.md](./08-scheduled-practice.md) |
@@ -34,11 +34,11 @@ These documents describe how every feature in ZunoAI works from a learner's poin
 ### Navigation Structure
 - **Home** is the main landing screen, centered around holding or tapping the **Horizon** glow to speak with **Zuno** (**Free Talk**), or tapping **Type instead** for bilingual text & multimodal Free Talk.
 - **Top Bar (Home):** Menu button on the left opens the **Sidebar Drawer**; streak counter and active language/level pill sit on the right.
-- **Sidebar Drawer:** Houses the user's profile summary, **Notifications** bell, **Practice** destinations (`Free Talk`, `Topics`, `Roleplays`, `Vocabulary`, `Scheduled`), **Live & social** destinations (`Chats`, `Live rooms`, `Community & Partners`, `Progress`), **Recent sessions**, a **Zuno Pro** upgrade banner (when on Free), **Settings**, and **+ New Free Talk**.
+- **Sidebar Drawer:** Houses the user's profile summary, **Notifications** bell, **Practice** destinations (`Free Talk`, `Topics`, `Roleplays`, `Vocabulary`, `Scheduled`), **Live & social** destinations (`Messages`, `Live rooms`, `Community & Partners`, `Progress`), **Recent sessions**, a **Zuno Pro** upgrade banner (when on Free), **Settings**, and **+ New session**.
 
 ### Mode Separation
 - **Home Free Talk (`02 · Home`):** Zuno's zero-setup, native-first bilingual coach (audio-only voice + hybrid text/photo/PDF Q&A + on-the-fly pronunciation & Topic/Roleplay escalation). No AI Friend personas and no mastery grading.
-- **Chats — AI Friends & People (`05 · Chats`):** Social, target-language-first messaging and 1:1 video/voice calls with distinct AI Friend personalities (*Sofía*, *Mateo*, *Valeria*, etc.) and real human learners.
+- **Chats — AI Friends & People (`05 · Messages`):** Social, target-language-first messaging and 1:1 video/voice calls with distinct AI Friend personalities (*Sofía*, *Mateo*, *Valeria*, etc.) and real human learners.
 - **Topics (`03 · Topics`):** Structured 5-lesson curriculum (`Teach → Shadow → Build → Recall → Mini-Roleplay`) with interactive drills and an Evaluation summary.
 - **Roleplays (`04 · Roleplays`):** 90%+ in-character real-world simulations with 3 mission goals.
 
@@ -47,7 +47,7 @@ Learners can toggle **Captions** on or off during live calls, and what appears o
 
 | Call Type | Voice-Only (Camera Off) | Video Enabled (Camera On) |
 | :--- | :--- | :--- |
-| **Home Free Talk** (`Zuno`) | **Audio-only:** Captions Off shows the Horizon glow; Captions On shows the **Zuno** badge in the top bar. | **Video is disabled on Home.** Tapping the camera icon shows: *"Audio-only on Home · Video in Chats & Lessons"*. |
+| **Home Free Talk** (`Zuno`) | **Audio-only:** Captions Off shows the Horizon glow; Captions On shows the **Zuno** badge in the top bar. | **Video is disabled on Home.** Tapping the camera icon shows: *"Audio-only on Home · Video in Messages & Lessons"*. |
 | **Chats — AI Friends** (`Sofía`, `Mateo`, etc.) | Shows the chosen **AI Friend's avatar** (top bar when Captions On; animated avatar/Horizon when Captions Off). | Shows the **AI Friend's animated, lip-synced avatar/video** paired with the **learner's live camera** (or learner's avatar if camera is off). Captions Off uses a full-screen 2-tile stack. |
 | **Topics Lessons, Roleplays & Voice Sprints** | Shows the active **AI Tutor's avatar** in the top bar (Captions On) or **full-screen animated AI Tutor avatar** (Captions Off). | Shows the **AI Tutor's animated avatar/video** alongside the **learner's live camera** preview (or learner's avatar if camera is off). |
 | **Chats — 1:1 People** | Shows **both participants' avatars** (top bar when Captions On; full-screen stacked 2-avatar cards when Captions Off). | Each person's tile independently shows **live camera video** when their camera is on, or their **avatar** when their camera is off. |

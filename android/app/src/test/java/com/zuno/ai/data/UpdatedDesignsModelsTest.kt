@@ -303,7 +303,7 @@ class UpdatedDesignsModelsTest {
         assertEquals("mateo", item.tutorId)
         assertEquals("Weekend plans", item.conversationTitle)
         assertEquals("Mateo", item.title)
-        assertEquals(listOf(ChatsFilter.Conversations, ChatsFilter.AiFriends, ChatsFilter.People), ChatsFilter.entries)
+        assertEquals(listOf(MessagesFilter.All, MessagesFilter.AiFriends, MessagesFilter.People), MessagesFilter.entries)
     }
 
     @Test

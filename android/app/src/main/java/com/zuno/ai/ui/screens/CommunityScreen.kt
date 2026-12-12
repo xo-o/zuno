@@ -75,7 +75,7 @@ fun CommunityScreen(
     onInviteToTalk: (PeerLearner) -> Unit = onTalkToPartner,
     onTogglePartner: (PeerLearner, Boolean) -> Unit = { _, _ -> },
     onInviteClick: () -> Unit,
-    onOpenChats: () -> Unit,
+    onOpenMessages: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -101,7 +101,7 @@ fun CommunityScreen(
         Box(Modifier.padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s6)) {
             ZunoSegmentedTabs(
                 labels = listOf(
-                    stringResource(R.string.chats_partners_header),
+                    stringResource(R.string.messages_partners_header),
                     stringResource(R.string.community_tab_league),
                 ),
                 selectedIndex = selectedTab,
@@ -193,7 +193,7 @@ private fun PartnersTabBody(
                     textStyle = ZunoType.LabelMedium,
                 )
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ZunoSpace.s2)) {
-                    Text(stringResource(R.string.chats_open_to_speak), style = ZunoType.BodyMediumStrong, color = ZunoColors.TextPrimary)
+                    Text(stringResource(R.string.messages_open_to_speak), style = ZunoType.BodyMediumStrong, color = ZunoColors.TextPrimary)
                     Text(
                         text = if (openToSpeak) {
                             stringResource(R.string.community_open_to_speak_on_sub, languageName, level)
@@ -279,7 +279,7 @@ private fun PartnersTabBody(
                 ) {
                     Text(stringResource(R.string.community_online_now), style = ZunoType.LabelSmall, color = ZunoColors.TextSecondary)
                     Text(
-                        text = stringResource(R.string.chats_online_count, onlineLearners.size),
+                        text = stringResource(R.string.messages_online_count, onlineLearners.size),
                         style = ZunoType.FootnoteRegular,
                         color = ZunoColors.TextTertiary,
                     )
@@ -374,7 +374,7 @@ private fun PartnerCardRow(
             Text(subtitle, style = ZunoType.FootnoteRegular, color = ZunoColors.TextTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         ZunoButton(
-            label = stringResource(R.string.chats_action_chat),
+            label = stringResource(R.string.messages_action_chat),
             onClick = onChat,
             variant = ZunoButtonVariant.Secondary,
             size = ZunoButtonSize.Small,

@@ -88,7 +88,7 @@ import com.zuno.ai.data.AppUpdateInfo
 import com.zuno.ai.data.Attachment
 import com.zuno.ai.data.AttachmentFiles
 import com.zuno.ai.data.AttachmentKind
-import com.zuno.ai.data.ChatsFilter
+import com.zuno.ai.data.MessagesFilter
 import com.zuno.ai.data.Conversation
 import com.zuno.ai.data.ConversationKind
 import com.zuno.ai.data.LearningLanguage
@@ -128,7 +128,7 @@ import com.zuno.ai.ui.components.rememberToastController
 import com.zuno.ai.ui.screens.AppUpdateSheet
 import com.zuno.ai.ui.screens.AuthMode
 import com.zuno.ai.ui.screens.AuthScreen
-import com.zuno.ai.ui.screens.ChatsScreen
+import com.zuno.ai.ui.screens.MessagesScreen
 import com.zuno.ai.ui.screens.CommunityRoleplayPreviewScreen
 import com.zuno.ai.ui.screens.CommunityScreen
 import com.zuno.ai.ui.screens.CommunityCoursePreviewScreen
@@ -191,7 +191,7 @@ sealed interface ZunoRoute {
     data class Auth(val mode: AuthMode) : ZunoRoute
     data object Home : ZunoRoute
     data object Notifications : ZunoRoute
-    data class Chats(val initialFilter: ChatsFilter = ChatsFilter.Conversations) : ZunoRoute
+    data class Messages(val initialFilter: MessagesFilter = MessagesFilter.All) : ZunoRoute
     data class PeerChat(val peerConversationId: String, val partnerId: String) : ZunoRoute
     data class PeerCall(val callId: String, val peerConversationId: String, val partnerId: String) : ZunoRoute
     data object Scheduled : ZunoRoute
@@ -266,7 +266,7 @@ internal fun ZunoRoute.encode(): String = when (this) {
     is ZunoRoute.Auth -> "auth:${mode.name}"
     ZunoRoute.Home -> "home"
     ZunoRoute.Notifications -> "notifications"
-    is ZunoRoute.Chats -> "chats:${initialFilter.name}"
+    is ZunoRoute.Messages -> "chats:${initialFilter.name}"
     is ZunoRoute.PeerChat -> "peer-chat:$peerConversationId:$partnerId"
     is ZunoRoute.PeerCall -> "peer-call:$callId:$peerConversationId:$partnerId"
     ZunoRoute.Scheduled -> "scheduled"
@@ -318,22 +318,22 @@ internal fun decodeRoute(value: String): ZunoRoute = when {
     value.startsWith("auth:") -> ZunoRoute.Auth(AuthMode.valueOf(value.removePrefix("auth:")))
     value == "home" -> ZunoRoute.Home
     value == "notifications" -> ZunoRoute.Notifications
-    value == "chats" -> ZunoRoute.Chats()
-    value.startsWith("chats:") -> ZunoRoute.Chats(
-        when (val raw = value.removePrefix("chats:")) {
-            "All", "Conversations" -> ChatsFilter.Conversations
-            "AiTutor", "AiFriends" -> ChatsFilter.AiFriends
-            "People", "Open" -> ChatsFilter.People
-            else -> runCatching { ChatsFilter.valueOf(raw) }.getOrDefault(ChatsFilter.Conversations)
+    value == "messages" -> ZunoRoute.Messages()
+    value.startsWith("messages:") -> ZunoRoute.Messages(
+        when (val raw = value.removePrefix("messages:")) {
+            "All" -> MessagesFilter.All
+            "AiFriends" -> MessagesFilter.AiFriends
+            "People" -> MessagesFilter.People
+            else -> runCatching { MessagesFilter.valueOf(raw) }.getOrDefault(MessagesFilter.All)
         },
     )
     value.startsWith("peer-chat:") -> {
         val parts = value.removePrefix("peer-chat:").split(':')
-        if (parts.size >= 2) ZunoRoute.PeerChat(parts[0], parts[1]) else ZunoRoute.Chats()
+        if (parts.size >= 2) ZunoRoute.PeerChat(parts[0], parts[1]) else ZunoRoute.Messages()
     }
     value.startsWith("peer-call:") -> {
         val parts = value.removePrefix("peer-call:").split(':')
-        if (parts.size >= 3) ZunoRoute.PeerCall(parts[0], parts[1], parts[2]) else ZunoRoute.Chats()
+        if (parts.size >= 3) ZunoRoute.PeerCall(parts[0], parts[1], parts[2]) else ZunoRoute.Messages()
     }
     value == "scheduled" -> ZunoRoute.Scheduled
     value.startsWith("new-schedule:") -> {
@@ -423,7 +423,7 @@ private val BackStackSaver = listSaver<SnapshotStateList<ZunoRoute>, String>(
 
 private const val PREFS = "zuno_prefs"
 private const val KEY_MIC_ASKED = "mic_permission_asked"
-private const val KEY_CHATS_NOTIF_ASKED = "chats_notif_permission_asked"
+private const val KEY_MESSAGES_NOTIF_ASKED = "messages_notif_permission_asked"
 private const val KEY_CALL_NOTIF_ASKED = "call_notif_permission_asked"
 
 private const val TERMS_URL = "https://heyzuno.app/terms"
@@ -497,7 +497,7 @@ fun ZunoApp(
     val courseBuilder by zunoViewModel.courseBuilder.collectAsStateWithLifecycle()
     val roleplayBuilder by zunoViewModel.roleplayBuilder.collectAsStateWithLifecycle()
     val chats by zunoViewModel.chats.collectAsStateWithLifecycle()
-    val chatsOverview by zunoViewModel.chatsOverview.collectAsStateWithLifecycle()
+    val messagesOverview by zunoViewModel.messagesOverview.collectAsStateWithLifecycle()
     val peerChats by zunoViewModel.peerChats.collectAsStateWithLifecycle()
     val coachPrompts by zunoViewModel.coachPrompts.collectAsStateWithLifecycle()
     val vocabLibrary by zunoViewModel.vocabLibrary.collectAsStateWithLifecycle()
@@ -610,7 +610,7 @@ fun ZunoApp(
 
     val systemNotifications = remember(
         profile,
-        chatsOverview.items,
+        messagesOverview.items,
         liveRooms.items,
         schedules.items,
         appUpdateInfo,
@@ -620,7 +620,7 @@ fun ZunoApp(
     ) {
         buildSystemNotificationItems(
             profile = profile,
-            chatsOverview = chatsOverview.items,
+            messagesOverview = messagesOverview.items,
             liveRooms = liveRooms.items,
             schedules = schedules.items.orEmpty(),
             appUpdateInfo = appUpdateInfo,
@@ -747,7 +747,7 @@ fun ZunoApp(
         if (profile != null) {
             zunoViewModel.connectPresence()
             zunoViewModel.refreshProfileStats()
-            zunoViewModel.loadChatsOverview(silent = true)
+            zunoViewModel.loadMessagesOverview(silent = true)
             zunoViewModel.loadLiveRooms(silent = true)
         }
     }
@@ -760,7 +760,7 @@ fun ZunoApp(
     LaunchedEffect(signedInReady) {
         if (!signedInReady) return@LaunchedEffect
         Push.peerEvents.collect {
-            zunoViewModel.loadChatsOverview(silent = true)
+            zunoViewModel.loadMessagesOverview(silent = true)
         }
     }
 
@@ -1087,7 +1087,7 @@ fun ZunoApp(
     LaunchedEffect(authState) {
         if (authState !is AuthState.SignedIn) return@LaunchedEffect
         Push.peerEvents.collect { event ->
-            zunoViewModel.loadChatsOverview(silent = true)
+            zunoViewModel.loadMessagesOverview(silent = true)
             val current = backStack.lastOrNull()
             if (current is ZunoRoute.PeerChat && current.peerConversationId == event.peerConversationId) {
                 zunoViewModel.loadPeerChat(event.peerConversationId, silent = true)
@@ -1493,8 +1493,8 @@ fun ZunoApp(
     }
 
     fun requestChatsNotificationsOnce() {
-        if (!Reminders.canNotify(context) && !prefs.getBoolean(KEY_CHATS_NOTIF_ASKED, false)) {
-            prefs.edit { putBoolean(KEY_CHATS_NOTIF_ASKED, true) }
+        if (!Reminders.canNotify(context) && !prefs.getBoolean(KEY_MESSAGES_NOTIF_ASKED, false)) {
+            prefs.edit { putBoolean(KEY_MESSAGES_NOTIF_ASKED, true) }
             withNotificationPermission {}
         }
     }
@@ -1573,7 +1573,7 @@ fun ZunoApp(
                 if (voiceConversationId != null) endVoice()
                 backStack.clear()
                 backStack.add(ZunoRoute.Home)
-                backStack.add(ZunoRoute.Chats())
+                backStack.add(ZunoRoute.Messages())
                 backStack.add(ZunoRoute.PeerChat(link.peerConversationId, link.partnerId))
                 zunoViewModel.loadPeerChat(link.peerConversationId, silent = true)
                 if (link.joinCall && !link.callId.isNullOrBlank()) {
@@ -1795,7 +1795,7 @@ fun ZunoApp(
             HomeNavTab.Home -> openHome(explore = false)
             HomeNavTab.Learn -> if (route != ZunoRoute.Courses) openSection(ZunoRoute.Courses)
             HomeNavTab.Zuno -> withMicrophone(::startHomeCall)
-            HomeNavTab.Chats -> openSection(ZunoRoute.Chats())
+            HomeNavTab.Messages -> openSection(ZunoRoute.Messages())
             HomeNavTab.More -> openHome(explore = true)
         }
     }
@@ -1880,7 +1880,7 @@ fun ZunoApp(
             },
         )
         add(
-            ZunoMenuAction(stringResource(R.string.chats_action_chat), icon = R.drawable.zuno_ic_t_message_circle) {
+            ZunoMenuAction(stringResource(R.string.messages_action_chat), icon = R.drawable.zuno_ic_t_message_circle) {
                 zunoViewModel.openRoleplay(rp.id) { openChat(it.id) }
             },
         )
@@ -2250,7 +2250,7 @@ fun ZunoApp(
                         )
                     } else {
                     LaunchedEffect(Unit) {
-                        if (chatsOverview.items == null) zunoViewModel.loadChatsOverview(silent = true)
+                        if (messagesOverview.items == null) zunoViewModel.loadMessagesOverview(silent = true)
                         if (vocabLibrary.items == null) zunoViewModel.loadVocabulary()
                         if (liveRooms.items == null) zunoViewModel.loadLiveRooms()
                         if (schedules.items == null) zunoViewModel.loadSchedules()
@@ -2289,8 +2289,8 @@ fun ZunoApp(
                     val dailyTargetMin = preferences?.dailyGoalMin ?: 15
                     val currentLevel = readyProfile.level
                     val leagueRank = readyProfile.stats.leagueRank
-                    val unreadChatsCount = chatsOverview.items?.unreadCount ?: 0
-                    val partnersOnline = chatsOverview.items?.onlineSpeakersCount ?: 0
+                    val unreadMessagesCount = messagesOverview.items?.unreadCount ?: 0
+                    val partnersOnline = messagesOverview.items?.onlineSpeakersCount ?: 0
                     val vocabDueCount = vocabLibrary.items?.counts?.due ?: 0
                     val activeLiveRoomsCount = liveRooms.items?.activeRoomsCount ?: 0
                     val nextSchedule = schedules.items?.filter { it.active }?.minByOrNull { it.nextRunAtMillis ?: Long.MAX_VALUE }
@@ -2310,7 +2310,7 @@ fun ZunoApp(
                         recentSessions = recent,
                         vocabDueCount = vocabDueCount,
                         nextRoleplayTitle = roleplays.items?.firstOrNull()?.title,
-                        unreadChatsCount = unreadChatsCount,
+                        unreadMessagesCount = unreadMessagesCount,
                         unreadNotificationsCount = unreadNotificationsCount,
                         activeLiveRoomsCount = activeLiveRoomsCount,
                         partnersOnlineCount = partnersOnline,
@@ -2331,7 +2331,7 @@ fun ZunoApp(
                             }
                         },
                         onOpenCourses = { openSection(ZunoRoute.Courses) },
-                        onOpenChats = { openSection(ZunoRoute.Chats()) },
+                        onOpenMessages = { openSection(ZunoRoute.Messages()) },
                         onOpenPartners = { openSection(ZunoRoute.Community) },
                         onOpenLiveRooms = { openSection(ZunoRoute.LiveRooms) },
                         onOpenVocabulary = { openSection(ZunoRoute.Vocabulary) },
@@ -2422,28 +2422,28 @@ fun ZunoApp(
                     modifier = screenModifier,
                 )
 
-                is ZunoRoute.Chats -> {
+                is ZunoRoute.Messages -> {
                     LaunchedEffect(lifecycleOwner) {
-                        zunoViewModel.loadChatsOverview()
+                        zunoViewModel.loadMessagesOverview()
                         requestChatsNotificationsOnce()
                         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                             while (true) {
                                 kotlinx.coroutines.delay(5_000)
                                 // When the presence WebSocket is connected, online/offline deltas arrive in real time.
                                 if (!zunoViewModel.isPresenceConnected.value) {
-                                    zunoViewModel.loadChatsOverview(silent = true)
+                                    zunoViewModel.loadMessagesOverview(silent = true)
                                 }
                             }
                         }
                     }
                     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-                        zunoViewModel.loadChatsOverview(silent = true)
+                        zunoViewModel.loadMessagesOverview(silent = true)
                     }
                     val isPreviewingVoice by tts.isSpeaking.collectAsStateWithLifecycle()
-                    ChatsScreen(
-                        overview = chatsOverview,
+                    MessagesScreen(
+                        overview = messagesOverview,
                         initialFilter = screen.initialFilter,
-                        onRetry = { zunoViewModel.loadChatsOverview() },
+                        onRetry = { zunoViewModel.loadMessagesOverview() },
                         onOpenAiConversation = ::openChat,
                         onStartAiFriendChat = { tutorId -> startAiFriendChat(tutorId) },
                         onStartAiFriendChatWithTopic = { tutorId, topic -> startAiFriendChat(tutorId, topic) },
@@ -2503,7 +2503,7 @@ fun ZunoApp(
                                 HomeNavTab.Home -> openHome(explore = false)
                                 HomeNavTab.Learn -> openSection(ZunoRoute.Courses)
                                 HomeNavTab.Zuno -> withMicrophone(::startHomeCall)
-                                HomeNavTab.Chats -> Unit
+                                HomeNavTab.Messages -> Unit
                                 HomeNavTab.More -> openHome(explore = true)
                             }
                         },
@@ -2527,7 +2527,7 @@ fun ZunoApp(
                         toasts = toasts,
                         localizedContext = localizedContext,
                         withMicrophone = ::withMicrophone,
-                        onRequestChatsNotificationsOnce = ::requestChatsNotificationsOnce,
+                        onRequestMessagesNotificationsOnce = ::requestChatsNotificationsOnce,
                         onAttach = { openAttachmentSheet(screen.peerConversationId) },
                         onOpenAttachment = ::openAttachment,
                         onStartCall = {
@@ -3327,10 +3327,10 @@ fun ZunoApp(
 
                 ZunoRoute.Community -> {
                     LaunchedEffect(Unit) {
-                        zunoViewModel.loadChatsOverview(silent = true)
+                        zunoViewModel.loadMessagesOverview(silent = true)
                         zunoViewModel.loadCommunityLeague()
                     }
-                    val overview = chatsOverview.items
+                    val overview = messagesOverview.items
                     val userInitial = profile?.displayName?.take(1)?.uppercase()?.ifBlank { "Z" } ?: "Z"
                     CommunityScreen(
                         userName = profile?.displayName.orEmpty(),
@@ -3389,8 +3389,8 @@ fun ZunoApp(
                                 )
                             }
                         },
-                        onInviteClick = { openSection(ZunoRoute.Chats(ChatsFilter.People)) },
-                        onOpenChats = { openSection(ZunoRoute.Chats(ChatsFilter.People)) },
+                        onInviteClick = { openSection(ZunoRoute.Messages(MessagesFilter.People)) },
+                        onOpenMessages = { openSection(ZunoRoute.Messages(MessagesFilter.People)) },
                         onBack = ::pop,
                         modifier = screenModifier,
                     )

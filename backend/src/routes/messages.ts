@@ -8,7 +8,7 @@ import {
   endPeerCall,
   findOrCreatePeerConversation,
   generateCoachPrompts,
-  getChatsOverview,
+  getMessagesOverview,
   getPeerConversationDetail,
   joinPeerCall,
   markPeerConversationRead,
@@ -82,13 +82,13 @@ const coachPromptsSchema = z.object({
 
 const messageLimit = rateLimit({ windowMs: 60_000, max: 60 });
 
-export const chatRoutes = new Hono<AuthEnv>()
+export const messagesHubRoutes = new Hono<AuthEnv>()
   .use(requireAuth)
   .get("/overview", async (c) => {
     const userId = c.get("user").id;
     const profile = await getProfile(userId);
     const lang = resolveRequestLang(c, profile.nativeLanguage);
-    const overview = await getChatsOverview(userId, lang);
+    const overview = await getMessagesOverview(userId, lang);
     return c.json(overview);
   })
   .patch("/open-to-speak", async (c) => {

@@ -8,7 +8,7 @@
 
 Home is the learner's starting point every time they open Zuno. It centers on **Zuno Free Talk**—a calm, audio-only **Horizon** glow and hybrid text/multimodal coach in the learner's own language or target language—plus quick access to the sidebar menu, notifications, streaks, and recent sessions.
 
-Unlike **AI Friends** (`Chats` — persona-driven companions like Sofía or Mateo for target-language social chat & video calls), **Topics** (`03 · Topics` — structured 5-lesson drills & evaluation), and **Roleplays** (`04 · Roleplays` — 90%+ in-character goal simulations), **Home Free Talk** is always **Zuno** (neutral, native-first, zero setup, no grading).
+Unlike **AI Friends** (`Messages` — persona-driven companions like Sofía or Mateo for target-language social chat & video calls), **Topics** (`03 · Topics` — structured 5-lesson drills & evaluation), and **Roleplays** (`04 · Roleplays` — 90%+ in-character goal simulations), **Home Free Talk** is always **Zuno** (neutral, native-first, zero setup, no grading).
 
 ---
 
@@ -29,7 +29,7 @@ Home (1 · Active)
   │                              ├── Tap Bell ────────► Notifications (5a / 5b Empty)
   │                              ├── Practice / Social ► Topics, Roleplays, Vocab, Scheduled, Chats, Live Rooms, Community, Progress
   │                              ├── Recent sessions ──► Reopen past Free Talk / Roleplay / Topic
-  │                              └── Upgrade / Settings / + New Free Talk
+  │                              └── Upgrade / Settings / + New session
   ├── Tap Streak pill ───────► Progress
   └── Tap Language pill ─────► Learning Language settings
 ```
@@ -41,18 +41,18 @@ Home (1 · Active)
 | Screen | Figma Node | What It Shows | Key Actions |
 | :--- | :--- | :--- | :--- |
 | **Home · 1 · Active** | `7365:20293` | Top bar (menu, streak pill, language/level pill), animated Horizon glow, native-first prompt (*"Hey Noah, ask or practice anything"*), *"Hold the glow to talk"*, *"Type instead"* | Hold or tap glow to talk, tap **Type instead**, open Menu, tap Streak or Language pill |
-| **Home · 4 · Type Instead → Free Talk** | `2054:3142` | `Top Bar · Free Talk` (**Zuno** badge + *"Free talk · Spanish B1"*), native question without feedback pill, bilingual Zuno reply (**Listen** & **0.75×**), learner Spanish practice turn with naturalness pill, composer (*"Ask anything, or practice in Spanish…"*) | Ask in native language, switch to Spanish, listen, replay slow, attach files, start voice call |
+| **Home · 4 · Type Instead → Free Talk** | `2054:3142` | `Top Bar · Free Talk` (**Zuno** badge + *"Free Talk · Spanish B1"*), native question without feedback pill, bilingual Zuno reply (**Listen** & **0.75×**), learner Spanish practice turn with naturalness pill, composer (*"Ask anything, or practice in Spanish…"*) | Ask in native language, switch to Spanish, listen, replay slow, attach files, start voice call |
 | **Home · 4a · Type Instead — Empty & Starters** | `11336:13672` | `Top Bar · Free Talk` (**Zuno**), centered Zuno mark, *"Ask anything, or practice Spanish"*, 5 utility starter chips (*How do I say…*, *Pronounce a word*, *Check my sentence*, *Snap a menu / photo*, *Just chat in Spanish*) | Tap any starter chip, type a question, attach photo/PDF, or tap mic |
 | **Home · 4b · Multimodal — Photo & Escalate** | `11336:13760` | Uploaded Spanish menu photo (`Context Status: Read menu photo · 4 items found`), Zuno reply answering in English with quoted Spanish phrase, and **Start Café Roleplay** / **Turn into Topic** bridge chips | Attach photos/PDFs, listen/replay slow, escalate into a structured Topic or Roleplay |
 | **Home · 4c · Pronunciation Coach (Text)** | `11336:13855` | Question (*"How do you pronounce ‘ferrocarril’?"*), mouth/tongue tip, `Pronunciation Card` (`fe · rro · ca · RRIL` syllables + **Listen** / **0.75×** / **Try saying it**), and **Save “ferrocarril”** bookmark chip | Hear natural or `0.75×` slow audio, practice aloud, save word to Vocabulary |
-| **Home · 5 · Sidebar Drawer** | `3077:14390` | Profile card + notification bell; **Practice** (`Free Talk`, `Topics`, `Roleplays`, `Vocabulary`, `Scheduled`); **Live & social** (`Chats`, `Live rooms`, `Community & Partners`, `Progress`); **Recent sessions** (*Asking for the check · Free talk · Now*); **Zuno Pro** banner; **Settings** & **+ New Free Talk** | Jump to any destination, resume a recent session, open notifications, start a new Free Talk |
+| **Home · 5 · Sidebar Drawer** | `3077:14390` | Profile card + notification bell; **Practice** (`Free Talk`, `Topics`, `Roleplays`, `Vocabulary`, `Scheduled`); **Live & social** (`Messages`, `Live rooms`, `Community & Partners`, `Progress`); **Recent sessions** (*Asking for the check · Free Talk · Now*); **Zuno Pro** banner; **Settings** & **+ New session** | Jump to any destination, resume a recent session, open notifications, start a new Free Talk |
 | **Home · 5a · Notifications** | `7424:14044` | Filter pills (`All`, `Messages`, `Updates`, `Announcements`), grouped by **Today** and **Earlier** (Zuno 2.5 updates, peer messages, live room invites, Zuno 2.0 voice announcement, streak milestones) | Filter notifications, tap to jump to update/chat/room, open notification settings |
 | **Home · 5b · Notifications — Empty** | `7424:14139` | Empty state explaining what will appear here | Tap **Notification settings** or switch filters |
 | **Home · 6b · Connecting** | `11015:14576` | Full-screen Horizon glow with *"Connecting…"* while starting a live voice call | Wait briefly or end call |
 | **Home · 6a · Listening** | `11015:14525` | Full-screen glow in **No captions** mode showing *"Listening…"* | Speak naturally |
 | **Home · 6 · Speaking (No captions)** | `7383:13309` | Full-screen glow showing *"Speak anytime to interrupt"* | Interrupt by speaking, toggle captions on, mute, or end call |
-| **Home · 6c · Tap Video → Audio-only Hint** | `11068:13511` | Disabled camera icon in call controls; tapping it shows hint pill *"Audio-only on Home · Video in Chats & Lessons"* | Continue audio call or switch to Chats / Lessons for video |
-| **Home · 7 · Speaking (Captions)** | `2738:13222` | `Top Bar · Free Talk Call` (**Zuno** badge + *"Free talk · 00:42"*), spoken bubbles (`Zuno · Free talk`) with **Translate** & **0.75×**, *"Zuno speaking · Speak to interrupt"* pill, and audio-only call controls (**Mic**, **Video off**, **End**, **Speaker**, **Captions**) | Read captions, translate/replay turns, tap words, mute, toggle speaker/captions, **End** |
+| **Home · 6c · Tap Video → Audio-only Hint** | `11068:13511` | Disabled camera icon in call controls; tapping it shows hint pill *"Audio-only on Home · Video in Messages & Lessons"* | Continue audio call or switch to Chats / Lessons for video |
+| **Home · 7 · Speaking (Captions)** | `2738:13222` | `Top Bar · Free Talk Call` (**Zuno** badge + *"Free Talk · 00:42"*), spoken bubbles (`Zuno · Free Talk`) with **Translate** & **0.75×**, *"Zuno speaking · Speak to interrupt"* pill, and audio-only call controls (**Mic**, **Video off**, **End**, **Speaker**, **Captions**) | Read captions, translate/replay turns, tap words, mute, toggle speaker/captions, **End** |
 | **Home · 7a · Tap Word Lookup** | `11336:13969` | Captions view with open `Word Lookup Popover` (`cuenta · n. (f.)`, Saved toggle, **Listen**, **0.75×**, **More examples**) during an active voice call (if the learner wants to type instead, they tap **End** and continue in text chat) | Look up & bookmark words mid-call, hear slow/normal audio, or **End** to continue in text mode |
 | **Home · 7b · End Call → Session Recap** | `11336:14082` | Returned Free Talk transcript with compact `Voice call · 02:18 · Ended` card (**Recap**), `Key Phrases Card` with 1-tap **Save** / **Save all**, and **Turn into Topic** / **Practice in Roleplay** chips (no grading) | Save phrases to Vocabulary, continue by text, or escalate into Topic / Roleplay |
 | **Home · 8 · Mic Blocked → Dialog** | `2044:2943` | Modal prompt: *"Allow microphone access?"* explaining Zuno needs the mic to hear and correct pronunciation | **Allow** or **Not now** |
@@ -62,9 +62,9 @@ Home (1 · Active)
 ## 4. How It Works
 
 - **Zuno Brand Identity (No AI Friend Personas on Home):**
-  - Free Talk always presents **Zuno** (using `Logo/Mark` in the Top Bar and `Zuno` / `Zuno · Free talk` sender labels)—never Sofía, Mateo, or other social AI Friend personas from `Chats`.
-  - Free Talk threads live in Home History and Sidebar `Recent sessions`, keeping `Chats` (`Conversations | AI Friends | People`) focused strictly on AI Friend and peer conversations.
-- **Audio-only on Home (`6c`):** Live voice calls launched directly from Home are strictly **audio-only**—video/camera is disabled. Tapping the disabled camera button surfaces the hint *"Audio-only on Home · Video in Chats & Lessons"*.
+  - Free Talk always presents **Zuno** (using `Logo/Mark` in the Top Bar and `Zuno` / `Zuno · Free Talk` sender labels)—never Sofía, Mateo, or other social AI Friend personas from `Messages`.
+  - Free Talk threads live in Home History and Sidebar `Recent sessions`, keeping `Messages` (`All | AI Friends | People`) focused strictly on AI Friend and peer conversations.
+- **Audio-only on Home (`6c`):** Live voice calls launched directly from Home are strictly **audio-only**—video/camera is disabled. Tapping the disabled camera button surfaces the hint *"Audio-only on Home · Video in Messages & Lessons"*.
   - With **Captions Off (`6`, `6a`, `6b`)**, the screen displays the animated Horizon glow (*Connecting…*, *Listening…*, *Speak anytime to interrupt*).
   - With **Captions On (`7`, `7a`)**, the call header displays the **Zuno** badge alongside live conversation captions and tap-to-lookup word popovers. Free Talk voice calls have no mid-call write mode; learners who prefer typing tap **End** to return to the Free Talk text chat (`4` / `7b`).
 - **Hold-to-talk & Tap-to-talk:**

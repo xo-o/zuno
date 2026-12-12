@@ -775,7 +775,7 @@ private fun AiTutorTopBar(
                 style = ZunoIconButtonStyle.Ghost,
                 size = ZunoIconButtonSize.Large,
                 tint = ZunoColors.IconPrimary,
-                contentDescription = stringResource(R.string.chats_action_talk),
+                contentDescription = stringResource(R.string.messages_action_talk),
             )
             ZunoOverflowMenu(menu, size = ZunoIconButtonSize.Large)
         }

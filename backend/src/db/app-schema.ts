@@ -325,7 +325,7 @@ export const conversation = pgTable(
     kind: text("kind", { enum: ["freetalk", "roleplay", "lesson"] }).notNull(),
     title: text("title").notNull(),
     language: text("language").notNull(),
-    /** Optional per-conversation AI Friend persona (scoped to Chats; null uses profile.tutorId). */
+    /** Optional per-conversation AI Friend persona (scoped to Messages; null uses profile.tutorId). */
     tutorId: text("tutor_id"),
     roleplayId: text("roleplay_id").references(() => roleplay.id, { onDelete: "cascade" }),
     courseId: text("course_id").references(() => course.id, { onDelete: "cascade" }),
@@ -754,7 +754,7 @@ export const chatReminderRelations = relations(chatReminder, ({ one }) => ({
   conversation: one(conversation, { fields: [chatReminder.conversationId], references: [conversation.id] }),
 }));
 
-// ── Unified Chats: Peer Messaging, Partners & 1:1 Call Rooms ─────────────────
+// ── Unified Messages: Peer Messaging, Partners & 1:1 Call Rooms ──────────────
 
 export const learnerPartner = pgTable(
   "learner_partner",

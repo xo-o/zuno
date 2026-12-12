@@ -1032,7 +1032,7 @@ private fun AiTutorVideoTile(
                         tint = ZunoColors.IconPrimary,
                     )
                     Text(
-                        text = stringResource(R.string.chats_filter_ai_tutor),
+                        text = stringResource(R.string.messages_filter_ai_tutor),
                         style = ZunoType.Micro,
                         color = ZunoColors.TextPrimary,
                         maxLines = 1,

@@ -194,7 +194,7 @@ export const UI_STRINGS = {
     vi: "Hoạt động {n} ngày trước",
   },
 
-  // ── Chats & Peers ───────────────────────────────────────────────────────────
+  // ── Messages & Peers ────────────────────────────────────────────────────────
   badgeVoice: {
     en: "Voice",
     es: "Voz",

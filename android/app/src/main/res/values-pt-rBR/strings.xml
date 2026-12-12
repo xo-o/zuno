@@ -21,7 +21,7 @@
     <string name="drawer_upgrade_banner">Aproveite mais com o Zuno Pro</string>
     <string name="drawer_upgrade_action">Fazer upgrade</string>
     <string name="drawer_settings">Configurações</string>
-    <string name="drawer_new_chat">Nova conversa livre</string>
+    <string name="drawer_new_session">Nova sessão</string>
 
     <!-- Home -->
     <string name="home_type_instead">Digitar em vez disso</string>

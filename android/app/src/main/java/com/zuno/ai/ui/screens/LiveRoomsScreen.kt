@@ -161,7 +161,7 @@ fun LiveRoomsScreen(
         Box(Modifier.padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s6)) {
             ZunoSegmentedTabs(
                 labels = listOf(
-                    stringResource(R.string.chats_filter_all),
+                    stringResource(R.string.messages_filter_all),
                     stringResource(R.string.live_rooms_tab_zuno),
                     stringResource(R.string.live_rooms_tab_public),
                     stringResource(R.string.live_rooms_tab_code),

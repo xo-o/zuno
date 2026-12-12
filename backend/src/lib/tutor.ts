@@ -764,7 +764,7 @@ function isUserLanguageFreeTalk(
 }
 
 /**
- * CEFR-tiered language-agnostic fluidity, 90/10 rescue, and dynamic calibration rules for Chats AI Friends.
+ * CEFR-tiered language-agnostic fluidity, 90/10 rescue, and dynamic calibration rules for Messages AI Friends.
  * Guarantees AI Friends always converse in the target language while preventing beginners from stalling.
  */
 function aiFriendFluidityLines(profile: LearnerProfile, channel: "text" | "voice"): string[] {
@@ -1100,7 +1100,7 @@ export async function generateReply(options: {
   needsTitle: boolean;
   /** The learner's last message carries attachments. */
   withAttachments?: boolean;
-  /** Optional per-conversation AI Friend persona (Chats only). */
+  /** Optional per-conversation AI Friend persona (Messages only). */
   tutorId?: string | null;
 }): Promise<TutorReply> {
   const { target, native } = names(options.profile);

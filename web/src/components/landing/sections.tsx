@@ -271,7 +271,7 @@ export function AiFriendsAndRooms() {
       title="Practice face-to-face, or in small groups."
       lead="Video call AI Friends with distinct personalities, or drop into a 4-person Live Room to speak with real learners at your level."
       checks={[
-        "6 AI Friends for chats & video calls",
+        "6 AI Friends for messages & video calls",
         "Small-group Live Rooms (up to 4)",
         "Vocabulary deck & 2-min Voice Sprints",
       ]}

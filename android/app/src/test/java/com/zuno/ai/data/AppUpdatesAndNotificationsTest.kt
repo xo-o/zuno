@@ -62,7 +62,7 @@ class AppUpdatesAndNotificationsTest {
                 highlights = emptyList(),
             ),
         )
-        val chatsOverview = ChatsOverview(
+        val messagesOverview = MessagesOverview(
             openToSpeak = true,
             language = "es",
             languageName = "Spanish",
@@ -112,7 +112,7 @@ class AppUpdatesAndNotificationsTest {
 
         val unreadItems = buildSystemNotificationItems(
             profile = profile,
-            chatsOverview = chatsOverview,
+            messagesOverview = messagesOverview,
             liveRooms = liveRooms,
             schedules = emptyList(),
             appUpdateInfo = update,
@@ -130,7 +130,7 @@ class AppUpdatesAndNotificationsTest {
         val msgId = unreadItems.first { it.kind == SystemNotificationKind.UserMessage }.id
         val afterRead = buildSystemNotificationItems(
             profile = profile,
-            chatsOverview = chatsOverview,
+            messagesOverview = messagesOverview,
             liveRooms = liveRooms,
             schedules = emptyList(),
             appUpdateInfo = update,

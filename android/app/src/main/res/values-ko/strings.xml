@@ -22,7 +22,7 @@
     <string name="drawer_upgrade_banner">Zuno Pro로 더 많은 기능을 이용해 보세요</string>
     <string name="drawer_upgrade_action">업그레이드</string>
     <string name="drawer_settings">설정</string>
-    <string name="drawer_new_chat">새 프리 토크</string>
+    <string name="drawer_new_session">새 세션</string>
 
     <!-- Home -->
     <string name="home_type_instead">직접 입력</string>

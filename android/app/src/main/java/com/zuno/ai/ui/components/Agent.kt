@@ -53,7 +53,7 @@ fun ZunoTalkButton(
     val size = if (large) 72.dp else 48.dp
     val glowRadius by animateFloatAsState(if (listening) 24f else 12f, label = "talkGlow")
     val glowAlpha by animateFloatAsState(if (listening) 0.30f else 0.18f, label = "talkGlowAlpha")
-    val talkCd = stringResource(R.string.chats_action_talk)
+    val talkCd = stringResource(R.string.messages_action_talk)
 
     Box(
         modifier = modifier
