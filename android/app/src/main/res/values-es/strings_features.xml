@@ -756,6 +756,7 @@
     <string name="call_ping_partner">Avisar a %1$s</string>
     <string name="call_ping_sent_toast">Aviso enviado a %1$s</string>
     <string name="call_coach_answers">Respuestas</string>
+    <string name="call_coach_greetings">Saludos</string>
     <string name="call_coach_follow_ups">Seguimientos</string>
     <string name="call_coach_questions">Preguntas</string>
     <string name="call_you_name">%1$s (Tú)</string>

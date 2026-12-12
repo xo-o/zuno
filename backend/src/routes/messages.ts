@@ -71,6 +71,11 @@ const endCallSchema = z.object({
   isVideo: z.boolean().default(false),
 });
 
+const coachPromptMessageSchema = z.object({
+  role: z.enum(["user", "other"]),
+  text: z.string().trim().min(1).max(300),
+});
+
 const coachPromptsSchema = z.object({
   mode: z.enum(["freetalk", "peer", "ai_friend"]).optional(),
   tutorId: z.enum(TUTOR_IDS).optional(),
@@ -78,6 +83,7 @@ const coachPromptsSchema = z.object({
   contextLabel: z.string().trim().max(160).optional(),
   partnerName: z.string().trim().max(80).optional(),
   lastLine: z.string().trim().max(400).optional(),
+  recentMessages: z.array(coachPromptMessageSchema).max(10).optional(),
 });
 
 const messageLimit = rateLimit({ windowMs: 60_000, max: 60 });
@@ -247,6 +253,7 @@ export const messagesHubRoutes = new Hono<AuthEnv>()
       contextLabel: body.contextLabel,
       partnerName: body.partnerName,
       lastLine: body.lastLine,
+      recentMessages: body.recentMessages,
     });
     return c.json(prompts);
   });

@@ -183,6 +183,7 @@ fun ZunoTabbedCoachCard(
     onSpeakPhrase: (String) -> Unit,
     modifier: Modifier = Modifier,
     defaultTab: Int = 1,
+    firstTabLabel: String? = null,
     onSelectPhrase: ((String) -> Unit)? = null,
 ) {
     var selectedTab by remember { mutableIntStateOf(defaultTab) }
@@ -211,7 +212,7 @@ fun ZunoTabbedCoachCard(
             horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
         ) {
             ZunoChip(
-                label = stringResource(R.string.call_coach_answers),
+                label = firstTabLabel ?: stringResource(R.string.call_coach_answers),
                 leadingIcon = R.drawable.zuno_ic_t_message_circle,
                 leadingIconTint = ZunoColors.IconSecondary,
                 selected = selectedTab == 0,

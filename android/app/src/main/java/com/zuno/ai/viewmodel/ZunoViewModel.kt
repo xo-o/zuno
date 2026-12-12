@@ -321,6 +321,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
     private val _drafts = MutableStateFlow<Map<String, List<DraftAttachment>>>(emptyMap())
     val drafts: StateFlow<Map<String, List<DraftAttachment>>> = _drafts.asStateFlow()
     private val uploadJobs = mutableMapOf<String, Job>()
+    private val transcriptSaveJobs = mutableMapOf<String, Job>()
     private val restoredDrafts = mutableSetOf<String>()
 
     /** Learning languages from the server; starts with the bundled copy. */
@@ -629,6 +630,8 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         _savedVocabPhrases.value = emptySet()
         uploadJobs.values.forEach { it.cancel() }
         uploadJobs.clear()
+        transcriptSaveJobs.values.forEach { it.cancel() }
+        transcriptSaveJobs.clear()
         _drafts.value.values.flatten().forEach { it.file?.file?.delete() }
         _drafts.value = emptyMap()
         restoredDrafts.clear()
@@ -1538,13 +1541,32 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
      * Ensures a lazy draft conversation exists on the server before starting a live voice/video call.
      * Already-persisted chats invoke [onReady] immediately.
      */
-    fun ensureConversationPersisted(conversationId: String, onReady: () -> Unit) {
-        val state = _chats.value[conversationId]
-        if (state == null || !state.isDraft) {
+    /** Awaits any in-flight voice transcript save for [conversationId] so follow-up text or voice turns see full context. */
+    suspend fun awaitPendingTranscriptSave(conversationId: String) {
+        transcriptSaveJobs[conversationId]?.join()
+    }
+
+    /** Invokes [onReady] once any in-flight voice transcript save for [conversationId] has completed. */
+    fun withTranscriptSaved(conversationId: String, onReady: () -> Unit) {
+        val pending = transcriptSaveJobs[conversationId]
+        if (pending == null || !pending.isActive) {
             onReady()
             return
         }
+        viewModelScope.launch {
+            pending.join()
+            onReady()
+        }
+    }
+
+    fun ensureConversationPersisted(conversationId: String, onReady: () -> Unit) {
+        val state = _chats.value[conversationId]
+        if (state == null || !state.isDraft) {
+            withTranscriptSaved(conversationId, onReady)
+            return
+        }
         runBusy {
+            awaitPendingTranscriptSave(conversationId)
             val thread = api.createFreeTalk(
                 id = conversationId,
                 tutorId = state.conversation.tutorId,
@@ -1745,6 +1767,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         clearHint()
         viewModelScope.launch {
             try {
+                awaitPendingTranscriptSave(conversationId)
                 val result = api.sendMessage(
                     conversationId = conversationId,
                     text = text,
@@ -1987,16 +2010,59 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Sequentially persists spoken voice turns and then the call summary for [conversationId].
+     * Tracked in [transcriptSaveJobs] so an immediate follow-up text turn or resumed voice call
+     * awaits completion before querying the backend for conversation history.
+     */
+    fun commitVoiceSession(
+        conversationId: String,
+        turns: List<Pair<Boolean, String>>,
+        durationSec: Int,
+        isVideo: Boolean,
+    ) {
+        if (turns.isEmpty() && durationSec <= 0) return
+        val previous = transcriptSaveJobs[conversationId]
+        lateinit var job: Job
+        job = viewModelScope.launch {
+            try {
+                previous?.join()
+                if (turns.isNotEmpty()) {
+                    val saved = api.saveTranscript(conversationId, turns)
+                    updateChat(conversationId) { it.copy(messages = it.messages + saved) }
+                }
+                if (durationSec > 0) {
+                    val savedResult = api.saveCallSummary(conversationId, durationSec, isVideo, turns)
+                    val appended = buildList {
+                        add(savedResult.summaryMessage)
+                        savedResult.followUpMessage?.let(::add)
+                    }
+                    updateChat(conversationId) { state ->
+                        val nextConv = if (!savedResult.title.isNullOrBlank()) state.conversation.copy(title = savedResult.title) else state.conversation
+                        state.copy(conversation = nextConv, messages = state.messages + appended)
+                    }
+                    // Refresh thread to pick up any server-backfilled translations on spoken assistant turns.
+                    runCatching { api.conversation(conversationId) }.onSuccess { cacheThread(it) }
+                }
+                refreshRecent()
+                loadMessagesOverview(silent = true)
+                refreshProfileStats()
+            } catch (e: ApiException) {
+                handleAuth(e)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+            } finally {
+                if (transcriptSaveJobs[conversationId] === job) {
+                    transcriptSaveJobs.remove(conversationId)
+                }
+            }
+        }
+        transcriptSaveJobs[conversationId] = job
+    }
+
     /** Persists turns spoken in a live voice session so they survive in history. */
     fun saveVoiceTurns(conversationId: String, turns: List<Pair<Boolean, String>>) {
-        if (turns.isEmpty()) return
-        launchSafely(silent = true) {
-            val saved = api.saveTranscript(conversationId, turns)
-            updateChat(conversationId) { it.copy(messages = it.messages + saved) }
-            refreshRecent()
-            loadMessagesOverview(silent = true)
-            refreshProfileStats()
-        }
+        commitVoiceSession(conversationId, turns = turns, durationSec = 0, isVideo = false)
     }
 
     /** Saves a call summary card with real coaching notes and reloads backfilled voice translations. */
@@ -2006,23 +2072,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         isVideo: Boolean,
         turns: List<Pair<Boolean, String>> = emptyList(),
     ) {
-        if (durationSec <= 0) return
-        launchSafely(silent = true) {
-            val savedResult = api.saveCallSummary(conversationId, durationSec, isVideo, turns)
-            val appended = buildList {
-                add(savedResult.summaryMessage)
-                savedResult.followUpMessage?.let(::add)
-            }
-            updateChat(conversationId) { state ->
-                val nextConv = if (!savedResult.title.isNullOrBlank()) state.conversation.copy(title = savedResult.title) else state.conversation
-                state.copy(conversation = nextConv, messages = state.messages + appended)
-            }
-            // Refresh thread to pick up any server-backfilled translations on spoken assistant turns.
-            runCatching { api.conversation(conversationId) }.onSuccess { cacheThread(it) }
-            refreshRecent()
-            loadMessagesOverview(silent = true)
-            refreshProfileStats()
-        }
+        commitVoiceSession(conversationId, turns = emptyList(), durationSec = durationSec, isVideo = isVideo)
     }
 
     /** Uploads & evaluates a pronunciation voice note inside an AI Friend Chat (`08 · Pronunciation`). */
@@ -2115,12 +2165,13 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun loadAiFriendIdeas(
         conversationId: String,
-        lastAssistantMessageId: String?,
+        lastMessageId: String?,
         tutorId: String,
         contextLabel: String?,
         lastLine: String?,
+        recentMessages: List<Pair<Boolean, String>> = emptyList(),
     ): CoachPrompts? {
-        val cacheKey = "$conversationId|${lastAssistantMessageId.orEmpty()}"
+        val cacheKey = "$conversationId|${lastMessageId ?: "empty"}"
         aiFriendIdeasCache[cacheKey]?.let { return it }
         return try {
             val prompts = api.coachPrompts(
@@ -2128,11 +2179,14 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
                 tutorId = tutorId,
                 contextLabel = contextLabel,
                 lastLine = lastLine,
+                recentMessages = recentMessages,
             )
-            if (prompts.answers.isNotEmpty() || prompts.followUps.isNotEmpty() || prompts.questions.isNotEmpty()) {
+            if (prompts.hasAny) {
                 aiFriendIdeasCache[cacheKey] = prompts
+                prompts
+            } else {
+                null
             }
-            prompts
         } catch (e: ApiException) {
             handleAuth(e)
             null
@@ -2365,12 +2419,13 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun loadPeerIdeas(
         conversationId: String,
-        lastIncomingMessageId: String?,
+        lastMessageId: String?,
         targetLanguage: String?,
         partnerName: String?,
         lastLine: String?,
+        recentMessages: List<Pair<Boolean, String>> = emptyList(),
     ): CoachPrompts? {
-        val cacheKey = "$conversationId|${lastIncomingMessageId.orEmpty()}"
+        val cacheKey = "$conversationId|${lastMessageId ?: "empty"}"
         peerIdeasCache[cacheKey]?.let { return it }
         return try {
             val prompts = api.coachPrompts(
@@ -2378,11 +2433,14 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
                 targetLanguage = targetLanguage,
                 partnerName = partnerName,
                 lastLine = lastLine,
+                recentMessages = recentMessages,
             )
-            if (prompts.answers.isNotEmpty() || prompts.followUps.isNotEmpty() || prompts.questions.isNotEmpty()) {
+            if (prompts.hasAny) {
                 peerIdeasCache[cacheKey] = prompts
+                prompts
+            } else {
+                null
             }
-            prompts
         } catch (e: ApiException) {
             handleAuth(e)
             null

@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -477,7 +476,6 @@ fun ZunoComposer(
             cursorBrush = SolidColor(ZunoColors.TextPrimary),
             visualTransformation = visualTransformation,
             keyboardOptions = LearnerKeyboard,
-            keyboardActions = KeyboardActions(onSend = { onSend() }),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = ZunoSpace.s12, vertical = ZunoSpace.s4)

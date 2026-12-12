@@ -865,14 +865,18 @@ fun ZunoApp(
                 ),
             )
             if (viewModel.agentState.value == AgentState.DISCONNECTED) {
-                viewModel.connect(
-                    sessionToken = authViewModel.sessionToken,
-                    onSessionExpired = authViewModel::signOut,
-                    conversationId = conversationId,
-                    language = threadLanguage,
-                    speakLastReply = speakLastReply,
-                    enableCamera = enableCamera,
-                )
+                zunoViewModel.withTranscriptSaved(conversationId) {
+                    if (voiceConversationId == conversationId && viewModel.agentState.value == AgentState.DISCONNECTED) {
+                        viewModel.connect(
+                            sessionToken = authViewModel.sessionToken,
+                            onSessionExpired = authViewModel::signOut,
+                            conversationId = conversationId,
+                            language = threadLanguage,
+                            speakLastReply = speakLastReply,
+                            enableCamera = enableCamera,
+                        )
+                    }
+                }
             }
         }
     }
@@ -894,17 +898,12 @@ fun ZunoApp(
             } else if (spoken.isEmpty() && !hasMessages) {
                 discardedVoice = conversationId
             } else {
-                if (spoken.isNotEmpty()) {
-                    zunoViewModel.saveVoiceTurns(conversationId, spoken)
-                }
-                if (durationSec > 0) {
-                    zunoViewModel.saveCallSummary(
-                        conversationId = conversationId,
-                        durationSec = durationSec,
-                        isVideo = wasVideo,
-                        turns = spoken,
-                    )
-                }
+                zunoViewModel.commitVoiceSession(
+                    conversationId = conversationId,
+                    turns = spoken,
+                    durationSec = durationSec,
+                    isVideo = wasVideo,
+                )
                 if (spoken.isNotEmpty() && durationSec >= 10) {
                     val durLabel = "%02d:%02d".format(durationSec / 60, durationSec % 60)
                     val callTutorName = resolveVoiceTutor(conversationId).displayName
@@ -1444,25 +1443,26 @@ fun ZunoApp(
     fun resumeConversationVoice(conversationId: String) {
         withMicrophoneOrFallback(onDeclined = { openChat(conversationId) }) {
             if (voiceConversationId != null) endVoice()
-            val captionsDefault = { kind: ConversationKind ->
-                kind == ConversationKind.Lesson || kind == ConversationKind.Roleplay
+            fun launchFor(conv: Conversation, messages: List<Message>) {
+                val isHomeFreeTalk = conv.kind == ConversationKind.FreeTalk &&
+                    conv.tutorId.isNullOrBlank() &&
+                    !conv.levelCheck
+                if (isHomeFreeTalk) voiceFromHome = conversationId
+                val captionsDefault = conv.kind == ConversationKind.Lesson || conv.kind == ConversationKind.Roleplay
+                startVoice(
+                    conversationId,
+                    enableCamera = !isHomeFreeTalk && shouldRestoreVideo(messages),
+                    initialCaptionsOn = captionsDefault,
+                    isAudioOnly = isHomeFreeTalk,
+                    tutorId = if (isHomeFreeTalk) null else conv.tutorId,
+                )
             }
             val cached = chats[conversationId]
             if (cached != null) {
-                startVoice(
-                    conversationId,
-                    enableCamera = shouldRestoreVideo(cached.messages),
-                    initialCaptionsOn = captionsDefault(cached.conversation.kind),
-                    tutorId = cached.conversation.tutorId,
-                )
+                launchFor(cached.conversation, cached.messages)
             } else {
                 zunoViewModel.openConversationThread(conversationId) { thread ->
-                    startVoice(
-                        conversationId,
-                        enableCamera = shouldRestoreVideo(thread.messages),
-                        initialCaptionsOn = captionsDefault(thread.conversation.kind),
-                        tutorId = thread.conversation.tutorId,
-                    )
+                    launchFor(thread.conversation, thread.messages)
                 }
             }
         }
@@ -2354,7 +2354,7 @@ fun ZunoApp(
                             when (session.kind) {
                                 RecentKind.Course -> resumeCourseVoice(session.id)
                                 RecentKind.Roleplay -> startRoleplayVoice(session.id)
-                                RecentKind.FreeTalk -> resumeConversationVoice(session.conversationId ?: session.id)
+                                RecentKind.FreeTalk -> openChat(session.conversationId ?: session.id)
                             }
                         },
                         onUpgrade = { navigate(ZunoRoute.Paywall) },
@@ -3050,9 +3050,12 @@ fun ZunoApp(
                     }
                     val status = voiceCallStatus(agentState, isMuted)
                     val recentTurns = if (inVoice) voiceMessages.drop(voiceMessageStart) else emptyList()
-                    val convKind = chats[screen.conversationId]?.conversation?.kind
+                    val voiceConv = chats[screen.conversationId]?.conversation
+                    val convKind = voiceConv?.kind
                     val callTutor = resolveVoiceTutor(screen.conversationId, screen.tutorId)
-                    val isHomeAudioCall = screen.isAudioOnly || voiceFromHome == screen.conversationId
+                    val isHomeAudioCall = screen.isAudioOnly ||
+                        voiceFromHome == screen.conversationId ||
+                        (voiceConv?.kind == ConversationKind.FreeTalk && voiceConv.tutorId.isNullOrBlank() && !voiceConv.levelCheck)
                     val lastFinalAgentTurn = recentTurns.lastOrNull { it.speaker == Speaker.AGENT && it.isFinal && it.text.isNotBlank() }
                     LaunchedEffect(inVoice, lastFinalAgentTurn?.id) {
                         val latest = lastFinalAgentTurn ?: return@LaunchedEffect

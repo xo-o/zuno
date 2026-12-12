@@ -301,7 +301,9 @@ type TokenRequest = {
 };
 
 const TOKEN_TTL = "6h";
-const VOICE_HISTORY_TURNS = 12;
+const VOICE_HISTORY_TURNS = 20;
+const VOICE_HISTORY_MAX_CHARS = 8000;
+const VOICE_TURN_MAX_CHARS = 600;
 
 app.post("/api/livekit/token", async (c) => {
   const session = await auth.api.getSession({ headers: c.req.raw.headers });
@@ -381,11 +383,23 @@ app.post("/api/livekit/token", async (c) => {
   const isAiFriend = context.kind === "freetalk" && Boolean(thread?.tutorId);
   const rawHistory = thread ? await listMessages(thread.id) : [];
   const history = rawHistory.filter((m) => m.kind !== "call_summary").slice(-VOICE_HISTORY_TURNS);
-  const transcript = history
-    .map((m) => {
-      const files = m.attachments.map(describeAttachment).join("\n");
-      return `${m.role === "user" ? "Learner" : "You"}: ${[files, m.text].filter(Boolean).join("\n")}`;
-    })
+  const historyMessages: Array<{ role: "user" | "assistant"; text: string }> = [];
+  let remainingChars = VOICE_HISTORY_MAX_CHARS;
+  for (let i = history.length - 1; i >= 0; i--) {
+    const m = history[i];
+    const files = m.attachments.map(describeAttachment).join("\n");
+    const combined = [files, m.text].filter(Boolean).join("\n").trim();
+    if (!combined) continue;
+    const clipped = combined.length > VOICE_TURN_MAX_CHARS ? `${combined.slice(0, VOICE_TURN_MAX_CHARS)}…` : combined;
+    if (clipped.length > remainingChars && historyMessages.length > 0) break;
+    historyMessages.unshift({
+      role: m.role === "user" ? "user" : "assistant",
+      text: clipped,
+    });
+    remainingChars -= clipped.length;
+  }
+  const transcript = historyMessages
+    .map((m) => `${m.role === "user" ? "Learner" : "You"}: ${m.text}`)
     .join("\n");
   const lastTurn = history.at(-1);
   const opening = body.speakLastReply && lastTurn?.role !== "user" ? lastTurn?.text : undefined;
@@ -486,7 +500,8 @@ app.post("/api/livekit/token", async (c) => {
       tutorVoice: effectiveTutor.voicePreset,
       handsFree: profile.handsFree,
       instructions,
-      resume: history.length > 0,
+      historyMessages,
+      resume: historyMessages.length > 0,
       opening,
     }),
   });

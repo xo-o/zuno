@@ -807,6 +807,7 @@ class ZunoApi(
         partnerName: String? = null,
         lastLine: String? = null,
         tutorId: String? = null,
+        recentMessages: List<Pair<Boolean, String>> = emptyList(),
     ): CoachPrompts {
         val body = JSONObject()
         mode?.takeIf { it.isNotBlank() }?.let { body.put("mode", it) }
@@ -815,6 +816,20 @@ class ZunoApi(
         contextLabel?.takeIf { it.isNotBlank() }?.let { body.put("contextLabel", it) }
         partnerName?.takeIf { it.isNotBlank() }?.let { body.put("partnerName", it) }
         lastLine?.takeIf { it.isNotBlank() }?.let { body.put("lastLine", it) }
+        if (recentMessages.isNotEmpty()) {
+            val array = JSONArray()
+            recentMessages.takeLast(10).forEach { (isUser, rawText) ->
+                val cleaned = rawText.trim().take(300)
+                if (cleaned.isNotEmpty()) {
+                    array.put(
+                        JSONObject()
+                            .put("role", if (isUser) "user" else "other")
+                            .put("text", cleaned),
+                    )
+                }
+            }
+            if (array.length() > 0) body.put("recentMessages", array)
+        }
         return send("POST", "/messages/coach-prompts", body).toCoachPrompts()
     }
 

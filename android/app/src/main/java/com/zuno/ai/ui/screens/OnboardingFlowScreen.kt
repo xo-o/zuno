@@ -33,7 +33,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -72,6 +71,7 @@ import com.zuno.ai.data.OnboardingCompleteResult
 import com.zuno.ai.data.OnboardingTurnResult
 import com.zuno.ai.data.CourseDetail
 import com.zuno.ai.data.CourseLesson
+import com.zuno.ai.ui.components.LearnerKeyboard
 import com.zuno.ai.ui.components.LessonStatus
 import com.zuno.ai.ui.components.ZunoAssistantBubble
 import com.zuno.ai.ui.components.ZunoButton
@@ -992,8 +992,7 @@ private fun OnboardingComposer(
             maxLines = 4,
             textStyle = ZunoType.BodyMedium.copy(color = ZunoColors.TextPrimary),
             cursorBrush = SolidColor(ZunoColors.TextPrimary),
-            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Send),
-            keyboardActions = KeyboardActions(onSend = { if (canSend) onSend() }),
+            keyboardOptions = LearnerKeyboard,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(end = ZunoSpace.s6)

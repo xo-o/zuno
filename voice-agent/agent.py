@@ -379,6 +379,7 @@ class ConversationalAgent(Agent):
         tutor_name: str = "Sofía",
         speaking_pace: str = "normal",
         tutor_instructions: str | None = None,
+        history_messages: list[dict[str, object]] | None = None,
         resume: bool = False,
         opening: str | None = None,
         silent_enter: bool = False,
@@ -445,7 +446,25 @@ class ConversationalAgent(Agent):
             if tutor_instructions
             else f"{base_intro}\n\n{guardrails}"
         )
-        super().__init__(instructions=instructions, tts=tts, stt=stt)
+        initial_chat_ctx: lk_llm.ChatContext | None = None
+        if isinstance(history_messages, list) and history_messages:
+            ctx = lk_llm.ChatContext()
+            added = 0
+            for item in history_messages:
+                if not isinstance(item, dict):
+                    continue
+                text = str(item.get("text") or "").strip()
+                if not text:
+                    continue
+                role = "user" if str(item.get("role") or "").lower() == "user" else "assistant"
+                ctx.add_message(role=role, content=text)
+                added += 1
+            if added > 0:
+                initial_chat_ctx = ctx
+        if initial_chat_ctx is not None:
+            super().__init__(instructions=instructions, chat_ctx=initial_chat_ctx, tts=tts, stt=stt)
+        else:
+            super().__init__(instructions=instructions, tts=tts, stt=stt)
 
     @property
     def default_spoken_lang(self) -> str:
@@ -519,9 +538,11 @@ class ConversationalAgent(Agent):
             if self.is_free_talk:
                 self.session.generate_reply(
                     instructions=(
-                        "The learner just switched to a live voice call in the middle of this Free Talk conversation. "
-                        "If their last message has not been answered yet, answer it naturally. Otherwise, continue "
-                        f"warmly from where you left off in {self.explanation_language_name} "
+                        "The learner is continuing this existing Free Talk conversation in a live voice call. "
+                        "Do NOT greet them like a brand-new session or re-introduce yourself. "
+                        "Remember the previous messages in this conversation: if their last message has not been answered yet, "
+                        "answer it naturally; otherwise briefly pick up right where you left off in "
+                        f"{self.explanation_language_name} "
                         f"(or {self.target_language_name} if they were actively speaking {self.target_language_name}) "
                         "in 1 short sentence."
                     )
@@ -529,9 +550,10 @@ class ConversationalAgent(Agent):
             else:
                 self.session.generate_reply(
                     instructions=(
-                        "The learner just switched to a live voice call in the middle of this conversation. "
-                        "If their last message has not been answered yet, answer it. Otherwise, continue "
-                        f"naturally from where the conversation left off in {self.target_language_name} "
+                        "The learner is continuing this existing conversation in a live voice call. "
+                        "Do NOT greet them like a brand-new session. "
+                        "Remember the previous messages: if their last message has not been answered yet, answer it; "
+                        f"otherwise continue naturally from where the conversation left off in {self.target_language_name} "
                         "(one short sentence, in your role)."
                     )
                 )
@@ -1124,6 +1146,7 @@ async def entrypoint(ctx: JobContext) -> None:
             tutor_name=tutor_name,
             speaking_pace=speaking_pace,
             tutor_instructions=tutor_instructions,
+            history_messages=meta.get("historyMessages") if isinstance(meta.get("historyMessages"), list) else None,
             resume=resume,
             opening=opening,
         )

@@ -618,13 +618,28 @@ fun ChatScreen(
                 }
             }
 
+            val hasChatHistory = remember(messages) {
+                messages.orEmpty().any { it.kind != "call_summary" && it.text.isNotBlank() }
+            }
+            val latestChatMsgId = messages?.lastOrNull { it.kind != "call_summary" && it.text.isNotBlank() }?.id
+            LaunchedEffect(latestChatMsgId) {
+                ideasCardOpen = false
+            }
+            var wasLoadingIdeas by remember { mutableStateOf(false) }
+            LaunchedEffect(aiFriendIdeasLoading, aiFriendIdeas) {
+                if (wasLoadingIdeas && !aiFriendIdeasLoading && aiFriendIdeas?.hasAny != true) {
+                    ideasCardOpen = false
+                }
+                wasLoadingIdeas = aiFriendIdeasLoading
+            }
             if (isAiFriendChat && !isRecordingVoiceNote && ideasCardOpen && pendingText == null) {
                 val prompts = aiFriendIdeas
-                if (prompts != null && (prompts.answers.isNotEmpty() || prompts.followUps.isNotEmpty() || prompts.questions.isNotEmpty())) {
+                if (prompts != null && prompts.hasAny) {
                     ZunoTabbedCoachCard(
                         prompts = prompts,
                         onSpeakPhrase = onListen,
                         defaultTab = 0,
+                        firstTabLabel = if (!hasChatHistory) stringResource(R.string.call_coach_greetings) else null,
                         onSelectPhrase = { phrase ->
                             composerDraft = phrase
                             onDraftChanged(phrase)

@@ -1228,6 +1228,12 @@ internal fun ChatRouteHost(
     }
     val lastAssistantMsg = chat?.messages?.lastOrNull { !it.isUser && it.kind != "call_summary" }
     val lastAssistantText = lastAssistantMsg?.text
+    val recentIdeaMessages = remember(chat?.messages) {
+        chat?.messages.orEmpty()
+            .filter { it.kind != "call_summary" && it.text.isNotBlank() }
+            .takeLast(10)
+    }
+    val lastIdeaMsgId = recentIdeaMessages.lastOrNull()?.id
     val chatLangLevelLabel = "$targetLanguageName ${profile?.level ?: "B1"}"
 
     LaunchedEffect(conversationId) {
@@ -1239,8 +1245,8 @@ internal fun ChatRouteHost(
     var wordLookup by remember(conversationId) { mutableStateOf<ActiveWordLookupUi?>(null) }
     var translatingMessageIds by remember(conversationId) { mutableStateOf<Set<String>>(emptySet()) }
     var explainSheet by remember(conversationId) { mutableStateOf<AiFriendExplainUiState?>(null) }
-    var ideasPrompts by remember(conversationId, lastAssistantMsg?.id) { mutableStateOf<CoachPrompts?>(null) }
-    var ideasLoading by remember(conversationId, lastAssistantMsg?.id) { mutableStateOf(false) }
+    var ideasPrompts by remember(conversationId, lastIdeaMsgId) { mutableStateOf<CoachPrompts?>(null) }
+    var ideasLoading by remember(conversationId, lastIdeaMsgId) { mutableStateOf(false) }
 
     val voiceNoteRecorder = remember(localizedContext) { VoiceNoteRecorder(localizedContext) }
     val isRecording by voiceNoteRecorder.isRecording.collectAsStateWithLifecycle()
@@ -1354,7 +1360,7 @@ internal fun ChatRouteHost(
                     zunoViewModel.ensureConversationPersisted(conversationId) {
                         val kind = chat?.conversation?.kind
                         onStartVoice(
-                            kind == ConversationKind.Lesson || kind == ConversationKind.Roleplay || isHomeFreeTalk,
+                            kind == ConversationKind.Lesson || kind == ConversationKind.Roleplay,
                             isHomeFreeTalk,
                             if (isHomeFreeTalk) null else chatTutor.id,
                         )
@@ -1503,10 +1509,11 @@ internal fun ChatRouteHost(
                 scope.launch {
                     val loaded = zunoViewModel.loadAiFriendIdeas(
                         conversationId = conversationId,
-                        lastAssistantMessageId = lastAssistantMsg?.id,
+                        lastMessageId = lastIdeaMsgId,
                         tutorId = chatTutor.id,
                         contextLabel = conversation?.title,
                         lastLine = lastAssistantText,
+                        recentMessages = recentIdeaMessages.map { it.isUser to it.text },
                     )
                     ideasPrompts = loaded
                     ideasLoading = false
@@ -1568,10 +1575,16 @@ internal fun PeerChatRouteContainer(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val lastIncomingMsg = thread?.messages?.lastOrNull { !it.isMine && it.kind == "text" && it.text.isNotBlank() }
+    val recentPeerMessages = remember(thread?.messages) {
+        thread?.messages.orEmpty()
+            .filter { it.kind != "call_summary" && it.text.isNotBlank() }
+            .takeLast(10)
+    }
+    val lastPeerMsgId = recentPeerMessages.lastOrNull()?.id
+    val lastIncomingMsg = recentPeerMessages.lastOrNull { !it.isMine }
     var translatingIds by remember(peerConversationId) { mutableStateOf<Set<String>>(emptySet()) }
-    var peerIdeas by remember(peerConversationId, lastIncomingMsg?.id) { mutableStateOf<CoachPrompts?>(null) }
-    var peerIdeasLoading by remember(peerConversationId, lastIncomingMsg?.id) { mutableStateOf(false) }
+    var peerIdeas by remember(peerConversationId, lastPeerMsgId) { mutableStateOf<CoachPrompts?>(null) }
+    var peerIdeasLoading by remember(peerConversationId, lastPeerMsgId) { mutableStateOf(false) }
 
     val peerVoiceRecorder = remember(localizedContext) { VoiceNoteRecorder(localizedContext) }
     val peerIsRecording by peerVoiceRecorder.isRecording.collectAsStateWithLifecycle()
@@ -1654,10 +1667,11 @@ internal fun PeerChatRouteContainer(
                 scope.launch {
                     val loaded = zunoViewModel.loadPeerIdeas(
                         conversationId = peerConversationId,
-                        lastIncomingMessageId = lastIncomingMsg?.id,
+                        lastMessageId = lastPeerMsgId,
                         targetLanguage = thread?.conversation?.language ?: language.code,
                         partnerName = thread?.partner?.name,
                         lastLine = lastIncomingMsg?.text,
+                        recentMessages = recentPeerMessages.map { it.isMine to it.text },
                     )
                     peerIdeas = loaded
                     peerIdeasLoading = false

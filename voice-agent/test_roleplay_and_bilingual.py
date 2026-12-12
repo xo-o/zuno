@@ -466,6 +466,40 @@ class ElevenLabsAndRoleplayTest(unittest.TestCase):
         self.assertEqual(events[0]["modality"], "written")
         self.assertEqual(events[0]["text"], "How do I ask for the check?")
 
+    def test_conversational_agent_hydrates_chat_ctx_on_resume(self):
+        from agent import ConversationalAgent
+
+        agent = ConversationalAgent(
+            language="es",
+            target_language_name="Spanish",
+            native_language="en",
+            native_language_name="English",
+            level="B1",
+            conversation_kind="freetalk",
+            is_ai_friend=False,
+            teach_in_target=False,
+            tutor_id="zuno",
+            tutor_name="Zuno",
+            resume=True,
+            history_messages=[
+                {"role": "user", "text": "How do I order coffee in Madrid?"},
+                {"role": "assistant", "text": "Say 'Un café con leche, por favor.'"},
+                {"role": "user", "text": ""},
+            ],
+        )
+        msgs = [
+            (m.role, m.text_content)
+            for m in agent.chat_ctx.items
+            if getattr(m, "role", None) in ("user", "assistant")
+        ]
+        self.assertEqual(
+            msgs,
+            [
+                ("user", "How do I order coffee in Madrid?"),
+                ("assistant", "Say 'Un café con leche, por favor.'"),
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

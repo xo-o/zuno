@@ -48,7 +48,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.zuno.ai.ui.theme.zunoGlassOverlay
@@ -1225,9 +1224,6 @@ fun LessonInlineComposer(
             maxLines = 3,
             interactionSource = interactionSource,
             keyboardOptions = LearnerKeyboard,
-            keyboardActions = KeyboardActions(
-                onSend = { if (canSend) onSend() },
-            ),
             modifier = Modifier
                 .weight(1f)
                 .focusRequester(focusRequester),

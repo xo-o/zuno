@@ -358,13 +358,28 @@ fun PeerChatScreen(
             }
 
             // `PC-02 · 2 & 3`: On-request Coach Ideas loading / tabbed card above composer
+            val hasPeerHistory = remember(thread?.messages) {
+                thread?.messages.orEmpty().any { it.kind != "call_summary" && it.text.isNotBlank() }
+            }
+            val latestPeerMsgId = thread?.messages?.lastOrNull { it.kind != "call_summary" && it.text.isNotBlank() }?.id
+            LaunchedEffect(latestPeerMsgId) {
+                ideasCardOpen = false
+            }
+            var wasLoadingPeerIdeas by remember { mutableStateOf(false) }
+            LaunchedEffect(peerIdeasLoading, peerIdeas) {
+                if (wasLoadingPeerIdeas && !peerIdeasLoading && peerIdeas?.hasAny != true) {
+                    ideasCardOpen = false
+                }
+                wasLoadingPeerIdeas = peerIdeasLoading
+            }
             if (!isRecordingVoiceNote && ideasCardOpen) {
                 val prompts = peerIdeas
-                if (prompts != null && (prompts.answers.isNotEmpty() || prompts.followUps.isNotEmpty() || prompts.questions.isNotEmpty())) {
+                if (prompts != null && prompts.hasAny) {
                     ZunoTabbedCoachCard(
                         prompts = prompts,
                         onSpeakPhrase = onListen,
                         defaultTab = 0,
+                        firstTabLabel = if (!hasPeerHistory) stringResource(R.string.call_coach_greetings) else null,
                         onSelectPhrase = { phrase ->
                             draft = phrase
                             ideasCardOpen = false

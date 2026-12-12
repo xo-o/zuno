@@ -2119,7 +2119,10 @@ data class CoachPrompts(
     val answers: List<CoachPromptItem> = emptyList(),
     val followUps: List<CoachPromptItem> = emptyList(),
     val questions: List<CoachPromptItem> = emptyList(),
-)
+) {
+    val hasAny: Boolean
+        get() = answers.isNotEmpty() || followUps.isNotEmpty() || questions.isNotEmpty()
+}
 
 internal fun JSONObject.toPeerLearner() = PeerLearner(
     id = getString("id"),

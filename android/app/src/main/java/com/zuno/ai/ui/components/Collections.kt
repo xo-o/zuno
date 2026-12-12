@@ -364,5 +364,5 @@ fun ZunoLoadState(error: String?, onRetry: () -> Unit, modifier: Modifier = Modi
     }
 }
 
-/** Keyboard options for target-language input: no autocorrect, so mistakes stay visible to the tutor. */
-val LearnerKeyboard = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Send)
+/** Keyboard options for target-language chat input: no autocorrect, and Enter inserts a newline. */
+val LearnerKeyboard = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Default)

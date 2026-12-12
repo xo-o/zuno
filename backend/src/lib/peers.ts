@@ -1310,7 +1310,12 @@ const EMPTY_COACH_PROMPTS = {
   questions: [] as Array<{ phrase: string; translation: string }>,
 };
 
-export async function generateCoachPrompts(params: {
+export interface CoachPromptTurn {
+  role: "user" | "other";
+  text: string;
+}
+
+export interface GenerateCoachPromptsParams {
   mode?: "freetalk" | "peer" | "ai_friend";
   targetLanguage: string;
   nativeLanguage: string;
@@ -1320,49 +1325,116 @@ export async function generateCoachPrompts(params: {
   contextLabel?: string;
   partnerName?: string | null;
   lastLine?: string | null;
-}) {
+  recentMessages?: CoachPromptTurn[];
+}
+
+export type CoachPromptTurnState = "empty" | "user_last" | "other_last";
+
+/** Builds the system + user prompt for live coaching cards, adapting to 0-message, user-last, and multi-turn history. */
+export function buildCoachPromptsPrompt(params: GenerateCoachPromptsParams): {
+  turnState: CoachPromptTurnState;
+  system: string;
+  contents: string;
+} {
   const target = languageName(params.targetLanguage as LanguageCode);
   const native = languageName(params.nativeLanguage as any) || "English";
   const resolvedMode = params.mode ?? (params.partnerName ? "peer" : "freetalk");
   const isHomeFreeTalk = resolvedMode === "freetalk" && !params.partnerName;
   const isAiFriend = resolvedMode === "ai_friend";
+  const otherLabel = params.partnerName?.trim() || params.tutorName?.trim() || (isAiFriend ? "Sofía" : "Partner");
+
+  const cleanedHistory: CoachPromptTurn[] = (params.recentMessages ?? [])
+    .map((m) => ({ role: m.role, text: m.text.trim() }))
+    .filter((m) => m.text.length > 0)
+    .slice(-10);
+
+  const fallbackLastLine = params.lastLine?.trim() || "";
+  const effectiveHistory: CoachPromptTurn[] =
+    cleanedHistory.length > 0
+      ? cleanedHistory
+      : fallbackLastLine
+        ? [{ role: "other", text: fallbackLastLine }]
+        : [];
+
+  const lastTurn = effectiveHistory.at(-1);
+  const turnState: CoachPromptTurnState = !lastTurn
+    ? "empty"
+    : lastTurn.role === "user"
+      ? "user_last"
+      : "other_last";
+
+  let system: string;
+  if (isHomeFreeTalk) {
+    system = [
+      `You generate live Free Talk coaching cards for a ${native} speaker learning ${target} (CEFR ${params.level}).`,
+      `In Free Talk, the learner chats freely in ${native} or ${target}, asks how to say or pronounce ${target} words, and tries out ${target} phrases.`,
+      `Return 2 concise, natural ${target} phrases (suited to ${params.level}) for each tab so tapping a card lets them hear and practice authentic ${target} pronunciation:`,
+      `"answers": 2 natural ${target} expressions they can try saying right now;`,
+      `"followUps": 2 fun everyday topic starters in ${target} (travel, food, hobbies, culture);`,
+      `"questions": 2 practical ${target} phrases for asking how to pronounce/say something or slowing down.`,
+      `Every "translation" must be a crisp ${native} translation.`,
+    ].join(" ");
+  } else {
+    const partnerDesc = isAiFriend
+      ? `their AI Friend ${otherLabel}${params.tutorSubtitle ? ` (${params.tutorSubtitle})` : ""}`
+      : `their language partner ${otherLabel}`;
+
+    const tabGuidance =
+      turnState === "empty"
+        ? [
+            `No messages have been exchanged yet — the learner is sending the very first message.`,
+            `"answers": 2 warm, natural ${target} greetings / hello openers addressed to ${otherLabel} (do NOT assume ${otherLabel} already asked anything);`,
+            `"followUps": 2 friendly ${target} icebreakers or casual topic openers suited to CEFR ${params.level};`,
+            `"questions": 2 easy, friendly ${target} first questions to ask ${otherLabel} to start the chat.`,
+          ]
+        : turnState === "user_last"
+          ? [
+              `The learner sent the most recent message and ${otherLabel} has not replied yet. Base every suggestion on the chat history so far, and NEVER generate replies answering the learner's own message or re-answering an older message from ${otherLabel}.`,
+              `"answers": 2 natural ${target} ways for the learner to add detail or elaborate on what they just said;`,
+              `"followUps": 2 natural ${target} ways to keep the thought going or suggest a quick topic;`,
+              `"questions": 2 natural ${target} questions the learner can ask ${otherLabel} to invite a response.`,
+            ]
+          : [
+              `${otherLabel} sent the most recent message. Read the full recent chat history carefully so your suggestions fit short or referential replies accurately.`,
+              `"answers": 2 direct, natural ${target} replies responding directly to ${otherLabel}'s latest message in context;`,
+              `"followUps": 2 natural ${target} ways to keep the conversation flowing on the current topic;`,
+              `"questions": 2 natural ${target} questions to ask ${otherLabel} back based on the chat history.`,
+            ];
+
+    system = [
+      `You generate live target-language coaching prompts for a ${native} speaker chatting with ${partnerDesc} in ${target} at CEFR ${params.level}.`,
+      `Return 2 concise, natural ${target} phrases strictly calibrated to CEFR ${params.level} for each tab:`,
+      ...tabGuidance,
+      `Every "translation" must be a crisp ${native} translation.`,
+    ].join(" ");
+  }
+
+  const transcriptLines = effectiveHistory.map(
+    (m) => `${m.role === "user" ? "Learner" : otherLabel}: ${m.text}`,
+  );
+  const contents = [
+    params.contextLabel ? `Context: ${params.contextLabel}` : "",
+    params.partnerName
+      ? `Speaking with: ${params.partnerName}`
+      : isAiFriend
+        ? `Speaking with: ${otherLabel} (AI Friend — ${target} conversation)`
+        : `Speaking with: ${otherLabel} (AI Personal Coach — Free Talk)`,
+    transcriptLines.length > 0
+      ? `Recent chat history (oldest to newest):\n${transcriptLines.join("\n")}`
+      : "Recent chat history: (none — conversation has not started yet)",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  return { turnState, system, contents };
+}
+
+export async function generateCoachPrompts(params: GenerateCoachPromptsParams) {
+  const { system, contents } = buildCoachPromptsPrompt(params);
   try {
     return await generateJson({
-      system: isAiFriend
-        ? [
-            `You generate live target-language coaching prompts for a ${native} speaker chatting with their AI Friend ${params.tutorName || "Sofía"}${params.tutorSubtitle ? ` (${params.tutorSubtitle})` : ""} in ${target} at CEFR ${params.level}.`,
-            `Return 2 concise, natural ${target} phrases strictly calibrated to CEFR ${params.level} for each tab:`,
-            `"answers": 2 direct, natural ${target} replies responding to the AI Friend's last line (or warm opening replies if none yet);`,
-            `"followUps": 2 natural ${target} ways to keep the conversation flowing on this topic;`,
-            `"questions": 2 natural ${target} questions to ask ${params.tutorName || "the AI Friend"} back (or politely ask to repeat/slow down if A1/A2).`,
-            `Every "translation" must be a crisp ${native} translation.`,
-          ].join(" ")
-        : isHomeFreeTalk
-          ? [
-              `You generate live Free Talk coaching cards for a ${native} speaker learning ${target} (CEFR ${params.level}).`,
-              `In Free Talk, the learner chats freely in ${native} or ${target}, asks how to say or pronounce ${target} words, and tries out ${target} phrases.`,
-              `Return 2 concise, natural ${target} phrases (suited to ${params.level}) for each tab so tapping a card lets them hear and practice authentic ${target} pronunciation:`,
-              `"answers": 2 natural ${target} expressions they can try saying right now;`,
-              `"followUps": 2 fun everyday topic starters in ${target} (travel, food, hobbies, culture);`,
-              `"questions": 2 practical ${target} phrases for asking how to pronounce/say something or slowing down.`,
-              `Every "translation" must be a crisp ${native} translation.`,
-            ].join(" ")
-          : [
-              `You generate live conversation coaching prompts for a learner speaking ${target} (CEFR ${params.level}).`,
-              `Return 2 concise, natural ${target} phrases for each tab: "answers" (ways to respond), "followUps" (natural follow-up lines), and "questions" (questions to ask the other speaker).`,
-              `Every "translation" must be a crisp ${native} translation.`,
-            ].join(" "),
-      contents: [
-        params.contextLabel ? `Context: ${params.contextLabel}` : "",
-        params.partnerName
-          ? `Speaking with: ${params.partnerName}`
-          : isAiFriend
-            ? `Speaking with: ${params.tutorName || "Sofía"} (AI Friend — ${target} conversation)`
-            : `Speaking with: ${params.tutorName || "Sofía"} (AI Personal Coach — Free Talk)`,
-        params.lastLine ? `Last line heard: "${params.lastLine}"` : "",
-      ]
-        .filter(Boolean)
-        .join("\n"),
+      system,
+      contents,
       schema: coachPromptsSchema,
       temperature: 0.6,
       timeoutMs: 8_000,
