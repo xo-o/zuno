@@ -844,7 +844,6 @@
 
     <!-- Notifications -->
     <string name="notifications_title">Notificaciones</string>
-    <string name="notifications_settings_desc">Ajustes de notificaciones</string>
     <string name="notifications_filter_all">Todas</string>
     <string name="notifications_filter_messages">Mensajes</string>
     <string name="notifications_filter_updates">Actualizaciones</string>

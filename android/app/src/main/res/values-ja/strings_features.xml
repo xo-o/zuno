@@ -821,7 +821,6 @@
 
     <!-- System Notifications (`5a`, `5b`) -->
     <string name="notifications_title">通知</string>
-    <string name="notifications_settings_desc">通知設定</string>
     <string name="notifications_filter_all">すべて</string>
     <string name="notifications_filter_messages">メッセージ</string>
     <string name="notifications_filter_updates">アップデート</string>

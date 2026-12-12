@@ -817,7 +817,6 @@
     <string name="update_required_title">Update erforderlich</string>
     <string name="update_required_body">Deine App-Version (%1$s) wird nicht mehr unterstützt. Aktualisiere auf ZunoAI %2$s, um weiter zu üben.</string>
     <string name="notifications_title">Benachrichtigungen</string>
-    <string name="notifications_settings_desc">Benachrichtigungseinstellungen</string>
     <string name="notifications_filter_all">Alle</string>
     <string name="notifications_filter_messages">Nachrichten</string>
     <string name="notifications_filter_updates">Updates</string>

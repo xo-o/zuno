@@ -93,9 +93,6 @@ fun NotificationsScreen(
         ZunoBackTitleTopBar(
             title = stringResource(R.string.notifications_title),
             onBack = onBack,
-            trailingIcon = R.drawable.zuno_ic_t_settings,
-            trailingDescription = stringResource(R.string.notifications_settings_desc),
-            onTrailing = onOpenNotificationSettings,
         )
 
         // Filter Tag Pills row (`All`, `Messages`, `Updates`, `Announcements`)

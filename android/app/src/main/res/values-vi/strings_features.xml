@@ -824,7 +824,6 @@
 
     <!-- System Notifications (`5a`, `5b`) -->
     <string name="notifications_title">Thông báo</string>
-    <string name="notifications_settings_desc">Cài đặt thông báo</string>
     <string name="notifications_filter_all">Tất cả</string>
     <string name="notifications_filter_messages">Tin nhắn</string>
     <string name="notifications_filter_updates">Cập nhật</string>

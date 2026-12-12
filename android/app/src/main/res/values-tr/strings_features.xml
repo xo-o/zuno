@@ -824,7 +824,6 @@
 
     <!-- System Notifications (`5a`, `5b`) -->
     <string name="notifications_title">Bildirimler</string>
-    <string name="notifications_settings_desc">Bildirim ayarları</string>
     <string name="notifications_filter_all">Tümü</string>
     <string name="notifications_filter_messages">Mesajlar</string>
     <string name="notifications_filter_updates">Güncellemeler</string>

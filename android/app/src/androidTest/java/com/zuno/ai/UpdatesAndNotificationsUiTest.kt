@@ -239,6 +239,7 @@ class UpdatesAndNotificationsUiTest {
         assertEquals("msg-1", clickedId)
         rule.onNodeWithText("Announcements").performClick()
         rule.onNodeWithText("You’re all caught up").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Notification settings").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Notification settings").assertDoesNotExist()
+        rule.onNodeWithText("Notification settings").assertIsDisplayed()
     }
 }

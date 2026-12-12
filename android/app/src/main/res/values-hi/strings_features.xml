@@ -824,7 +824,6 @@
 
     <!-- System Notifications (`5a`, `5b`) -->
     <string name="notifications_title">सूचनाएँ</string>
-    <string name="notifications_settings_desc">सूचना सेटिंग्स</string>
     <string name="notifications_filter_all">सभी</string>
     <string name="notifications_filter_messages">संदेश</string>
     <string name="notifications_filter_updates">अपडेट्स</string>

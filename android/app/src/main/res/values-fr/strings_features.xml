@@ -817,7 +817,6 @@
     <string name="update_required_title">Mise à jour requise</string>
     <string name="update_required_body">Votre version de l’application (%1$s) n’est plus prise en charge. Mettez à jour vers ZunoAI %2$s pour continuer à pratiquer.</string>
     <string name="notifications_title">Notifications</string>
-    <string name="notifications_settings_desc">Paramètres de notification</string>
     <string name="notifications_filter_all">Toutes</string>
     <string name="notifications_filter_messages">Messages</string>
     <string name="notifications_filter_updates">Mises à jour</string>

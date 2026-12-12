@@ -830,7 +830,6 @@
 
     <!-- System Notifications (`5a`, `5b`) -->
     <string name="notifications_title">Уведомления</string>
-    <string name="notifications_settings_desc">Настройки уведомлений</string>
     <string name="notifications_filter_all">Все</string>
     <string name="notifications_filter_messages">Сообщения</string>
     <string name="notifications_filter_updates">Обновления</string>

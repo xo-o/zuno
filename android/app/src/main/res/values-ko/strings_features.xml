@@ -824,7 +824,6 @@
 
     <!-- System Notifications (`5a`, `5b`) -->
     <string name="notifications_title">알림</string>
-    <string name="notifications_settings_desc">알림 설정</string>
     <string name="notifications_filter_all">전체</string>
     <string name="notifications_filter_messages">메시지</string>
     <string name="notifications_filter_updates">업데이트</string>

@@ -836,7 +836,6 @@
 
     <!-- System Notifications (`5a`, `5b`) -->
     <string name="notifications_title">الإشعارات</string>
-    <string name="notifications_settings_desc">إعدادات الإشعارات</string>
     <string name="notifications_filter_all">الكل</string>
     <string name="notifications_filter_messages">الرسائل</string>
     <string name="notifications_filter_updates">التحديثات</string>

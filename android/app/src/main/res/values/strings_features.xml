@@ -824,7 +824,6 @@
 
     <!-- System Notifications (`5a`, `5b`) -->
     <string name="notifications_title">Notifications</string>
-    <string name="notifications_settings_desc">Notification settings</string>
     <string name="notifications_filter_all">All</string>
     <string name="notifications_filter_messages">Messages</string>
     <string name="notifications_filter_updates">Updates</string>

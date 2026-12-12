@@ -819,7 +819,6 @@
     <string name="update_required_title">Wymagana aktualizacja</string>
     <string name="update_required_body">Twoja wersja aplikacji (%1$s) nie jest już obsługiwana. Zaktualizuj do ZunoAI %2$s, aby kontynuować naukę.</string>
     <string name="notifications_title">Powiadomienia</string>
-    <string name="notifications_settings_desc">Ustawienia powiadomień</string>
     <string name="notifications_filter_all">Wszystkie</string>
     <string name="notifications_filter_messages">Wiadomości</string>
     <string name="notifications_filter_updates">Aktualizacje</string>

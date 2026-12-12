@@ -821,7 +821,6 @@
 
     <!-- System Notifications (`5a`, `5b`) -->
     <string name="notifications_title">Notifikasi</string>
-    <string name="notifications_settings_desc">Pengaturan notifikasi</string>
     <string name="notifications_filter_all">Semua</string>
     <string name="notifications_filter_messages">Pesan</string>
     <string name="notifications_filter_updates">Pembaruan</string>
