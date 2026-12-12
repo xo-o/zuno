@@ -21,6 +21,7 @@ export const ANDROID_STORE_URL =
   "https://play.google.com/store/apps/details?id=com.zuno.ai";
 
 const RELEASE_DATES_ISO: Record<string, string> = {
+  "1.0.18": "2026-12-11",
   "1.0.17": "2026-12-11",
   "1.0.16": "2026-12-11",
   "1.0.15": "2026-12-11",
@@ -72,6 +73,33 @@ export function localizeReleaseEntry(entry: AppReleaseEntry, lang?: string | nul
  * (see `.agents/skills/publish-android-release/SKILL.md`).
  */
 export const ANDROID_RELEASES: readonly AppReleaseEntry[] = [
+  {
+    version: "1.0.18",
+    versionCode: 20,
+    dateLabel: "Dec 11, 2026",
+    summary:
+      "Redesigned interactive Topic lessons guided by ZunoAI, smarter app-switch pause & replay, and cleaner discovery.",
+    highlights: [
+      {
+        category: "new",
+        title: "Redesigned Topic sessions",
+        description:
+          "Clearer step-by-step speaking, listening, and writing prompts led by ZunoAI so you always know what to do next.",
+      },
+      {
+        category: "improved",
+        title: "Smart pause & replay on app switch",
+        description:
+          "Switching apps mid-lesson pauses automatically, and tapping Continue replays the current phrase so you never lose your place.",
+      },
+      {
+        category: "improved",
+        title: "Streamlined Topics & Roleplays browse",
+        description:
+          "Cleaner full-width search and refined lesson detail cards for faster navigation.",
+      },
+    ],
+  },
   {
     version: "1.0.17",
     versionCode: 19,

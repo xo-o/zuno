@@ -124,6 +124,29 @@ object AppReleaseCatalog {
             version = currentVersionName,
             versionCode = currentVersionCode,
             dateLabel = "Dec 11, 2026",
+            summary = "Redesigned interactive Topic lessons guided by ZunoAI, smarter app-switch pause & replay, and cleaner discovery.",
+            highlights = listOf(
+                AppReleaseHighlight(
+                    category = ReleaseHighlightCategory.New,
+                    title = "Redesigned Topic sessions",
+                    description = "Clearer step-by-step speaking, listening, and writing prompts led by ZunoAI so you always know what to do next.",
+                ),
+                AppReleaseHighlight(
+                    category = ReleaseHighlightCategory.Improved,
+                    title = "Smart pause & replay on app switch",
+                    description = "Switching apps mid-lesson pauses automatically, and tapping Continue replays the current phrase so you never lose your place.",
+                ),
+                AppReleaseHighlight(
+                    category = ReleaseHighlightCategory.Improved,
+                    title = "Streamlined Topics & Roleplays browse",
+                    description = "Cleaner full-width search and refined lesson detail cards for faster navigation.",
+                ),
+            ),
+        ),
+        AppReleaseNote(
+            version = "1.0.17",
+            versionCode = 19,
+            dateLabel = "Dec 11, 2026",
             summary = "9 new global UI languages including Chinese & Arabic (with full RTL layout), plus rock-solid app language persistence.",
             highlights = listOf(
                 AppReleaseHighlight(

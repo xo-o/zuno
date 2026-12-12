@@ -54,7 +54,7 @@ test("GET /version localizes release notes via ?lang= and Accept-Language across
     releases: Array<{ version: string; summary: string; dateLabel: string }>;
   };
   assert.notEqual(bodyEs.summary, ANDROID_RELEASES[0].summary);
-  assert.ok(bodyEs.summary.includes("idiomas"));
+  assert.ok(bodyEs.summary.includes("ZunoAI"));
   assert.notEqual(bodyEs.highlights[0].title, ANDROID_RELEASES[0].highlights[0].title);
 
   // Accept-Language header fallback
@@ -63,7 +63,7 @@ test("GET /version localizes release notes via ?lang= and Accept-Language across
   });
   assert.equal(resJa.status, 200);
   const bodyJa = (await resJa.json()) as { summary: string; releasedAtLabel: string };
-  assert.ok(bodyJa.summary.includes("中国語"));
+  assert.ok(bodyJa.summary.includes("ZunoAI"));
   assert.ok(bodyJa.releasedAtLabel.includes("2026"));
 
   // Every release has localized non-empty copy across all 17 UI locales

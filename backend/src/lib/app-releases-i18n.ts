@@ -15,6 +15,344 @@ type NonEnLocale = Exclude<UiLocale, "en">;
  * (English lives directly in `ANDROID_RELEASES`).
  */
 export const RELEASE_TRANSLATIONS: Record<string, Record<NonEnLocale, LocalizedReleaseCopy>> = {
+  "1.0.18": {
+    es: {
+      summary:
+        "Lecciones de temas interactivas rediseñadas guiadas por ZunoAI, pausa y repetición inteligente al cambiar de app y exploración más limpia.",
+      highlights: [
+        {
+          title: "Sesiones de temas rediseñadas",
+          description:
+            "Indicaciones paso a paso más claras para hablar, escuchar y escribir guiadas por ZunoAI para que siempre sepas qué hacer.",
+        },
+        {
+          title: "Pausa y repetición inteligente al cambiar de app",
+          description:
+            "Cambiar de app en mitad de una lección la pausa automáticamente, y al tocar Continuar se repite la frase actual.",
+        },
+        {
+          title: "Exploración simplificada de Temas y Juegos de rol",
+          description:
+            "Búsqueda más limpia a ancho completo y tarjetas de detalle de lección renovadas para navegar más rápido.",
+        },
+      ],
+    },
+    fr: {
+      summary:
+        "Leçons thématiques interactives repensées et guidées par ZunoAI, pause et réécoute intelligentes au changement d’app, et découverte plus épurée.",
+      highlights: [
+        {
+          title: "Sessions thématiques repensées",
+          description:
+            "Des consignes étape par étape plus claires pour parler, écouter et écrire avec ZunoAI afin de toujours savoir quoi faire.",
+        },
+        {
+          title: "Pause et réécoute intelligentes",
+          description:
+            "Quitter l’application en pleine leçon met automatiquement en pause, et Continuer rejoue la phrase en cours.",
+        },
+        {
+          title: "Navigation simplifiée dans Thèmes et Jeux de rôle",
+          description:
+            "Barre de recherche pleine largeur plus nette et cartes de leçons affinées pour naviguer plus vite.",
+        },
+      ],
+    },
+    de: {
+      summary:
+        "Neu gestaltete interaktive Themenlektionen mit ZunoAI, intelligentes Pausieren & Wiederholen beim App-Wechsel und übersichtlicheres Entdecken.",
+      highlights: [
+        {
+          title: "Neu gestaltete Themensitzungen",
+          description:
+            "Klarere Schritt-für-Schritt-Anweisungen zum Sprechen, Hören und Schreiben mit ZunoAI, damit du immer weißt, was als Nächstes kommt.",
+        },
+        {
+          title: "Intelligente Pause & Wiederholung beim App-Wechsel",
+          description:
+            "Beim Wechseln der App pausiert die Lektion automatisch, und ein Tipp auf Weiter spielt den aktuellen Satz erneut ab.",
+        },
+        {
+          title: "Übersichtlicheres Stöbern in Themen & Rollenspielen",
+          description:
+            "Klare Suche über die volle Breite und verfeinerte Lektionskarten für schnellere Navigation.",
+        },
+      ],
+    },
+    it: {
+      summary:
+        "Lezioni interattive sui temi riprogettate con ZunoAI, pausa e riascolto intelligenti al cambio app e ricerca più pulita.",
+      highlights: [
+        {
+          title: "Sessioni tematiche riprogettate",
+          description:
+            "Istruzioni passo passo più chiare per parlare, ascoltare e scrivere guidate da ZunoAI, così sai sempre cosa fare.",
+        },
+        {
+          title: "Pausa e riascolto intelligenti al cambio app",
+          description:
+            "Cambiare app durante una lezione la mette automaticamente in pausa e toccare Continua ripete la frase attuale.",
+        },
+        {
+          title: "Esplorazione semplificata di Temi e Giochi di ruolo",
+          description:
+            "Ricerca a tutta larghezza più pulita e schede di dettaglio delle lezioni rifinite per navigare più velocemente.",
+        },
+      ],
+    },
+    pt: {
+      summary:
+        "Lições de tópicos interativas redesenhadas com ZunoAI, pausa e repetição inteligentes ao trocar de app e busca mais limpa.",
+      highlights: [
+        {
+          title: "Sessões de tópicos redesenhadas",
+          description:
+            "Instruções passo a passo mais claras para falar, ouvir e escrever guiadas pela ZunoAI para você sempre saber o próximo passo.",
+        },
+        {
+          title: "Pausa e repetição inteligentes ao trocar de app",
+          description:
+            "Trocar de app no meio da lição pausa automaticamente, e tocar em Continuar repete a frase atual.",
+        },
+        {
+          title: "Exploração simplificada de Tópicos e Simulações",
+          description:
+            "Busca mais limpa em largura total e cartões de detalhes de lição aprimorados para navegar mais rápido.",
+        },
+      ],
+    },
+    nl: {
+      summary:
+        "Vernieuwde interactieve onderwerplessen begeleid door ZunoAI, slim pauzeren en herhalen bij wisselen van app en overzichtelijker zoeken.",
+      highlights: [
+        {
+          title: "Vernieuwde onderwerpsessies",
+          description:
+            "Duidelijkere stapsgewijze spreek-, luister- en schrijfopdrachten met ZunoAI zodat je altijd weet wat de volgende stap is.",
+        },
+        {
+          title: "Slim pauzeren en herhalen bij app-wissel",
+          description:
+            "Wisselen van app pauzeert je les automatisch, en tikken op Doorgaan herhaalt de huidige zin zodat je de draad niet kwijtraakt.",
+        },
+        {
+          title: "Overzichtelijker bladeren in Onderwerpen en Rollenspellen",
+          description:
+            "Strakkere zoekbalk over de volledige breedte en verfijnde leskaarten voor snellere navigatie.",
+        },
+      ],
+    },
+    pl: {
+      summary:
+        "Odświeżone interaktywne lekcje tematyczne z ZunoAI, inteligentna pauza i powtórka po przełączeniu aplikacji oraz czytelniejsze przeglądanie.",
+      highlights: [
+        {
+          title: "Odświeżone sesje tematyczne",
+          description:
+            "Jaśniejsze wskazówki krok po kroku do mówienia, słuchania i pisania z ZunoAI, dzięki którym zawsze wiesz, co robić dalej.",
+        },
+        {
+          title: "Inteligentna pauza i powtórka po zmianie aplikacji",
+          description:
+            "Przełączenie aplikacji w trakcie lekcji automatycznie ją wstrzymuje, a kliknięcie Kontynuuj odtwarza ponownie bieżącą frazę.",
+        },
+        {
+          title: "Uproszczone przeglądanie Tematów i Scenek",
+          description:
+            "Czytelniejsze wyszukiwanie na pełną szerokość i dopracowane karty szczegółów lekcji.",
+        },
+      ],
+    },
+    zh: {
+      summary:
+        "由 ZunoAI 引导的全新互动主题课程、切出应用时的智能暂停与重播，以及更清爽的发现页体验。",
+      highlights: [
+        {
+          title: "全新设计的主题课程",
+          description:
+            "由 ZunoAI 引导的更清晰分步口语、听力与书写提示，让你随时明确下一步该做什么。",
+        },
+        {
+          title: "切换应用智能暂停与重播",
+          description:
+            "课中切换应用会自动暂停，点击继续后会重新播放当前句子，不再丢失进度。",
+        },
+        {
+          title: "更简洁的主题与角色扮演浏览页",
+          description:
+            "更清爽的全宽搜索栏与优化后的课程详情卡片，浏览更高效。",
+        },
+      ],
+    },
+    hi: {
+      summary:
+        "ZunoAI के मार्गदर्शन में नए इंटरैक्टिव टॉपिक पाठ, ऐप बदलने पर स्मार्ट पॉज़ व रीप्ले, और अधिक साफ खोज अनुभव।",
+      highlights: [
+        {
+          title: "नए डिज़ाइन वाले टॉपिक सत्र",
+          description:
+            "ZunoAI के साथ बोलने, सुनने और लिखने के स्पष्ट चरण-दर-चरण संकेत ताकि आपको हमेशा पता रहे आगे क्या करना है।",
+        },
+        {
+          title: "ऐप बदलने पर स्मार्ट पॉज़ और रीप्ले",
+          description:
+            "पाठ के बीच ऐप बदलने पर यह अपने-आप रुक जाता है, और जारी रखें दबाने पर वर्तमान वाक्य फिर से सुनाया जाता है।",
+        },
+        {
+          title: "सरल टॉपिक और रोलप्ले ब्राउज़िंग",
+          description:
+            "तेज़ नेविगेशन के लिए साफ फुल-विड्थ सर्च और बेहतर पाठ विवरण कार्ड।",
+        },
+      ],
+    },
+    ar: {
+      summary:
+        "دروس مواضيع تفاعلية معاد تصميمها بإرشاد ZunoAI، وإيقاف مؤقت وإعادة تشغيل ذكية عند تبديل التطبيقات، وتصفح أكثر سلاسة.",
+      highlights: [
+        {
+          title: "جلسات مواضيع بتصميم جديد",
+          description:
+            "إرشادات أوضح خطوة بخطوة للتحدث والاستماع والكتابة بقيادة ZunoAI حتى تعرف دائماً خطوتك التالية.",
+        },
+        {
+          title: "إيقاف مؤقت وإعادة تشغيل ذكية عند تبديل التطبيقات",
+          description:
+            "تبديل التطبيق أثناء الدرس يوقفه تلقائياً، والضغط على متابعة يعيد تشغيل العبارة الحالية.",
+        },
+        {
+          title: "تصفح مبسّط للمواضيع وتمثيل الأدوار",
+          description:
+            "بحث أكثر وضوحاً بعرض كامل وبطاقات تفاصيل دروس محسّنة لتنقل أسرع.",
+        },
+      ],
+    },
+    ru: {
+      summary:
+        "Обновлённые интерактивные уроки по темам с ZunoAI, умная пауза и повтор при переключении приложений и более чистый поиск.",
+      highlights: [
+        {
+          title: "Обновлённые сессии по темам",
+          description:
+            "Более понятные пошаговые подсказки для речи, аудирования и письма с ZunoAI — вы всегда знаете, что делать дальше.",
+        },
+        {
+          title: "Умная пауза и повтор при смене приложения",
+          description:
+            "Переключение приложения во время урока автоматически ставит его на паузу, а кнопка «Продолжить» повторяет текущую фразу.",
+        },
+        {
+          title: "Упрощённый просмотр тем и ролевых игр",
+          description:
+            "Удобный поиск во всю ширину и обновлённые карточки уроков для быстрой навигации.",
+        },
+      ],
+    },
+    id: {
+      summary:
+        "Pelajaran topik interaktif yang didesain ulang bersama ZunoAI, jeda & putar ulang pintar saat berpindah aplikasi, serta pencarian lebih bersih.",
+      highlights: [
+        {
+          title: "Sesi topik yang didesain ulang",
+          description:
+            "Panduan langkah demi langkah berbicara, mendengarkan, dan menulis yang lebih jelas bersama ZunoAI agar kamu selalu tahu langkah berikutnya.",
+        },
+        {
+          title: "Jeda & putar ulang pintar saat pindah aplikasi",
+          description:
+            "Berpindah aplikasi di tengah pelajaran otomatis menjeda, dan mengetuk Lanjutkan akan memutar ulang frasa saat ini.",
+        },
+        {
+          title: "Penjelajahan Topik & Bermain Peran lebih ringkas",
+          description:
+            "Pencarian lebar penuh yang lebih rapi dan kartu detail pelajaran yang disempurnakan untuk navigasi lebih cepat.",
+        },
+      ],
+    },
+    ja: {
+      summary:
+        "ZunoAI が案内する刷新されたトピックレッスン、アプリ切替時のスマート一時停止＆再生、より見やすい探索画面。",
+      highlights: [
+        {
+          title: "トピックセッションを刷新",
+          description:
+            "ZunoAI の案内で話す・聞く・書くのステップがより明確になり、次にすべきことがひと目で分かります。",
+        },
+        {
+          title: "アプリ切替時のスマート一時停止と再再生",
+          description:
+            "レッスン中に別アプリへ切り替えると自動で一時停止し、「続ける」を押すと現在のフレーズをもう一度再生します。",
+        },
+        {
+          title: "トピック＆ロールプレイの閲覧をシンプルに",
+          description:
+            "すっきりした全幅検索と洗練されたレッスン詳細カードで、より素早く探せます。",
+        },
+      ],
+    },
+    ko: {
+      summary:
+        "ZunoAI가 안내하는 새로워진 토픽 레슨, 앱 전환 시 스마트 일시정지 및 다시 듣기, 더 깔끔해진 탐색 화면.",
+      highlights: [
+        {
+          title: "새로워진 토픽 세션",
+          description:
+            "ZunoAI의 안내로 말하기·듣기·쓰기 단계가 더 명확해져 다음에 무엇을 해야 할지 바로 알 수 있습니다.",
+        },
+        {
+          title: "앱 전환 시 스마트 일시정지 및 다시 듣기",
+          description:
+            "레슨 중 다른 앱으로 전환하면 자동으로 일시정지되며, 계속하기를 누르면 현재 문장을 다시 들려줍니다.",
+        },
+        {
+          title: "더 간결해진 토픽 및 롤플레이 탐색",
+          description:
+            "깔끔한 전체 너비 검색과 다듬어진 레슨 상세 카드로 더 빠르게 이동할 수 있습니다.",
+        },
+      ],
+    },
+    tr: {
+      summary:
+        "ZunoAI rehberliğinde yenilenen etkileşimli konu dersleri, uygulama değiştirince akıllı duraklatma ve tekrar, daha sade keşif deneyimi.",
+      highlights: [
+        {
+          title: "Yenilenen konu oturumları",
+          description:
+            "ZunoAI eşliğinde konuşma, dinleme ve yazma adımları artık çok daha net; sıradaki adımı her zaman bilirsiniz.",
+        },
+        {
+          title: "Uygulama geçişinde akıllı duraklatma ve tekrar",
+          description:
+            "Ders sırasında başka uygulamaya geçtiğinizde otomatik duraklatılır, Devam Et dediğinizde mevcut cümle yeniden oynatılır.",
+        },
+        {
+          title: "Sadeleştirilmiş Konular ve Rol Yapma ekranları",
+          description:
+            "Daha temiz tam genişlikte arama ve hızlı gezinme için yenilenen ders kartları.",
+        },
+      ],
+    },
+    vi: {
+      summary:
+        "Bài học chủ đề tương tác thiết kế mới cùng ZunoAI, tạm dừng & phát lại thông minh khi chuyển ứng dụng và duyệt nội dung gọn gàng hơn.",
+      highlights: [
+        {
+          title: "Phiên học chủ đề thiết kế mới",
+          description:
+            "Hướng dẫn từng bước nói, nghe và viết rõ ràng hơn cùng ZunoAI giúp bạn luôn biết cần làm gì tiếp theo.",
+        },
+        {
+          title: "Tạm dừng & phát lại thông minh khi chuyển ứng dụng",
+          description:
+            "Chuyển ứng dụng giữa bài học sẽ tự động tạm dừng, và nhấn Tiếp tục sẽ phát lại câu hiện tại để bạn không bị mất nhịp.",
+        },
+        {
+          title: "Duyệt Chủ đề & Nhập vai tinh gọn hơn",
+          description:
+            "Thanh tìm kiếm toàn chiều rộng gọn gàng và thẻ chi tiết bài học sắc nét giúp điều hướng nhanh hơn.",
+        },
+      ],
+    },
+  },
   "1.0.17": {
     es: {
       summary:
