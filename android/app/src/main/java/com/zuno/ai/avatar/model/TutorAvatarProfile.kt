@@ -1,6 +1,7 @@
 package com.zuno.ai.avatar.model
 
 import androidx.annotation.StringRes
+import com.zuno.ai.R
 import java.io.File
 
 /**
@@ -34,6 +35,7 @@ data class TutorAvatarProfile(
     val id: String,
     val displayName: String,
     val roleLabel: String,
+    @param:StringRes val roleLabelRes: Int = R.string.tutor_role_ai_tutor,
     val voicePreset: String,
     val voiceId: String,
     @param:StringRes val taglineRes: Int,

@@ -14,6 +14,7 @@ import { db } from "../db/index.js";
 import { resolveUserImageUrl } from "./avatars.js";
 import type { LearnerProfile } from "./profile.js";
 import { addDays, formatDate, isValidTimeZone, localDateOf, localParts, parseDate, weekdayOf, zonedTime } from "./time.js";
+import { resolveUiLocale, uiT, type UiCopyKey } from "./ui-copy.js";
 
 export type DailyActivityDelta = {
   spokenSec?: number;
@@ -331,11 +332,96 @@ const FLUENCY_SCORES: Record<string, number> = {
   Fluent: 96,
 };
 
-const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
+const MONTH_SHORT_FALLBACK = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const DAY_LETTERS_FALLBACK = ["M", "T", "W", "T", "F", "S", "S"];
+
+export type SkillAreaKey =
+  | "pronunciation"
+  | "listening"
+  | "vocabulary"
+  | "fluency"
+  | "grammar"
+  | "wordStress";
+
+const SKILL_COPY_KEYS: Record<SkillAreaKey, UiCopyKey> = {
+  pronunciation: "skillPronunciation",
+  listening: "skillListening",
+  vocabulary: "skillVocabulary",
+  fluency: "skillFluency",
+  grammar: "skillGrammar",
+  wordStress: "skillWordStress",
+};
+
+/** Formats a 1-based month number (1..12) using `Intl.DateTimeFormat(lang, { month: "short" })`. */
+export function formatMonthShort(month1Based: number, lang?: string | null): string {
+  const idx = Math.max(0, Math.min(11, month1Based - 1));
+  const locale = resolveUiLocale(lang);
+  try {
+    return new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }).format(
+      new Date(Date.UTC(2026, idx, 15)),
+    );
+  } catch {
+    return MONTH_SHORT_FALLBACK[idx];
+  }
+}
+
+/** Formats a Monday-based weekday index (0=Mon .. 6=Sun) using `Intl.DateTimeFormat(lang, { weekday: "narrow" })`. */
+export function formatWeekdayNarrow(weekdayMon0: number, lang?: string | null): string {
+  const idx = Math.max(0, Math.min(6, weekdayMon0));
+  const locale = resolveUiLocale(lang);
+  try {
+    // 2026-01-05 is a Monday in UTC.
+    return new Intl.DateTimeFormat(locale, { weekday: "narrow", timeZone: "UTC" }).format(
+      new Date(Date.UTC(2026, 0, 5 + idx)),
+    );
+  } catch {
+    return DAY_LETTERS_FALLBACK[idx];
+  }
+}
+
+export function localizeSkillArea(skill: SkillAreaKey, lang?: string | null): string {
+  return uiT(lang, SKILL_COPY_KEYS[skill]);
+}
+
+export function buildDailyGoals(
+  dailyGoalTargetMin: number,
+  todayMinutes: number,
+  vocabReviewed: number,
+  lessonsCompleted: number,
+  lang?: string | null,
+) {
+  return [
+    {
+      id: "speak",
+      title: uiT(lang, "goalSpeakMinutes", { minutes: dailyGoalTargetMin }),
+      current: todayMinutes,
+      target: dailyGoalTargetMin,
+      unit: "m",
+    },
+    {
+      id: "vocab",
+      title: uiT(lang, "goalReviewPhrases"),
+      current: vocabReviewed,
+      target: 5,
+      unit: "",
+    },
+    {
+      id: "lessons",
+      title: uiT(lang, "goalCompleteLesson"),
+      current: lessonsCompleted,
+      target: 1,
+      unit: "",
+    },
+  ];
+}
 
 /** Full real progress overview backing `13 · Progress` (`GET /api/me/progress`). */
-export async function getProgressOverview(userId: string, profile: LearnerProfile, now = new Date()) {
+export async function getProgressOverview(
+  userId: string,
+  profile: LearnerProfile,
+  now = new Date(),
+  uiLang?: string | null,
+) {
   const tz = await resolveUserTimezone(userId);
   const todayLocal = localDateOf(now, tz);
   const todayStr = formatDate(todayLocal);
@@ -420,29 +506,13 @@ export async function getProgressOverview(userId: string, profile: LearnerProfil
   const dailyGoalTargetMin = Math.max(5, profile.dailyGoalMin);
   const todayMinutes = Math.floor(todayAgg.spokenSec / 60);
 
-  const dailyGoals = [
-    {
-      id: "speak",
-      title: `Speak for ${dailyGoalTargetMin} minutes`,
-      current: todayMinutes,
-      target: dailyGoalTargetMin,
-      unit: "m",
-    },
-    {
-      id: "vocab",
-      title: "Review 5 saved phrases",
-      current: todayAgg.vocabReviewed,
-      target: 5,
-      unit: "",
-    },
-    {
-      id: "lessons",
-      title: "Complete 1 lesson or drill",
-      current: todayAgg.lessonsCompleted,
-      target: 1,
-      unit: "",
-    },
-  ];
+  const dailyGoals = buildDailyGoals(
+    dailyGoalTargetMin,
+    todayMinutes,
+    todayAgg.vocabReviewed,
+    todayAgg.lessonsCompleted,
+    uiLang,
+  );
 
   // Skill balance from real last-30-day evaluations & vocabulary mastery
   let skills: {
@@ -483,13 +553,13 @@ export async function getProgressOverview(userId: string, profile: LearnerProfil
     const vocabulary = vocabRows.length > 0 ? Math.max(50, Math.min(98, Math.round(60 + (masteredVocab / vocabRows.length) * 38))) : goalRate;
     const listening = Math.max(50, Math.min(98, goalRate));
 
-    const entries: Array<[string, number]> = [
-      ["Pronunciation", avgPron],
-      ["Listening", listening],
-      ["Vocabulary", vocabulary],
-      ["Fluency", avgFluency],
-      ["Grammar", grammar],
-      ["Word stress", wordStress],
+    const entries: Array<[SkillAreaKey, number]> = [
+      ["pronunciation", avgPron],
+      ["listening", listening],
+      ["vocabulary", vocabulary],
+      ["fluency", avgFluency],
+      ["grammar", grammar],
+      ["wordStress", wordStress],
     ];
     const weakest = entries.reduce((min, cur) => (cur[1] < min[1] ? cur : min), entries[0]);
     skills = {
@@ -500,7 +570,7 @@ export async function getProgressOverview(userId: string, profile: LearnerProfil
       fluency: avgFluency,
       grammar,
       wordStress,
-      focusArea: weakest[0],
+      focusArea: localizeSkillArea(weakest[0], uiLang),
       focusScore: weakest[1],
     };
   }
@@ -519,7 +589,7 @@ export async function getProgressOverview(userId: string, profile: LearnerProfil
     weeklyXp += xp;
     weeklySpokenSec += agg?.spokenSec ?? 0;
     return {
-      dayLabel: DAY_LETTERS[i],
+      dayLabel: formatWeekdayNarrow(i, uiLang),
       date: key,
       minutes: mins,
       xp,
@@ -536,7 +606,7 @@ export async function getProgressOverview(userId: string, profile: LearnerProfil
   for (let offset = 83; offset >= 0; offset--) {
     const d = addDays(todayLocal, -offset);
     const key = formatDate(d);
-    const mName = MONTH_SHORT[d.month - 1];
+    const mName = formatMonthShort(d.month, uiLang);
     if (monthNames[monthNames.length - 1] !== mName) monthNames.push(mName);
 
     const agg = overallByDate.get(key);
@@ -573,7 +643,12 @@ export async function getProgressOverview(userId: string, profile: LearnerProfil
 }
 
 /** Real weekly speaking league for learners studying [targetLanguage] (`GET /api/community/league`). */
-export async function getWeeklyLeague(userId: string, targetLanguage: string, now = new Date()) {
+export async function getWeeklyLeague(
+  userId: string,
+  targetLanguage: string,
+  now = new Date(),
+  uiLang?: string | null,
+) {
   const { weekStartDate, resetsAt } = currentUtcWeekWindow(now);
 
   const rows = await db
@@ -595,9 +670,10 @@ export async function getWeeklyLeague(userId: string, targetLanguage: string, no
     )
     .limit(50);
 
+  const fallbackLearner = uiT(uiLang, "fallbackLearner");
   const standings = await Promise.all(
     rows.map(async (r, index) => {
-      const cleanName = (r.name || "Learner").trim();
+      const cleanName = (r.name || fallbackLearner).trim();
       const parts = cleanName.split(/\s+/);
       const displayName = parts.length <= 1 ? parts[0] : `${parts[0]} ${parts[1][0].toUpperCase()}.`;
       return {

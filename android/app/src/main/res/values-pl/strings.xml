@@ -137,4 +137,17 @@
     <string name="settings_notif_weekly_summary_sub">Twoje słowa, czas i postępy</string>
     <string name="settings_notif_product_news">Nowości o produkcie</string>
     <string name="settings_notif_footnote">Możesz też wyłączyć powiadomienia w ustawieniach telefonu.</string>
+
+    <!-- Backfilled strings -->
+    <string name="drawer_unread_count">%1$d nieprzeczytanych</string>
+    <string name="settings_pref_explanations">Wyjaśnienia</string>
+    <string name="settings_pref_explanations_app_value">%1$s (Aplikacja)</string>
+    <string name="settings_pref_explanations_immersion_value">%1$s (Imersja)</string>
+    <string name="settings_explanations_intro">Wybierz język, w którym Zuno wyjaśnia gramatykę, słownictwo i poprawki podczas nauki języka: %1$s.</string>
+    <string name="settings_explanations_match_app">Jak język aplikacji</string>
+    <string name="settings_explanations_match_app_sub">Obecnie: %1$s</string>
+    <string name="settings_explanations_immersion">%1$s (Imersja)</string>
+    <string name="settings_explanations_immersion_sub">Wszystkie wyjaśnienia w języku: %1$s</string>
+    <string name="settings_lang_match_device">Jak język urządzenia</string>
+    <string name="settings_lang_using_device">Używany: %1$s</string>
 </resources>

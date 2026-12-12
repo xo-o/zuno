@@ -3,7 +3,6 @@ package com.zuno.ai.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -75,21 +72,15 @@ import com.zuno.ai.ui.components.ZunoBackTitleTopBar
 import com.zuno.ai.ui.components.ZunoButton
 import com.zuno.ai.ui.components.ZunoButtonSize
 import com.zuno.ai.ui.components.ZunoButtonVariant
-import com.zuno.ai.ui.components.ZunoChip
 import com.zuno.ai.ui.components.ZunoCollectionCard
 import com.zuno.ai.ui.components.ZunoEmptyState
 import com.zuno.ai.ui.components.ZunoIcon
-import com.zuno.ai.ui.components.ZunoIconButton
-import com.zuno.ai.ui.components.ZunoIconButtonSize
-import com.zuno.ai.ui.components.ZunoIconButtonStyle
 import com.zuno.ai.ui.components.ZunoListGroup
 import com.zuno.ai.ui.components.ZunoLoadState
 import com.zuno.ai.ui.components.ZunoMenuAction
-import com.zuno.ai.ui.components.ZunoSectionHeader
 import com.zuno.ai.ui.components.ZunoSectionTopBar
 import com.zuno.ai.ui.components.ZunoSheet
 import com.zuno.ai.ui.theme.ZunoColors
-import com.zuno.ai.ui.theme.ZunoGlassBorderSubtleBrush
 import com.zuno.ai.ui.theme.ZunoGlassHairline
 import com.zuno.ai.ui.theme.ZunoRadius
 import com.zuno.ai.ui.theme.ZunoSpace
@@ -100,15 +91,10 @@ import com.zuno.ai.ui.theme.zunoLayout
 import com.zuno.ai.viewmodel.Loadable
 import kotlinx.coroutines.delay
 
-fun TopicSummary.subtitle(): String = when (status) {
-    TopicStatus.Completed -> "Completed"
-    else -> "$completedLessons of $totalLessons lessons"
-}
-
 @Composable
 fun TopicSummary.localizedSubtitle(): String {
-    if (status == TopicStatus.Completed) return "Completed"
-    val base = subtitle()
+    if (status == TopicStatus.Completed) return stringResource(R.string.collection_ui_completed)
+    val base = stringResource(R.string.collection_ui_lessons_progress, completedLessons, totalLessons)
     return when {
         !isUserOwned && !authorHandle.isNullOrBlank() -> "$base · $authorHandle"
         isPublic -> "$base · ${stringResource(R.string.topics_public_badge)}"
@@ -600,60 +586,6 @@ fun TopicsScreen(
     }
 }
 
-@Composable
-private fun RecommendedTopicsBlock(
-    recommendedTopics: List<RecommendedTopic>,
-    busy: Boolean,
-    onSelectRecommended: (RecommendedTopic) -> Unit,
-) {
-    val shape = RoundedCornerShape(ZunoRadius.xl)
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
-    ) {
-        Text(
-            text = stringResource(R.string.onboarding_recommended_next),
-            style = ZunoType.LabelSmall,
-            color = ZunoColors.TextTertiary,
-            modifier = Modifier.padding(start = ZunoSpace.s8),
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .zunoGlassSubtle(shape),
-        ) {
-            recommendedTopics.forEachIndexed { index, rec ->
-                val categoryTag = rec.reason.ifBlank { rec.translation }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = !busy, role = Role.Button) { onSelectRecommended(rec) },
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = ZunoSpace.s16, vertical = ZunoSpace.s14),
-                        horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(ZunoSpace.s2),
-                        ) {
-                            Text(rec.title, style = ZunoType.BodyMediumStrong, color = ZunoColors.TextPrimary)
-                            Text(categoryTag, style = ZunoType.CaptionRegular, color = ZunoColors.TextTertiary)
-                        }
-                        ZunoIcon(R.drawable.zuno_ic_chevron_right_muted, 16.dp)
-                    }
-                    if (index < recommendedTopics.lastIndex) {
-                        ZunoGlassHairline()
-                    }
-                }
-            }
-        }
-    }
-}
-
 // ── Roleplays · 1 · Empty & Roleplays · 2 · List ────────────────────────────
 
 @Composable
@@ -820,7 +752,6 @@ fun RoleplaysScreen(
 // ── 08 & 12 · Explore Topics (Dedicated Community & System Browse) ──────────
 
 private val TopicExploreCategories = listOf("all", "travel", "food", "work", "daily_life", "culture")
-private val TopicExploreLevels = listOf("all", "A1", "A2", "B1", "B2", "C1", "C2")
 
 @Composable
 fun ExploreTopicsScreen(
@@ -831,24 +762,15 @@ fun ExploreTopicsScreen(
     onFilterChanged: (category: String, query: String) -> Unit,
     onOpenPreview: (DiscoverTopic) -> Unit,
     onCreateFromQuery: (String) -> Unit,
-    onFilterWithLevel: ((category: String, query: String, level: String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     var selectedCategory by rememberSaveable { mutableStateOf("all") }
-    var selectedLevel by rememberSaveable { mutableStateOf("all") }
-    var showFilterSheet by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(selectedCategory, query, selectedLevel) {
+    LaunchedEffect(selectedCategory, query) {
         if (query.isNotEmpty()) delay(180)
-        if (onFilterWithLevel != null) {
-            onFilterWithLevel(selectedCategory, query.trim(), selectedLevel)
-        } else {
-            onFilterChanged(selectedCategory, query.trim())
-        }
+        onFilterChanged(selectedCategory, query.trim())
     }
-
-    val activeFilterCount = if (selectedLevel != "all") 1 else 0
 
     Column(
         modifier = modifier
@@ -860,59 +782,12 @@ fun ExploreTopicsScreen(
         ZunoBackTitleTopBar(title = stringResource(R.string.topics_explore_title), onBack = onBack)
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = zunoLayout.screenPaddingH),
-                horizontalArrangement = Arrangement.spacedBy(zunoLayout.chipGap),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ExploreSearchField(
-                    query = query,
-                    onQueryChange = { query = it },
-                    placeholder = stringResource(R.string.topics_explore_search_placeholder),
-                    modifier = Modifier.weight(1f),
-                )
-                Box {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .zunoGlassSubtle(
-                                shape = CircleShape,
-                                fillColor = ZunoColors.SurfaceControlTrack,
-                                borderBrush = SolidColor(ZunoColors.BorderDefault),
-                            )
-                            .clickable(role = Role.Button, onClick = { showFilterSheet = true }),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        ZunoIcon(
-                            icon = R.drawable.zuno_ic_sliders,
-                            size = 18.dp,
-                            contentDescription = stringResource(R.string.topics_explore_filter_title),
-                            tint = ZunoColors.IconPrimary,
-                        )
-                    }
-                    if (activeFilterCount > 0) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .offset(x = 2.dp, y = (-3).dp)
-                                .size(18.dp)
-                                .clip(CircleShape)
-                                .background(ZunoColors.SurfaceInverse)
-                                .border(2.dp, ZunoColors.BgCanvas, CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = activeFilterCount.toString(),
-                                style = ZunoType.Micro,
-                                color = ZunoColors.TextOnInverse,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                }
-            }
+            ExploreSearchField(
+                query = query,
+                onQueryChange = { query = it },
+                placeholder = stringResource(R.string.topics_explore_search_placeholder),
+                modifier = Modifier.padding(horizontal = zunoLayout.screenPaddingH),
+            )
 
             Box(modifier = Modifier.fillMaxWidth()) {
                 Row(
@@ -965,24 +840,14 @@ fun ExploreTopicsScreen(
         }
 
         val data = discover.items
-        val officialFiltered = data?.official?.filter {
-            selectedLevel == "all" || it.level.equals(selectedLevel, ignoreCase = true)
-        }.orEmpty()
-        val communityFiltered = data?.community?.filter {
-            selectedLevel == "all" || it.level.equals(selectedLevel, ignoreCase = true)
-        }.orEmpty()
+        val officialFiltered = data?.official.orEmpty()
+        val communityFiltered = data?.community.orEmpty()
 
         when {
             data == null -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 ZunoLoadState(
                     error = discover.error,
-                    onRetry = {
-                        if (onFilterWithLevel != null) {
-                            onFilterWithLevel(selectedCategory, query.trim(), selectedLevel)
-                        } else {
-                            onFilterChanged(selectedCategory, query.trim())
-                        }
-                    },
+                    onRetry = { onFilterChanged(selectedCategory, query.trim()) },
                 )
             }
             officialFiltered.isEmpty() && communityFiltered.isEmpty() -> {
@@ -1097,40 +962,6 @@ fun ExploreTopicsScreen(
             }
         }
     }
-
-    if (showFilterSheet) {
-        ZunoSheet(
-            onDismiss = { showFilterSheet = false },
-            title = stringResource(R.string.topics_explore_filter_title),
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = ZunoSpace.s12),
-                verticalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
-            ) {
-                Text(
-                    text = stringResource(R.string.topics_explore_filter_level),
-                    style = ZunoType.LabelSmall,
-                    color = ZunoColors.TextSecondary,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
-                ) {
-                    TopicExploreLevels.forEach { lvl ->
-                        val label = if (lvl == "all") stringResource(R.string.topics_cat_all) else lvl
-                        ZunoChip(
-                            label = label,
-                            selected = selectedLevel == lvl,
-                            onClick = {
-                                selectedLevel = lvl
-                                showFilterSheet = false
-                            },
-                        )
-                    }
-                }
-            }
-        }
-    }
 }
 
 // ── Roleplays · 5 & 9 · Explore Roleplays (`3092:13754`, `3092:13864`) ─────────
@@ -1145,24 +976,15 @@ fun ExploreRoleplaysScreen(
     onFilterChanged: (category: String, query: String) -> Unit,
     onOpenPreview: (DiscoverRoleplay) -> Unit,
     onCreateFromQuery: (String) -> Unit,
-    onFilterWithLevel: ((category: String, query: String, level: String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     var selectedCategory by rememberSaveable { mutableStateOf("all") }
-    var selectedLevel by rememberSaveable { mutableStateOf("all") }
-    var showFilterSheet by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(selectedCategory, query, selectedLevel) {
+    LaunchedEffect(selectedCategory, query) {
         if (query.isNotEmpty()) delay(180)
-        if (onFilterWithLevel != null) {
-            onFilterWithLevel(selectedCategory, query.trim(), selectedLevel)
-        } else {
-            onFilterChanged(selectedCategory, query.trim())
-        }
+        onFilterChanged(selectedCategory, query.trim())
     }
-
-    val activeFilterCount = if (selectedLevel != "all") 1 else 0
 
     Column(
         modifier = modifier
@@ -1174,59 +996,12 @@ fun ExploreRoleplaysScreen(
         ZunoBackTitleTopBar(title = stringResource(R.string.roleplays_explore_title), onBack = onBack)
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = zunoLayout.screenPaddingH),
-                horizontalArrangement = Arrangement.spacedBy(zunoLayout.chipGap),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ExploreSearchField(
-                    query = query,
-                    onQueryChange = { query = it },
-                    placeholder = stringResource(R.string.roleplays_explore_search_placeholder),
-                    modifier = Modifier.weight(1f),
-                )
-                Box {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .zunoGlassSubtle(
-                                shape = CircleShape,
-                                fillColor = ZunoColors.SurfaceControlTrack,
-                                borderBrush = SolidColor(ZunoColors.BorderDefault),
-                            )
-                            .clickable(role = Role.Button, onClick = { showFilterSheet = true }),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        ZunoIcon(
-                            icon = R.drawable.zuno_ic_sliders,
-                            size = 18.dp,
-                            contentDescription = stringResource(R.string.roleplays_explore_filter_title),
-                            tint = ZunoColors.IconPrimary,
-                        )
-                    }
-                    if (activeFilterCount > 0) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .offset(x = 2.dp, y = (-3).dp)
-                                .size(18.dp)
-                                .clip(CircleShape)
-                                .background(ZunoColors.SurfaceInverse)
-                                .border(2.dp, ZunoColors.BgCanvas, CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = activeFilterCount.toString(),
-                                style = ZunoType.Micro,
-                                color = ZunoColors.TextOnInverse,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                }
-            }
+            ExploreSearchField(
+                query = query,
+                onQueryChange = { query = it },
+                placeholder = stringResource(R.string.roleplays_explore_search_placeholder),
+                modifier = Modifier.padding(horizontal = zunoLayout.screenPaddingH),
+            )
 
             Box(modifier = Modifier.fillMaxWidth()) {
                 Row(
@@ -1279,24 +1054,14 @@ fun ExploreRoleplaysScreen(
         }
 
         val data = discover.items
-        val officialFiltered = data?.official?.filter {
-            selectedLevel == "all" || it.level.equals(selectedLevel, ignoreCase = true)
-        }.orEmpty()
-        val communityFiltered = data?.community?.filter {
-            selectedLevel == "all" || it.level.equals(selectedLevel, ignoreCase = true)
-        }.orEmpty()
+        val officialFiltered = data?.official.orEmpty()
+        val communityFiltered = data?.community.orEmpty()
 
         when {
             data == null -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 ZunoLoadState(
                     error = discover.error,
-                    onRetry = {
-                        if (onFilterWithLevel != null) {
-                            onFilterWithLevel(selectedCategory, query.trim(), selectedLevel)
-                        } else {
-                            onFilterChanged(selectedCategory, query.trim())
-                        }
-                    },
+                    onRetry = { onFilterChanged(selectedCategory, query.trim()) },
                 )
             }
             officialFiltered.isEmpty() && communityFiltered.isEmpty() -> {
@@ -1408,40 +1173,6 @@ fun ExploreRoleplaysScreen(
                                 }
                             }
                         }
-                    }
-                }
-            }
-        }
-    }
-
-    if (showFilterSheet) {
-        ZunoSheet(
-            onDismiss = { showFilterSheet = false },
-            title = stringResource(R.string.roleplays_explore_filter_title),
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = ZunoSpace.s12),
-                verticalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
-            ) {
-                Text(
-                    text = stringResource(R.string.topics_explore_filter_level),
-                    style = ZunoType.LabelSmall,
-                    color = ZunoColors.TextSecondary,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
-                ) {
-                    TopicExploreLevels.forEach { lvl ->
-                        val label = if (lvl == "all") stringResource(R.string.topics_cat_all) else lvl
-                        ZunoChip(
-                            label = label,
-                            selected = selectedLevel == lvl,
-                            onClick = {
-                                selectedLevel = lvl
-                                showFilterSheet = false
-                            },
-                        )
                     }
                 }
             }

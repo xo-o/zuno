@@ -95,7 +95,6 @@ import com.zuno.ai.data.PrivacySettings
 import com.zuno.ai.data.Profile
 import com.zuno.ai.data.ReleaseHighlightCategory
 import com.zuno.ai.data.TeachingStyles
-import com.zuno.ai.data.TutorVoices
 import com.zuno.ai.ui.components.ZunoAvatar
 import com.zuno.ai.ui.components.ZunoBackTitleTopBar
 import com.zuno.ai.ui.components.ZunoButton
@@ -352,7 +351,7 @@ fun SettingsOverviewScreen(
     val displayName = profile?.displayName.orEmpty()
     val email = profile?.email.orEmpty()
     val initial = displayName.take(1).uppercase()
-    val learningSummary = profile?.detail.orEmpty()
+    val learningSummary = profile?.detail(LocalContext.current).orEmpty()
     val freePlanLabel = if (profile == null) "" else stringResource(if (profile.isPro) R.string.settings_pro_plan else R.string.settings_free_plan)
 
     BoxWithConstraints(
@@ -678,18 +677,6 @@ fun <T> ZunoOptionSheet(
         }
     }
 }
-
-@Composable
-private fun voiceLabel(id: String) = stringResource(
-    when (id) {
-        "calm" -> R.string.settings_pref_voice_calm
-        "crisp" -> R.string.settings_pref_voice_crisp
-        "energetic" -> R.string.settings_pref_voice_energetic
-        "steady" -> R.string.settings_pref_voice_steady
-        "casual" -> R.string.settings_pref_voice_casual
-        else -> R.string.settings_pref_voice_warm
-    },
-)
 
 @Composable
 private fun styleLabel(id: String) = stringResource(
@@ -1343,7 +1330,7 @@ fun SettingsLearningScreen(
                 ZunoSettingsRow(
                     title = stringResource(R.string.settings_learn_accent),
                     icon = R.drawable.zuno_ic_t_audio_lines,
-                    value = language.accentLabel(profile?.accent),
+                    value = language.accentLabel(profile?.accent, LocalContext.current),
                     showChevron = language.accents.size > 1,
                     showDivider = true,
                     onClick = if (language.accents.size > 1) ({ picker = "accent" }) else null,
@@ -1455,14 +1442,17 @@ fun SettingsLearningScreen(
     }
 
     when (picker) {
-        "accent" -> ZunoOptionSheet(
-            title = stringResource(R.string.settings_learn_accent),
-            options = language.accents.map { it.id },
-            selected = profile?.accent ?: language.defaultAccent,
-            label = { id -> language.accentLabel(id) },
-            onSelect = { picker = null; onAccentChange(it) },
-            onDismiss = { picker = null },
-        )
+        "accent" -> {
+            val ctx = LocalContext.current
+            ZunoOptionSheet(
+                title = stringResource(R.string.settings_learn_accent),
+                options = language.accents.map { it.id },
+                selected = profile?.accent ?: language.defaultAccent,
+                label = { id -> language.accentLabel(id, ctx) },
+                onSelect = { picker = null; onAccentChange(it) },
+                onDismiss = { picker = null },
+            )
+        }
         "goal" -> ZunoOptionSheet(
             title = stringResource(R.string.settings_learn_daily_goal),
             options = DailyGoals,
@@ -1601,7 +1591,7 @@ fun SettingsLearningLanguageScreen(
 private fun LanguageRow(language: LearningLanguage, selected: Boolean, showDivider: Boolean, onClick: () -> Unit) {
     ZunoSettingsRow(
         title = language.nativeName,
-        subtitle = language.englishName,
+        subtitle = language.displayName(LocalContext.current),
         selected = selected,
         showDivider = showDivider,
         onClick = onClick,
@@ -1764,7 +1754,7 @@ fun SettingsAccountScreen(
                 }
             }
 
-            ZunoSettingsGroup(sectionLabel = "Subscription & Privacy") {
+            ZunoSettingsGroup(sectionLabel = stringResource(R.string.settings_acc_subscription_privacy)) {
                 ZunoSettingsRow(
                     title = stringResource(R.string.settings_acc_plan),
                     icon = R.drawable.zuno_ic_t_sparkles,

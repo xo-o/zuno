@@ -8,8 +8,6 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,7 +50,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -628,7 +625,13 @@ fun TopicSettingsScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "$languageName $level · ${topicCategoryLabel(summary.category)} · ~$estMinutes min",
+                        text = stringResource(
+                            R.string.create_ui_topic_meta,
+                            languageName,
+                            level,
+                            topicCategoryLabel(summary.category),
+                            estMinutes,
+                        ),
                         style = ZunoType.FootnoteRegular,
                         color = ZunoColors.TextSecondary,
                         maxLines = 1,
@@ -1103,7 +1106,7 @@ private fun RoleplayDetailsSheet(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "ZunoAI’s role",
+                        text = stringResource(R.string.create_ui_zuno_role_label),
                         style = ZunoType.BodySmall,
                         color = ZunoColors.TextSecondary,
                     )
@@ -1232,7 +1235,10 @@ fun RoleplaySettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "ROLEPLAY · ${roleplayCategoryLabel(roleplay.category).uppercase()}",
+                            text = stringResource(
+                                R.string.create_ui_roleplay_category_eyebrow,
+                                roleplayCategoryLabel(roleplay.category).uppercase(),
+                            ),
                             style = ZunoType.Micro,
                             color = ZunoColors.TextTertiary,
                             modifier = Modifier.weight(1f),
@@ -1247,7 +1253,7 @@ fun RoleplaySettingsScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "You: ${roleplay.userRole} · Zuno: ${roleplay.aiRole}",
+                        text = stringResource(R.string.create_ui_roles_summary, roleplay.userRole, roleplay.aiRole),
                         style = ZunoType.FootnoteRegular,
                         color = ZunoColors.TextSecondary,
                         maxLines = 1,

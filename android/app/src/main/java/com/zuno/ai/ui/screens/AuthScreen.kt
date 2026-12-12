@@ -4,8 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -59,25 +57,25 @@ import com.zuno.ai.ui.theme.zunoGlassElevated
 import com.zuno.ai.ui.theme.zunoLayout
 
 enum class AuthMode(
-    val title: String,
-    val subtitle: String,
-    val primaryLabel: String,
-    val footerPrompt: String,
-    val footerAction: String,
+    @param:StringRes val titleRes: Int,
+    @param:StringRes val subtitleRes: Int,
+    @param:StringRes val primaryLabelRes: Int,
+    @param:StringRes val footerPromptRes: Int,
+    @param:StringRes val footerActionRes: Int,
 ) {
     SignIn(
-        title = "Sign in",
-        subtitle = "Welcome back. Pick up where you left off.",
-        primaryLabel = "Sign in",
-        footerPrompt = "Don’t have an account?",
-        footerAction = "Sign up",
+        titleRes = R.string.auth_sign_in_title,
+        subtitleRes = R.string.auth_sign_in_subtitle,
+        primaryLabelRes = R.string.auth_sign_in_action,
+        footerPromptRes = R.string.auth_no_account_prompt,
+        footerActionRes = R.string.auth_sign_up_action,
     ),
     SignUp(
-        title = "Create your account",
-        subtitle = "Start your quiet space to master any language.",
-        primaryLabel = "Create account",
-        footerPrompt = "Already have an account?",
-        footerAction = "Sign in",
+        titleRes = R.string.auth_sign_up_title,
+        subtitleRes = R.string.auth_sign_up_subtitle,
+        primaryLabelRes = R.string.auth_create_account_action,
+        footerPromptRes = R.string.auth_has_account_prompt,
+        footerActionRes = R.string.auth_sign_in_action,
     ),
 }
 
@@ -133,16 +131,16 @@ fun AuthScreen(
             verticalArrangement = Arrangement.spacedBy(ZunoSpace.s32),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8)) {
-                Text(mode.title, style = ZunoType.TitleLarge, color = ZunoColors.TextPrimary)
-                Text(mode.subtitle, style = ZunoType.BodySmall, color = ZunoColors.TextSecondary)
+                Text(stringResource(mode.titleRes), style = ZunoType.TitleLarge, color = ZunoColors.TextPrimary)
+                Text(stringResource(mode.subtitleRes), style = ZunoType.BodySmall, color = ZunoColors.TextSecondary)
             }
             Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8)) {
                 ZunoTextField(
                     value = email,
                     onValueChange = { email = it },
-                    label = "Email address",
-                    placeholder = "name@example.com",
-                    helper = if (isSendingLink) "We’ll send a magic link to this address." else null,
+                    label = stringResource(R.string.auth_email_label),
+                    placeholder = stringResource(R.string.auth_email_placeholder),
+                    helper = if (isSendingLink) stringResource(R.string.auth_email_sending_helper) else null,
                     enabled = !isWorking,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = {
@@ -167,8 +165,8 @@ fun AuthScreen(
             ZunoButton(
                 label = when {
                     isCompletingSignIn && !isGoogleBusy -> signingInLabel
-                    isSendingLink -> "Sending link…"
-                    else -> mode.primaryLabel
+                    isSendingLink -> stringResource(R.string.auth_sending_link)
+                    else -> stringResource(mode.primaryLabelRes)
                 },
                 onClick = {
                     focusManager.clearFocus()
@@ -178,9 +176,9 @@ fun AuthScreen(
                 loading = isSendingLink || (isCompletingSignIn && !isGoogleBusy),
                 modifier = Modifier.fillMaxWidth(),
             )
-            ZunoDivider(label = "or")
+            ZunoDivider(label = stringResource(R.string.auth_divider_or))
             ZunoButton(
-                label = if (isCompletingSignIn && isGoogleBusy) signingInLabel else "Continue with Google",
+                label = if (isCompletingSignIn && isGoogleBusy) signingInLabel else stringResource(R.string.auth_continue_with_google),
                 onClick = onContinueWithGoogle,
                 variant = ZunoButtonVariant.Secondary,
                 enabled = !isWorking,
@@ -194,9 +192,9 @@ fun AuthScreen(
                 horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s4),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(mode.footerPrompt, style = ZunoType.CaptionRegular, color = ZunoColors.TextTertiary)
+                Text(stringResource(mode.footerPromptRes), style = ZunoType.CaptionRegular, color = ZunoColors.TextTertiary)
                 Text(
-                    mode.footerAction,
+                    stringResource(mode.footerActionRes),
                     style = ZunoType.LabelSmall,
                     color = ZunoColors.TextPrimary,
                     modifier = Modifier.clickable(enabled = !isWorking, role = Role.Button, onClick = onSwitchMode),
@@ -256,14 +254,14 @@ private fun MagicLinkSent(
                 ZunoIcon(R.drawable.ic_mail, 32.dp)
             }
             Spacer(Modifier.height(ZunoSpace.s24))
-            Text("Check your email", style = ZunoType.TitleLarge, color = ZunoColors.TextPrimary, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.auth_check_email_title), style = ZunoType.TitleLarge, color = ZunoColors.TextPrimary, textAlign = TextAlign.Center)
             Spacer(Modifier.height(ZunoSpace.s8))
-            Text("We sent a magic link to", style = ZunoType.BodySmall, color = ZunoColors.TextSecondary, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.auth_magic_link_sent_prefix), style = ZunoType.BodySmall, color = ZunoColors.TextSecondary, textAlign = TextAlign.Center)
             Spacer(Modifier.height(ZunoSpace.s8))
             Text(email, style = ZunoType.BodyMediumStrong, color = ZunoColors.TextPrimary, textAlign = TextAlign.Center)
             Spacer(Modifier.height(ZunoSpace.s12))
             Text(
-                "Tap the link to sign in. It expires in 15 min.",
+                stringResource(R.string.auth_magic_link_expires_note),
                 style = ZunoType.CaptionRegular,
                 color = ZunoColors.TextTertiary,
                 textAlign = TextAlign.Center,
@@ -281,14 +279,14 @@ private fun MagicLinkSent(
             verticalArrangement = Arrangement.spacedBy(ZunoSpace.s16),
         ) {
             ZunoButton(
-                label = if (isCompletingSignIn) signingInLabel else "Open email app",
+                label = if (isCompletingSignIn) signingInLabel else stringResource(R.string.auth_open_email_app),
                 onClick = { openEmailApp(context) },
                 enabled = !isWorking,
                 loading = isCompletingSignIn,
                 modifier = Modifier.fillMaxWidth(),
             )
             ZunoButton(
-                label = if (cooldown > 0) "Resend link in ${cooldown}s" else "Resend link",
+                label = if (cooldown > 0) stringResource(R.string.auth_resend_link_countdown, cooldown) else stringResource(R.string.auth_resend_link),
                 onClick = {
                     onResend()
                     cooldown = RESEND_COOLDOWN_SECONDS
@@ -303,9 +301,9 @@ private fun MagicLinkSent(
                 horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s4),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Wrong email?", style = ZunoType.CaptionRegular, color = ZunoColors.TextTertiary)
+                Text(stringResource(R.string.auth_wrong_email_prompt), style = ZunoType.CaptionRegular, color = ZunoColors.TextTertiary)
                 Text(
-                    "Use a different one",
+                    stringResource(R.string.auth_use_different_email),
                     style = ZunoType.LabelSmall,
                     color = ZunoColors.TextPrimary,
                     modifier = Modifier.clickable(enabled = !isWorking, role = Role.Button, onClick = onUseDifferentEmail),
@@ -321,7 +319,7 @@ private fun openEmailApp(context: Context) {
     try {
         context.startActivity(intent)
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "No email app found on this device.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.auth_no_email_app_toast), Toast.LENGTH_SHORT).show()
     }
 }
 

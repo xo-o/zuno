@@ -10,6 +10,7 @@ import { generateJson } from "../lib/gemini.js";
 import { parseBody, rateLimit, requireAuth, type AuthEnv } from "../lib/http.js";
 import { languageName } from "../lib/languages.js";
 import { getProfile } from "../lib/profile.js";
+import { resolveRequestLang, uiT } from "../lib/ui-copy.js";
 
 /** Language-agnostic case/quote/whitespace normalization for deduplication & lookup checks. */
 export function normalizeVocabPhrase(raw: string): string {
@@ -147,10 +148,10 @@ async function enrichPhrase(phrase: string, targetLang: string, nativeLang: stri
   }
 }
 
-function serializePhrase(row: typeof vocabPhrase.$inferSelect) {
+function serializePhrase(row: typeof vocabPhrase.$inferSelect, lang?: string | null) {
   const dueNow = row.bucket === "due" || row.dueAt.getTime() <= Date.now();
   const intervalLabel = dueNow
-    ? "Due now"
+    ? uiT(lang, "vocabDueNow")
     : row.intervalDays > 0
       ? `${row.intervalDays}d`
       : "1d";
@@ -181,13 +182,14 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
   .get("/", async (c) => {
     const userId = c.get("user").id;
     const profile = await getProfile(userId);
+    const lang = resolveRequestLang(c, profile.nativeLanguage);
     const rows = await db
       .select()
       .from(vocabPhrase)
       .where(and(eq(vocabPhrase.userId, userId), eq(vocabPhrase.language, profile.targetLanguage)))
       .orderBy(asc(vocabPhrase.dueAt), desc(vocabPhrase.createdAt));
 
-    const phrases = rows.map(serializePhrase);
+    const phrases = rows.map((r) => serializePhrase(r, lang));
     const due = phrases.filter((p) => p.dueNow).length;
     const learning = phrases.filter((p) => !p.dueNow && p.bucket === "learning").length;
     const mastered = phrases.filter((p) => !p.dueNow && p.bucket === "mastered").length;
@@ -327,6 +329,7 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
         timeoutMs: 6_000,
       });
 
+      const lang = resolveRequestLang(c, profile.nativeLanguage);
       const cleaned = [];
       for (const item of result.phrases) {
         const phrase = sanitizeExtractedPhrase(item.phrase);
@@ -340,7 +343,10 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
           phrase,
           translation,
           source: item.source,
-          tag: item.source === "user" ? "Your reply" : `Used by ${tutorLabel}`,
+          tag:
+            item.source === "user"
+              ? uiT(lang, "vocabYourReply")
+              : uiT(lang, "vocabUsedBy", { name: tutorLabel }),
         });
       }
       return c.json({ phrases: cleaned.slice(0, 4) });
@@ -351,6 +357,7 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
   .post("/", async (c) => {
     const userId = c.get("user").id;
     const profile = await getProfile(userId);
+    const lang = resolveRequestLang(c, profile.nativeLanguage);
     const body = await parseBody(c, createPhraseSchema);
 
     const norm = normalizeVocabPhrase(body.phrase);
@@ -366,7 +373,7 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
       )
       .limit(1);
     if (existing[0]) {
-      return c.json({ phrase: serializePhrase(existing[0]) });
+      return c.json({ phrase: serializePhrase(existing[0], lang) });
     }
 
     const enriched =
@@ -383,7 +390,7 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
         phrase: body.phrase,
         normalizedPhrase: norm,
         translation: body.translation?.trim() || enriched.translation || "Saved phrase",
-        source: body.source?.trim() || "Added manually",
+        source: body.source?.trim() || uiT(lang, "vocabAddedManually"),
         contextNote: body.contextNote?.trim() || null,
         exampleSentence: enriched.exampleSentence || null,
         exampleTranslation: enriched.exampleTranslation || null,
@@ -396,11 +403,12 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
       })
       .returning();
 
-    return c.json({ phrase: serializePhrase(created) }, 201);
+    return c.json({ phrase: serializePhrase(created, lang) }, 201);
   })
   .post("/capture", async (c) => {
     const userId = c.get("user").id;
     const profile = await getProfile(userId);
+    const lang = resolveRequestLang(c, profile.nativeLanguage);
     const body = await parseBody(c, captureSchema);
 
     const saved = [];
@@ -418,7 +426,7 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
         )
         .limit(1);
       if (existing[0]) {
-        saved.push(serializePhrase(existing[0]));
+        saved.push(serializePhrase(existing[0], lang));
         continue;
       }
       const enriched = item.translation
@@ -434,7 +442,7 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
           phrase: item.phrase,
           normalizedPhrase: norm,
           translation: item.translation?.trim() || enriched.translation || "Saved phrase",
-          source: item.source?.trim() || "Call capture",
+          source: item.source?.trim() || uiT(lang, "vocabCallCapture"),
           exampleSentence: enriched.exampleSentence || null,
           exampleTranslation: enriched.exampleTranslation || null,
           syllableStress: enriched.syllableStress || null,
@@ -445,7 +453,7 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
           dueAt: new Date(),
         })
         .returning();
-      saved.push(serializePhrase(row));
+      saved.push(serializePhrase(row, lang));
     }
 
     return c.json({ phrases: saved }, 201);
@@ -453,7 +461,8 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
   .patch("/:id", async (c) => {
     const userId = c.get("user").id;
     const id = c.req.param("id");
-    const body = await parseBody(c, updatePhraseSchema);
+    const [profile, body] = await Promise.all([getProfile(userId), parseBody(c, updatePhraseSchema)]);
+    const lang = resolveRequestLang(c, profile.nativeLanguage);
     const [existing] = await db
       .select()
       .from(vocabPhrase)
@@ -471,12 +480,13 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
       .where(and(eq(vocabPhrase.id, id), eq(vocabPhrase.userId, userId)))
       .returning();
 
-    return c.json({ phrase: serializePhrase(updated) });
+    return c.json({ phrase: serializePhrase(updated, lang) });
   })
   .post("/:id/review", async (c) => {
     const userId = c.get("user").id;
     const id = c.req.param("id");
-    const { passed } = await parseBody(c, reviewSchema);
+    const [profile, { passed }] = await Promise.all([getProfile(userId), parseBody(c, reviewSchema)]);
+    const lang = resolveRequestLang(c, profile.nativeLanguage);
     const [existing] = await db
       .select()
       .from(vocabPhrase)
@@ -505,7 +515,7 @@ export const vocabularyRoutes = new Hono<AuthEnv>()
       console.warn("recordPracticeActivity(vocab) failed:", err),
     );
 
-    return c.json({ phrase: serializePhrase(updated) });
+    return c.json({ phrase: serializePhrase(updated, lang) });
   })
   .delete("/:id", async (c) => {
     const userId = c.get("user").id;

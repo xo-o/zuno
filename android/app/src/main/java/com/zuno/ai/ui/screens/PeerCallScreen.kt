@@ -20,10 +20,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,8 +52,6 @@ import com.zuno.ai.ui.components.ZunoAssistantBubble
 import com.zuno.ai.ui.components.ZunoCallControlsBar
 import com.zuno.ai.ui.components.ZunoOpenToSpeakAvatar
 import com.zuno.ai.ui.components.ZunoCallTopBar
-import com.zuno.ai.ui.components.ZunoChip
-import com.zuno.ai.ui.components.ZunoCompactTitleTopBar
 import com.zuno.ai.ui.components.ZunoIcon
 import com.zuno.ai.ui.components.ZunoIconButtonSize
 import com.zuno.ai.ui.components.ZunoMenuAction
@@ -127,8 +123,9 @@ fun PeerCallScreen(
     val handleEnd = { onEndCall(elapsedSec) }
     BackHandler(onBack = handleEnd)
 
-    val partnerName = partner?.name ?: "Partner"
-    val partnerShort = partner?.shortName ?: "Partner"
+    val partnerFallback = stringResource(R.string.peer_ui_partner_fallback)
+    val partnerName = partner?.name ?: partnerFallback
+    val partnerShort = partner?.shortName ?: partnerFallback
     val partnerInitial = partner?.initial ?: "L"
     val partnerLevel = partner?.level ?: userLevel
 
@@ -192,7 +189,7 @@ fun PeerCallScreen(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                     )
                     WaitingParticipantTile(
-                        name = stringResource(R.string.call_you_name, userName.ifBlank { "You" }),
+                        name = stringResource(R.string.call_you_name, userName.ifBlank { stringResource(R.string.chat_sender_you) }),
                         initial = userInitial,
                         imageUrl = userImageUrl,
                         subtitle = stringResource(R.string.call_mic_ready_lang, languageName, userLevel),
@@ -215,7 +212,7 @@ fun PeerCallScreen(
                         name = partnerName,
                         initial = partnerInitial,
                         imageUrl = partner?.imageUrl,
-                        subtitle = "Open to speak · $partnerLevel",
+                        subtitle = stringResource(R.string.peer_ui_open_to_speak_level, partnerLevel),
                         badgeText = if (partnerSpeaking) stringResource(R.string.voice_status_dot_speaking) else null,
                         highlightColor = if (partnerSpeaking) ZunoColors.StatusSpeaking else null,
                         isSpeaking = partnerSpeaking,
@@ -226,7 +223,7 @@ fun PeerCallScreen(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                     )
                     ParticipantTile(
-                        name = stringResource(R.string.call_you_name, userName.ifBlank { "You" }),
+                        name = stringResource(R.string.call_you_name, userName.ifBlank { stringResource(R.string.chat_sender_you) }),
                         initial = userInitial,
                         imageUrl = userImageUrl,
                         subtitle = "${if (isMuted) stringResource(R.string.voice_status_dot_muted) else stringResource(R.string.voice_status_dot_listening)} · $languageName $userLevel",
@@ -277,7 +274,7 @@ fun PeerCallScreen(
                             Speaker.USER -> {
                                 ZunoUserBubble(
                                     message = turn.text,
-                                    senderLabel = if (turn.isFinal) "You" else stringResource(R.string.voice_you_speaking),
+                                    senderLabel = if (turn.isFinal) stringResource(R.string.chat_sender_you) else stringResource(R.string.voice_you_speaking),
                                     modifier = turnMod,
                                 )
                             }

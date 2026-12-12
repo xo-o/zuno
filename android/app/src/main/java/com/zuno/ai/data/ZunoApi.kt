@@ -1,6 +1,9 @@
 package com.zuno.ai.data
 
+import android.content.Context
+import androidx.annotation.StringRes
 import com.zuno.ai.BuildConfig
+import com.zuno.ai.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
@@ -30,8 +33,18 @@ class ApiException(message: String, val unauthorized: Boolean = false) : Excepti
 class ZunoApi(
     private val tokenProvider: () -> String?,
     baseUrl: String = BuildConfig.AUTH_BASE_URL,
+    private val appContext: Context? = null,
 ) {
     private val apiUrl = "${baseUrl.trimEnd('/')}/api"
+
+    private fun str(@StringRes id: Int, fallback: String, vararg args: Any): String =
+        appContext?.let { AppLanguagePrefs.localizedContext(it).getString(id, *args) } ?: fallback
+
+    private fun Request.Builder.withAcceptLanguage(): Request.Builder {
+        val tag = appContext?.let { AppLanguagePrefs.activeLanguageTag(it) }
+            ?: java.util.Locale.getDefault().toLanguageTag()
+        return header("Accept-Language", tag)
+    }
 
     suspend fun profile(): Profile = get("/me").toProfile()
 
@@ -89,7 +102,7 @@ class ZunoApi(
     }
 
     suspend fun languages(): List<LearningLanguage> =
-        execute(Request.Builder().url("$apiUrl/languages").get().build()).listOf("languages").map { it.toLearningLanguage() }
+        execute(Request.Builder().url("$apiUrl/languages").withAcceptLanguage().get().build()).listOf("languages").map { it.toLearningLanguage() }
 
     suspend fun notificationPrefs(): NotificationPrefs = get("/me/notifications").getJSONObject("notifications").toNotificationPrefs()
 
@@ -108,9 +121,9 @@ class ZunoApi(
             val response = try {
                 uploadClient.newCall(request).execute()
             } catch (_: IOException) {
-                throw ApiException("Upload failed. Check your connection.")
+                throw ApiException(str(R.string.api_error_upload_connection, "Upload failed. Check your connection."))
             }
-            response.use { if (!it.isSuccessful) throw ApiException("Upload failed (${it.code}).") }
+            response.use { if (!it.isSuccessful) throw ApiException(str(R.string.api_error_upload_code, "Upload failed (${it.code}).", it.code)) }
         }
         val user = send("POST", "/me/avatar/complete", JSONObject().put("key", key)).getJSONObject("user")
         return if (user.isNull("image")) null else user.optString("image")
@@ -133,7 +146,8 @@ class ZunoApi(
     suspend fun unregisterDevice(pushToken: String, token: String?) {
         val request = Request.Builder()
             .url("$apiUrl/devices/${java.net.URLEncoder.encode(pushToken, "UTF-8")}")
-            .header("Authorization", "Bearer ${token ?: throw ApiException("Not signed in", unauthorized = true)}")
+            .header("Authorization", "Bearer ${token ?: throw ApiException(str(R.string.api_error_not_signed_in, "Not signed in"), unauthorized = true)}")
+            .withAcceptLanguage()
             .delete()
             .build()
         execute(request)
@@ -321,12 +335,12 @@ class ZunoApi(
             val response = try {
                 client.newCall(req).execute()
             } catch (_: IOException) {
-                throw ApiException("Can't reach Zuno. Check your connection and try again.")
+                throw ApiException(str(R.string.api_error_connection, "Can't reach Zuno. Check your connection and try again."))
             }
             response.use {
                 when {
-                    it.code == 401 -> throw ApiException("Your session has expired. Please sign in again.", unauthorized = true)
-                    !it.isSuccessful -> throw ApiException("Voice preview unavailable (${it.code}).")
+                    it.code == 401 -> throw ApiException(str(R.string.api_error_session_expired, "Your session has expired. Please sign in again."), unauthorized = true)
+                    !it.isSuccessful -> throw ApiException(str(R.string.api_error_voice_preview_unavailable, "Voice preview unavailable (${it.code}).", it.code))
                     else -> it.body?.bytes() ?: ByteArray(0)
                 }
             }
@@ -339,12 +353,12 @@ class ZunoApi(
             val response = try {
                 client.newCall(req).execute()
             } catch (_: IOException) {
-                throw ApiException("Can't reach Zuno. Check your connection and try again.")
+                throw ApiException(str(R.string.api_error_connection, "Can't reach Zuno. Check your connection and try again."))
             }
             response.use {
                 when {
-                    it.code == 401 -> throw ApiException("Your session has expired. Please sign in again.", unauthorized = true)
-                    !it.isSuccessful -> throw ApiException("Voice sample unavailable (${it.code}).")
+                    it.code == 401 -> throw ApiException(str(R.string.api_error_session_expired, "Your session has expired. Please sign in again."), unauthorized = true)
+                    !it.isSuccessful -> throw ApiException(str(R.string.api_error_voice_sample_unavailable, "Voice sample unavailable (${it.code}).", it.code))
                     else -> it.body?.bytes() ?: ByteArray(0)
                 }
             }
@@ -595,9 +609,9 @@ class ZunoApi(
                 uploadClient.newCall(request).execute()
             } catch (e: IOException) {
                 if (e is java.io.InterruptedIOException && !currentCoroutineContext().isActive) throw e
-                throw ApiException("Upload failed. Check your connection.")
+                throw ApiException(str(R.string.api_error_upload_connection, "Upload failed. Check your connection."))
             }
-            response.use { if (!it.isSuccessful) throw ApiException("Upload failed (${it.code}).") }
+            response.use { if (!it.isSuccessful) throw ApiException(str(R.string.api_error_upload_code, "Upload failed (${it.code}).", it.code)) }
         }
 
     /** Shares an article or YouTube link; the server reads it in the background like a file. */
@@ -943,7 +957,7 @@ class ZunoApi(
                 val phrase = item.optString("phrase").trim()
                 if (phrase.isBlank()) return@mapNotNull null
                 val translation = item.optString("translation").trim()
-                val tag = item.optString("tag").trim().ifBlank { "From this call" }
+                val tag = item.optString("tag").trim().ifBlank { str(R.string.vocab_tag_from_this_call, "From this call") }
                 Triple(phrase, translation, tag)
             }
     }
@@ -1013,6 +1027,7 @@ class ZunoApi(
         val availQuery = availableVersionCode?.takeIf { it > 0 }?.let { "&availableVersionCode=$it" }.orEmpty()
         val req = Request.Builder()
             .url("$apiUrl/app/version?platform=android&versionCode=$currentVersionCode&versionName=$currentVersionName$availQuery")
+            .withAcceptLanguage()
             .get()
             .build()
         execute(req).toAppUpdateInfoOrNull(currentVersionCode, currentVersionName)
@@ -1028,11 +1043,12 @@ class ZunoApi(
         execute(request(path).method(method, (body ?: JSONObject()).toString().toRequestBody(JSON)).build())
 
     private fun request(path: String): Request.Builder {
-        val token = tokenProvider() ?: throw ApiException("Please sign in again.", unauthorized = true)
+        val token = tokenProvider() ?: throw ApiException(str(R.string.api_error_sign_in_again, "Please sign in again."), unauthorized = true)
         return Request.Builder()
             .url("$apiUrl$path")
             .header("Authorization", "Bearer $token")
             .header("X-Timezone", java.util.TimeZone.getDefault().id)
+            .withAcceptLanguage()
     }
 
     private suspend fun execute(request: Request): JSONObject = withContext(Dispatchers.IO) {
@@ -1043,7 +1059,7 @@ class ZunoApi(
                 object : Callback {
                     override fun onFailure(call: Call, e: IOException) {
                         if (cont.isActive) {
-                            cont.resumeWithException(ApiException("Can't reach Zuno. Check your connection and try again."))
+                            cont.resumeWithException(ApiException(str(R.string.api_error_connection, "Can't reach Zuno. Check your connection and try again.")))
                         }
                     }
 
@@ -1060,10 +1076,10 @@ class ZunoApi(
         response.use {
             val raw = it.body?.string().orEmpty()
             when {
-                it.code == 401 -> throw ApiException("Your session has expired. Please sign in again.", unauthorized = true)
+                it.code == 401 -> throw ApiException(str(R.string.api_error_session_expired, "Your session has expired. Please sign in again."), unauthorized = true)
                 !it.isSuccessful -> {
                     val message = runCatching { JSONObject(raw).optString("error") }.getOrNull()
-                    throw ApiException(message?.takeIf(String::isNotBlank) ?: "Something went wrong (${it.code}).")
+                    throw ApiException(message?.takeIf(String::isNotBlank) ?: str(R.string.api_error_generic_code, "Something went wrong (${it.code}).", it.code))
                 }
                 raw.isBlank() -> JSONObject()
                 else -> JSONObject(raw)

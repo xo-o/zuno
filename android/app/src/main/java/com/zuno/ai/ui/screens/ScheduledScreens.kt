@@ -8,7 +8,6 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -549,10 +547,24 @@ fun NewScheduleScreen(
                 Text(stringResource(R.string.schedule_step, 2, 2), style = ZunoType.FootnoteRegular, color = ZunoColors.TextTertiary)
                 val title = editing?.title ?: selectedRoleplay?.title ?: selectedTopic?.title.orEmpty()
                 val meta = when {
-                    editing != null -> listOf(
-                        context.getString(if (editing.isRoleplay) R.string.schedule_kind_roleplay else R.string.schedule_kind_topic),
-                        editing.meta.substringAfter("Topic · ").takeIf { !editing.isRoleplay } ?: editing.meta,
-                    ).joinToString(" · ")
+                    editing != null -> {
+                        val kindLabel = context.getString(
+                            if (editing.isRoleplay) R.string.schedule_kind_roleplay else R.string.schedule_kind_topic,
+                        )
+                        val cleanedMeta = if (!editing.isRoleplay) {
+                            val localizedPrefix = "$kindLabel · "
+                            when {
+                                editing.meta.startsWith(localizedPrefix, ignoreCase = true) ->
+                                    editing.meta.substring(localizedPrefix.length)
+                                editing.meta.startsWith("Topic · ", ignoreCase = true) ->
+                                    editing.meta.substringAfter("Topic · ")
+                                else -> editing.meta
+                            }
+                        } else {
+                            editing.meta
+                        }
+                        listOf(kindLabel, cleanedMeta).filter { it.isNotBlank() }.joinToString(" · ")
+                    }
                     selectedRoleplay != null -> listOf(
                         context.getString(R.string.schedule_kind_roleplay),
                         context.getString(R.string.schedule_roles, selectedRoleplay.userRole, selectedRoleplay.aiRole),

@@ -122,7 +122,7 @@ fun ZunoAssistantBubble(
     translation: String? = null,
     glossary: List<String> = emptyList(),
     showSender: Boolean = true,
-    senderLabel: String = "ZunoAI",
+    senderLabel: String = stringResource(R.string.about_brand_name),
     onListen: (() -> Unit)? = null,
     onListenSlow: (() -> Unit)? = null,
     onTranslate: (() -> Unit)? = null,
@@ -331,10 +331,6 @@ internal fun extractWordWithRangeAtOffset(text: String, offset: Int): Pair<Strin
     return text.substring(start, end) to (start until end)
 }
 
-/** Extracts the clean Unicode word under [offset] for mid-lesson tap-a-word lookup (UC-10). */
-internal fun extractWordAtOffset(text: String, offset: Int): String? =
-    extractWordWithRangeAtOffset(text, offset)?.first
-
 /** Inline AI feedback under a user message (grammar, pronunciation, error rule, audio warning). */
 @Composable
 fun ZunoFeedbackPill(
@@ -384,7 +380,7 @@ fun ZunoComposer(
     onAttach: () -> Unit,
     onVoice: () -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "Ask me anything",
+    placeholder: String = stringResource(R.string.chat_comp_placeholder),
     focusRequester: FocusRequester? = null,
     showAttach: Boolean = true,
     enabled: Boolean = true,
@@ -505,7 +501,7 @@ fun ZunoComposer(
                     icon = R.drawable.zuno_ic_plus,
                     onClick = onAttach,
                     iconSize = 20.dp,
-                    contentDescription = "Attach",
+                    contentDescription = stringResource(R.string.cd_attach),
                 )
             }
             leadingToolbarContent?.invoke(this)
@@ -519,7 +515,7 @@ fun ZunoComposer(
                         style = ZunoIconButtonStyle.Ghost,
                         size = ZunoIconButtonSize.Medium,
                         tint = ZunoColors.IconPrimary,
-                        contentDescription = "Voice mode",
+                        contentDescription = stringResource(R.string.cd_voice_mode),
                     )
                 }
                 val canSend = enabled && sendEnabled
@@ -547,7 +543,7 @@ fun ZunoComposer(
                         icon = if (inverseSendButton) R.drawable.zuno_ic_arrow_up_inverse else R.drawable.zuno_ic_arrow_up,
                         size = 20.dp,
                         tint = if (inverseSendButton) ZunoColors.IconOnInverse else ZunoColors.IconPrimary,
-                        contentDescription = "Send",
+                        contentDescription = stringResource(R.string.cd_send),
                     )
                 }
             } else {
@@ -557,7 +553,7 @@ fun ZunoComposer(
                     style = ZunoIconButtonStyle.Strong,
                     size = ZunoIconButtonSize.Medium,
                     tint = ZunoColors.IconPrimary,
-                    contentDescription = "Voice mode",
+                    contentDescription = stringResource(R.string.cd_voice_mode),
                 )
             }
         }
@@ -568,7 +564,7 @@ fun ZunoComposer(
 @Composable
 fun ZunoTypingBubble(
     modifier: Modifier = Modifier,
-    senderLabel: String = "ZunoAI",
+    senderLabel: String = stringResource(R.string.about_brand_name),
 ) {
     val shape = RoundedCornerShape(
         topStart = ZunoRadius.xs,

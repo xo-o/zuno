@@ -1,5 +1,8 @@
 package com.zuno.ai.model
 
+import androidx.annotation.StringRes
+import com.zuno.ai.R
+
 /**
  * ElevenLabs Eleven v4 Turbo multilingual tutor voice presets (strict 1:1 with TutorAvatarCatalog).
  */
@@ -9,6 +12,7 @@ data class VoiceOption(
     val preset: String,
     val name: String,
     val tag: String,
+    @param:StringRes val tagRes: Int,
 )
 
 object VoiceCatalog {
@@ -19,6 +23,7 @@ object VoiceCatalog {
             preset = "warm",
             name = "Sofía",
             tag = "ElevenLabs · Warm & friendly",
+            tagRes = R.string.voice_tag_warm,
         ),
         VoiceOption(
             id = "EXAVITQu4vr4xnSDxMaL",
@@ -26,6 +31,7 @@ object VoiceCatalog {
             preset = "calm",
             name = "Valeria",
             tag = "ElevenLabs · Calm & patient",
+            tagRes = R.string.voice_tag_calm,
         ),
         VoiceOption(
             id = "Xb7hH8MSUJpSbSDYk0k2",
@@ -33,6 +39,7 @@ object VoiceCatalog {
             preset = "crisp",
             name = "Claire",
             tag = "ElevenLabs · Crisp & clear",
+            tagRes = R.string.voice_tag_crisp,
         ),
         VoiceOption(
             id = "TX3LPaxmHKxFdv7VOQHJ",
@@ -40,6 +47,7 @@ object VoiceCatalog {
             preset = "energetic",
             name = "Mateo",
             tag = "ElevenLabs · Energetic",
+            tagRes = R.string.voice_tag_energetic,
         ),
         VoiceOption(
             id = "cjVigY5qzO86Huf0OWal",
@@ -47,6 +55,7 @@ object VoiceCatalog {
             preset = "steady",
             name = "Lucas",
             tag = "ElevenLabs · Steady & clear",
+            tagRes = R.string.voice_tag_steady,
         ),
         VoiceOption(
             id = "bIHbv24MWmeRgasZH58o",
@@ -54,6 +63,7 @@ object VoiceCatalog {
             preset = "casual",
             name = "Ethan",
             tag = "ElevenLabs · Casual & relaxed",
+            tagRes = R.string.voice_tag_casual,
         ),
     )
 

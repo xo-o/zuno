@@ -7,6 +7,8 @@ import android.util.Patterns
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.zuno.ai.R
+import com.zuno.ai.data.AppLanguagePrefs
 import com.zuno.ai.push.Push
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,7 +43,7 @@ data class AuthFormState(
 
 class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val api = AuthApi()
+    private val api = AuthApi(appContext = application.applicationContext)
     private val tokenStore = SessionTokenStore(application)
     private val flowPrefs = application.applicationContext.getSharedPreferences(FLOW_PREFS_NAME, Context.MODE_PRIVATE)
     private var pollingJob: kotlinx.coroutines.Job? = null
@@ -70,7 +72,8 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     fun sendMagicLink(rawEmail: String) {
         val email = rawEmail.trim()
         if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
-            _form.update { it.copy(error = "Enter a valid email address.") }
+            val msg = AppLanguagePrefs.localizedContext(getApplication()).getString(R.string.auth_error_invalid_email)
+            _form.update { it.copy(error = msg) }
             return
         }
         val flowId = java.util.UUID.randomUUID().toString()

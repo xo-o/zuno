@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -36,21 +34,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -84,28 +77,33 @@ fun ZunoAttachSheet(
     onFiles: () -> Unit,
     onPasteLink: (() -> Unit)? = null,
     onRemind: (() -> Unit)? = null,
-    title: String = "Add to this chat",
+    title: String = stringResource(R.string.attach_title_chat),
 ) {
     ZunoSheet(onDismiss = onDismiss, title = title) {
         Row(
             modifier = Modifier.padding(horizontal = ZunoSpace.s12),
             horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
         ) {
-            AttachTile("Camera", R.drawable.zuno_ic_camera, onCamera, Modifier.weight(1f))
-            AttachTile("Photos", R.drawable.zuno_ic_image, onPhotos, Modifier.weight(1f))
-            AttachTile("Files", R.drawable.zuno_ic_file, onFiles, Modifier.weight(1f))
+            AttachTile(stringResource(R.string.attach_comp_camera), R.drawable.zuno_ic_camera, onCamera, Modifier.weight(1f))
+            AttachTile(stringResource(R.string.attach_comp_photos), R.drawable.zuno_ic_image, onPhotos, Modifier.weight(1f))
+            AttachTile(stringResource(R.string.attach_comp_files), R.drawable.zuno_ic_file, onFiles, Modifier.weight(1f))
         }
         if (onPasteLink != null || onRemind != null) {
             Column {
-                ZunoSectionHeader(title = "More", modifier = Modifier.padding(horizontal = ZunoSpace.s12))
+                ZunoSectionHeader(title = stringResource(R.string.schedule_section_more), modifier = Modifier.padding(horizontal = ZunoSpace.s12))
                 onPasteLink?.let {
-                    SheetRow(R.drawable.zuno_ic_link, "Paste a link", "Article or video to discuss", it)
+                    SheetRow(
+                        R.drawable.zuno_ic_link,
+                        stringResource(R.string.attach_comp_paste_link),
+                        stringResource(R.string.attach_comp_paste_link_desc),
+                        it,
+                    )
                 }
                 onRemind?.let {
                     SheetRow(
                         R.drawable.zuno_ic_alarm,
-                        "Remind me to continue",
-                        "Get a nudge later — reopens this chat as you left it",
+                        stringResource(R.string.attach_comp_remind_continue),
+                        stringResource(R.string.attach_comp_remind_continue_desc),
                         it,
                         chevron = true,
                     )
@@ -174,9 +172,9 @@ fun ZunoPasteLinkSheet(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
     fun submit() {
         if (valid) onAdd(url.trim())
     }
-    ZunoSheet(onDismiss = onDismiss, title = "Paste a link") {
+    ZunoSheet(onDismiss = onDismiss, title = stringResource(R.string.attach_comp_paste_link)) {
         Text(
-            "Share an article or a YouTube video. Zuno reads it so you can talk about it together.",
+            stringResource(R.string.attach_comp_paste_link_body),
             style = ZunoType.BodySmall,
             color = ZunoColors.TextSecondary,
             modifier = Modifier.padding(horizontal = ZunoSpace.s12),
@@ -190,7 +188,7 @@ fun ZunoPasteLinkSheet(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
             modifier = Modifier.padding(horizontal = ZunoSpace.s12).focusRequester(focusRequester),
         )
         ZunoButton(
-            label = "Add link",
+            label = stringResource(R.string.attach_comp_add_link),
             onClick = ::submit,
             enabled = valid,
             modifier = Modifier.fillMaxWidth().padding(horizontal = ZunoSpace.s12),
@@ -222,9 +220,9 @@ fun ZunoReminderSheet(
     var selected by remember(custom) {
         mutableStateOf(custom ?: options.firstOrNull { it.isTonight } ?: options.first())
     }
-    ZunoSheet(onDismiss = onDismiss, title = "Remind me to continue") {
+    ZunoSheet(onDismiss = onDismiss, title = stringResource(R.string.attach_comp_remind_continue)) {
         Text(
-            "We’ll send you a reminder. Tapping it reopens this chat exactly as you left it — same history, same attachments.",
+            stringResource(R.string.attach_comp_remind_body),
             style = ZunoType.BodySmall,
             color = ZunoColors.TextSecondary,
             modifier = Modifier.padding(horizontal = ZunoSpace.s12),
@@ -238,14 +236,14 @@ fun ZunoReminderSheet(
                 ZunoChip(option.label, onClick = { selected = option }, selected = option == selected)
             }
             ZunoChip(
-                label = custom?.label ?: "Pick a time",
+                label = custom?.label ?: stringResource(R.string.attach_comp_pick_time),
                 onClick = onPickTime,
                 leadingIcon = R.drawable.zuno_ic_clock_small,
                 selected = custom != null && custom == selected,
             )
         }
         ZunoButton(
-            label = "Set reminder",
+            label = stringResource(R.string.attach_comp_set_reminder),
             onClick = { onSet(selected) },
             modifier = Modifier.fillMaxWidth().padding(horizontal = ZunoSpace.s12),
         )
@@ -290,7 +288,7 @@ fun ZunoDraftAttachment(
             }
             if (busy || failed) {
                 Box(Modifier.fillMaxSize().background(ZunoColors.BgScrim), contentAlignment = Alignment.Center) {
-                    if (failed) ZunoIcon(R.drawable.zuno_ic_alert_circle, 20.dp, contentDescription = "Failed — tap to retry")
+                    if (failed) ZunoIcon(R.drawable.zuno_ic_alert_circle, 20.dp, contentDescription = stringResource(R.string.attach_comp_failed_retry_cd))
                     else ZunoSpinner(size = 20.dp)
                 }
             }
@@ -305,19 +303,20 @@ fun ZunoDraftAttachment(
                     .clickable(role = Role.Button, onClick = onRemove),
                 contentAlignment = Alignment.Center,
             ) {
-                ZunoIcon(R.drawable.zuno_ic_x_small, 12.dp, contentDescription = "Remove")
+                ZunoIcon(R.drawable.zuno_ic_x_small, 12.dp, contentDescription = stringResource(R.string.topics_menu_remove))
             }
         }
     } else {
+        val ctx = LocalContext.current
         val meta = when (val state = draft.state) {
-            is DraftUploadState.Failed -> "Failed · Tap to retry"
-            is DraftUploadState.Uploading -> "Uploading · ${(state.progress * 100).roundToInt()}%"
-            DraftUploadState.Processing -> if (draft.isLink) "Reading link…" else "Reading…"
-            DraftUploadState.Preparing -> "Preparing…"
+            is DraftUploadState.Failed -> stringResource(R.string.attach_comp_failed_retry)
+            is DraftUploadState.Uploading -> stringResource(R.string.attach_comp_uploading_pct, (state.progress * 100).roundToInt())
+            DraftUploadState.Processing -> stringResource(if (draft.isLink) R.string.attach_comp_reading_link else R.string.attach_comp_reading)
+            DraftUploadState.Preparing -> stringResource(R.string.attach_comp_preparing)
             DraftUploadState.Ready -> when {
                 draft.isLink -> linkMeta(draft.mimeType, draft.url)
-                wide -> readMeta(draft.pageCount, draft.sectionCount) ?: AttachmentFiles.describe(draft.mimeType, draft.sizeBytes)
-                else -> AttachmentFiles.describe(draft.mimeType, draft.sizeBytes)
+                wide -> readMeta(draft.pageCount, draft.sectionCount) ?: AttachmentFiles.describe(draft.mimeType, draft.sizeBytes, ctx)
+                else -> AttachmentFiles.describe(draft.mimeType, draft.sizeBytes, ctx)
             }
         }
         FileCard(
@@ -334,19 +333,21 @@ fun ZunoDraftAttachment(
 }
 
 /** "Read · 12 pages · 3 sections" once Zuno has read a document. */
+@Composable
 private fun readMeta(pages: Int?, sections: Int?): String? {
     val parts = listOfNotNull(
-        pages?.let { if (it == 1) "1 page" else "$it pages" },
-        sections?.let { if (it == 1) "1 section" else "$it sections" },
+        pages?.let { pluralStringResource(R.plurals.attach_comp_pages, it, it) },
+        sections?.let { pluralStringResource(R.plurals.attach_comp_sections, it, it) },
     )
-    return if (parts.isEmpty()) null else (listOf("Read") + parts).joinToString(" · ")
+    return if (parts.isEmpty()) null else (listOf(stringResource(R.string.attach_comp_read)) + parts).joinToString(" · ")
 }
 
 /** "Video · youtube.com" / "Article · elpais.com" */
+@Composable
 private fun linkMeta(mimeType: String, url: String?): String {
     val host = url?.let { runCatching { Uri.parse(if ("://" in it) it else "https://$it").host }.getOrNull() }
         ?.removePrefix("www.")
-    val type = if (mimeType.startsWith("video/")) "Video" else "Article"
+    val type = stringResource(if (mimeType.startsWith("video/")) R.string.attach_comp_type_video else R.string.attach_comp_type_article)
     return listOfNotNull(type, host).joinToString(" · ")
 }
 
@@ -399,7 +400,7 @@ private fun FileCard(
                 Modifier.size(24.dp).clip(CircleShape).clickable(role = Role.Button, onClick = it),
                 contentAlignment = Alignment.Center,
             ) {
-                ZunoIcon(R.drawable.zuno_ic_x_muted, 16.dp, contentDescription = "Remove")
+                ZunoIcon(R.drawable.zuno_ic_x_muted, 16.dp, contentDescription = stringResource(R.string.topics_menu_remove))
             }
         }
     }
@@ -438,7 +439,7 @@ fun ZunoMessageAttachments(
                 )
                 AttachmentKind.Document -> FileCard(
                     name = attachment.fileName,
-                    meta = AttachmentFiles.describe(attachment.mimeType, attachment.sizeBytes),
+                    meta = AttachmentFiles.describe(attachment.mimeType, attachment.sizeBytes, LocalContext.current),
                     modifier = Modifier.width(240.dp),
                     onClick = { onOpen(attachment) },
                 )
@@ -469,7 +470,7 @@ fun ZunoPendingAttachments(drafts: List<DraftAttachment>, modifier: Modifier = M
                 )
                 else -> FileCard(
                     name = draft.name,
-                    meta = AttachmentFiles.describe(draft.mimeType, draft.sizeBytes),
+                    meta = AttachmentFiles.describe(draft.mimeType, draft.sizeBytes, LocalContext.current),
                     modifier = Modifier.width(240.dp),
                 )
             }
@@ -517,53 +518,6 @@ fun ZunoContextStatus(label: String, modifier: Modifier = Modifier, onClick: (()
     }
 }
 
-/** Upload Area — dashed drop zone with Files / Photos / Camera sources (New topic material). */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun ZunoUploadArea(
-    onFiles: () -> Unit,
-    onPhotos: () -> Unit,
-    onCamera: () -> Unit,
-    modifier: Modifier = Modifier,
-    title: String = "Add learning material",
-    description: String = "Class notes, a PDF chapter or photos of your textbook. Up to 20 MB each.",
-) {
-    val radius = ZunoRadius.lg
-    val dashColor = ZunoColors.BorderStrong
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(radius))
-            .background(ZunoColors.SurfaceSubtle)
-            .drawBehind {
-                val stroke = 1.dp.toPx()
-                drawRoundRect(
-                    color = dashColor,
-                    topLeft = androidx.compose.ui.geometry.Offset(stroke / 2, stroke / 2),
-                    size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
-                    cornerRadius = CornerRadius(radius.toPx()),
-                    style = Stroke(width = stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
-                )
-            }
-            .padding(start = ZunoSpace.s20, end = ZunoSpace.s20, top = ZunoSpace.s24, bottom = ZunoSpace.s20),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
-    ) {
-        Box(Modifier.size(44.dp).clip(CircleShape).background(ZunoColors.SurfaceStrong), contentAlignment = Alignment.Center) {
-            ZunoIcon(R.drawable.zuno_ic_upload, 22.dp)
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ZunoSpace.s4)) {
-            Text(title, style = ZunoType.LabelLarge, color = ZunoColors.TextPrimary, textAlign = TextAlign.Center)
-            Text(description, style = ZunoType.FootnoteRegular, color = ZunoColors.TextTertiary, textAlign = TextAlign.Center)
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8, Alignment.CenterHorizontally)) {
-            ZunoChip("Files", onFiles, leadingIcon = R.drawable.zuno_ic_file_small)
-            ZunoChip("Photos", onPhotos, leadingIcon = R.drawable.zuno_ic_image_small)
-            ZunoChip("Camera", onCamera, leadingIcon = R.drawable.zuno_ic_camera_small)
-        }
-    }
-}
-
 /** Full-screen photo viewer. */
 @Composable
 fun ZunoImageViewer(attachment: Attachment, onDismiss: () -> Unit) {
@@ -589,7 +543,7 @@ fun ZunoImageViewer(attachment: Attachment, onDismiss: () -> Unit) {
                 onClick = onDismiss,
                 style = ZunoIconButtonStyle.Subtle,
                 iconSize = 16.dp,
-                contentDescription = "Close",
+                contentDescription = stringResource(R.string.cd_close),
                 modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(ZunoSpace.s16),
             )
         }

@@ -1,5 +1,4 @@
 export const SITE_DOMAIN = "heyzuno.app";
-export const SITE_URL = `https://${SITE_DOMAIN}`;
 
 /** Zuno backend (Hono). Override with NEXT_PUBLIC_API_URL for local development. */
 export const API_URL = (

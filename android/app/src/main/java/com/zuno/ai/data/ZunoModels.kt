@@ -179,6 +179,7 @@ data class Profile(
     val displayName: String get() = name.trim().ifBlank { email.substringBefore('@') }
     val language: LearningLanguage get() = LearningLanguages.find(targetLanguage)
     val detail: String get() = "${language.englishName} · $level"
+    fun detail(context: android.content.Context): String = "${language.displayName(context)} · $level"
     val isPro: Boolean get() = plan == "pro"
     val signedInWithGoogle: Boolean get() = "google" in providers
 }

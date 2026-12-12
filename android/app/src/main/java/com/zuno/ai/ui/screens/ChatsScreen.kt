@@ -8,8 +8,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -294,7 +292,7 @@ fun ChatsScreen(
                                                     openToSpeak = item.openToSpeak,
                                                     online = item.openToSpeak,
                                                     isPartner = false,
-                                                    activeLabel = if (item.openToSpeak) "Open to speak" else "",
+                                                    activeLabel = if (item.openToSpeak) context.getString(R.string.chats_open_to_speak) else "",
                                                 )
                                             onOpenPeerChat(partner)
                                         }
@@ -695,7 +693,7 @@ private fun UnifiedConversationRow(
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     if (item.kind == UnifiedChatKind.Ai) {
-                        TagBadgePill("AI")
+                        TagBadgePill(stringResource(R.string.chat_ui_ai_badge))
                     } else if (item.openToSpeak) {
                         Box(
                             modifier = Modifier
@@ -1426,7 +1424,7 @@ fun MemberProfileSheet(
                 Text(
                     text = stringResource(
                         R.string.member_stats,
-                        "Native ${member.nativeLanguage}",
+                        stringResource(R.string.chat_ui_native_lang, member.nativeLanguage),
                         member.streakDays,
                         member.sessionsCount,
                     ),
@@ -1489,13 +1487,14 @@ fun MemberProfileSheet(
     }
 }
 
+@Composable
 internal fun formatCompactTime(millis: Long, capitalizeNow: Boolean = false): String {
     val diffMs = (System.currentTimeMillis() - millis).coerceAtLeast(0L)
     val mins = diffMs / 60_000L
     return when {
-        mins < 1 -> if (capitalizeNow) "Now" else "now"
-        mins < 60 -> "${mins}m"
-        mins < 60 * 24 -> "${mins / 60}h"
-        else -> "${mins / (60 * 24)}d"
+        mins < 1 -> stringResource(if (capitalizeNow) R.string.chat_ui_now_cap else R.string.peer_ui_now_lower)
+        mins < 60 -> stringResource(R.string.chat_ui_compact_minutes, mins)
+        mins < 60 * 24 -> stringResource(R.string.chat_ui_compact_hours, mins / 60)
+        else -> stringResource(R.string.chat_ui_compact_days, mins / (60 * 24))
     }
 }

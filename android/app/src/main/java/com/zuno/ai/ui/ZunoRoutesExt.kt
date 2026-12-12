@@ -15,6 +15,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -143,7 +144,7 @@ internal fun VocabularyRouteHost(
                 library = vocabLibrary,
                 onPreviewPhrase = zunoViewModel::previewVocabPhrase,
                 onAddPhrase = { phrase, translation, contextNote ->
-                    zunoViewModel.addVocabPhrase(phrase, translation, "Added manually", contextNote) {
+                    zunoViewModel.addVocabPhrase(phrase, translation, str(R.string.vocab_ui_added_manually, emptyArray()), contextNote) {
                         toasts.show(ToastEvent(str(R.string.vocab_added_toast, arrayOf(phrase)), ToastIcon.Check))
                     }
                 },
@@ -283,7 +284,7 @@ internal fun LiveRoomsRouteHost(
                 busy = busy,
                 onBack = pop,
                 onJoinRoom = { roomTitle ->
-                    toasts.show(ToastEvent("Joining $roomTitle…", ToastIcon.Check))
+                    toasts.show(ToastEvent(context.getString(R.string.route_ui_joining_room, roomTitle), ToastIcon.Check))
                     withMicrophone(startHomeCall)
                 },
                 onCreateRoom = { navigate(ZunoRoute.CreateLiveRoom(isPrivate = false)) },
@@ -361,8 +362,8 @@ internal fun LiveRoomsRouteHost(
                     busy = busy,
                     onBack = pop,
                     onInvite = {
-                        val inviteText = roomObj.code?.let { "Join my Zuno Live Room with code: $it" }
-                            ?: "Join my Zuno Live Room: ${roomObj.title}"
+                        val inviteText = roomObj.code?.let { context.getString(R.string.route_ui_invite_room_code, it) }
+                            ?: context.getString(R.string.route_ui_invite_room_title, roomObj.title)
                         shareLink(inviteText)
                     },
                     onStartRoom = {
@@ -399,7 +400,7 @@ internal fun LiveRoomsRouteHost(
                     languageName = LearningLanguages.find(roomObj.language, languages).displayName(appLanguage),
                     busy = busy,
                     onBack = pop,
-                    onShare = { shareLink("Join Zuno Live Room: ${roomObj.title}") },
+                    onShare = { shareLink(context.getString(R.string.route_ui_share_room_title, roomObj.title)) },
                     onJoin = {
                         withMicrophone {
                             runWithVoicePermissions {
@@ -432,7 +433,7 @@ internal fun LiveRoomsRouteHost(
                 ?: liveRooms.items?.featured?.takeIf { it.id == screen.roomId }
                 ?: liveRooms.items?.rooms?.firstOrNull { it.id == screen.roomId }
             if (roomObj != null) {
-                val userName = profile?.firstName?.ifBlank { null } ?: profile?.displayName.orEmpty().ifBlank { "You" }
+                val userName = profile?.firstName?.ifBlank { null } ?: profile?.displayName.orEmpty().ifBlank { stringResource(R.string.chat_sender_you) }
                 val userInitial = userName.take(1).uppercase()
                 ActiveLiveRoomScreen(
                     roomData = roomObj,
@@ -454,13 +455,16 @@ internal fun LiveRoomsRouteHost(
                     onNextQuestion = { zunoViewModel.updateLiveRoom(roomObj.id, nextQuestion = true) },
                     onSwitchVisibility = {
                         val nextVis = if (roomObj.isPublic) "private" else "public"
+                        val nextVisLabel = context.getString(
+                            if (roomObj.isPublic) R.string.topics_private_badge else R.string.topics_public_badge,
+                        )
                         zunoViewModel.updateLiveRoom(roomObj.id, visibility = nextVis) {
-                            toasts.show(ToastEvent("Room switched to $nextVis", ToastIcon.Check))
+                            toasts.show(ToastEvent(context.getString(R.string.route_ui_room_switched_visibility, nextVisLabel), ToastIcon.Check))
                         }
                     },
                     onInviteMember = {
-                        val inviteText = roomObj.code?.let { "Join my Zuno Live Room with code: $it" }
-                            ?: "Join my Zuno Live Room: ${roomObj.title}"
+                        val inviteText = roomObj.code?.let { context.getString(R.string.route_ui_invite_room_code, it) }
+                            ?: context.getString(R.string.route_ui_invite_room_title, roomObj.title)
                         shareLink(inviteText)
                     },
                     onSpeakStarter = { starter ->
@@ -849,7 +853,9 @@ internal fun SettingsAndNotificationsRouteHost(
             onStartTrial = { yearly ->
                 toasts.show(
                     ToastEvent(
-                        if (yearly) "7-day Zuno Pro trial selected" else "Monthly Zuno Pro plan selected",
+                        localizedContext.getString(
+                            if (yearly) R.string.route_ui_pro_trial_selected else R.string.route_ui_pro_monthly_selected,
+                        ),
                         ToastIcon.Check,
                     ),
                 )
@@ -857,7 +863,9 @@ internal fun SettingsAndNotificationsRouteHost(
             },
             onOpenTerms = openTerms,
             onOpenPrivacy = openPrivacy,
-            onRestorePurchases = { toasts.show(ToastEvent("No previous purchases found", ToastIcon.Alert)) },
+            onRestorePurchases = {
+                toasts.show(ToastEvent(localizedContext.getString(R.string.route_ui_no_previous_purchases), ToastIcon.Alert))
+            },
             modifier = modifier,
         )
 
@@ -960,8 +968,9 @@ internal fun VoiceLessonRouteHost(
         isMuted -> VoiceCallStatus.Muted
         else -> VoiceCallStatus.Listening
     }
+    val context = LocalContext.current
     val recentTurns = if (inVoice) voiceMessages.drop(voiceMessageStart) else emptyList()
-    val userName = profile?.firstName?.ifBlank { null } ?: profile?.displayName.orEmpty().ifBlank { "You" }
+    val userName = profile?.firstName?.ifBlank { null } ?: profile?.displayName.orEmpty().ifBlank { stringResource(R.string.chat_sender_you) }
     val userInitial = userName.take(1).uppercase()
 
     VoiceModeScreen(
@@ -980,12 +989,12 @@ internal fun VoiceLessonRouteHost(
         isMuted = isMuted,
         menu = listOf(
             ZunoMenuAction(
-                label = if (isQuietMode) "Switch to voice" else "Quiet mode (type)",
+                label = stringResource(if (isQuietMode) R.string.route_ui_switch_to_voice else R.string.route_ui_quiet_mode_type),
                 icon = if (isQuietMode) R.drawable.zuno_ic_t_mic else R.drawable.zuno_ic_keyboard,
                 onClick = { viewModel.setQuietMode(!isQuietMode) },
             ),
             ZunoMenuAction(
-                label = "Finish & see summary",
+                label = stringResource(R.string.route_ui_finish_see_summary),
                 icon = R.drawable.zuno_ic_t_check_circle,
                 dividerBefore = true,
                 onClick = { viewModel.sendLessonAction("finish_early", null) },
@@ -994,6 +1003,8 @@ internal fun VoiceLessonRouteHost(
         isLessonMode = true,
         callMode = VoiceCallMode.Lesson,
         lessonPosition = screen.position,
+        lessonTitle = currentLesson?.title.orEmpty().ifBlank { topicDetail?.summary?.title.orEmpty() },
+        lessonTutorName = "ZunoAI",
         learnerLevel = profile?.level ?: "B1",
         lessonStage = lessonStage,
         lessonTurns = lessonTurns,
@@ -1006,7 +1017,7 @@ internal fun VoiceLessonRouteHost(
         hasConnectionLost = hasConnectionLost,
         reconnectedBanner = reconnectedBanner,
         savedVocabPhrases = savedVocabPhrases,
-        targetLanguageName = language.englishName,
+        targetLanguageName = language.displayName(LocalContext.current),
         userName = userName,
         userInitial = userInitial,
         userImageUrl = profile?.imageUrl,
@@ -1020,19 +1031,13 @@ internal fun VoiceLessonRouteHost(
         onToggleSpeaker = { viewModel.toggleSpeaker() },
         onLessonAction = { action, payload -> viewModel.sendLessonAction(action, payload) },
         onSendTextTurn = { text, source -> viewModel.sendTextTurn(text, source) },
-        onPauseAndSave = {
+        onPauseLesson = {
+            viewModel.setMicPausedForAudioPreview(true)
             viewModel.sendLessonAction("pause_session", null)
-            val elapsedSec = callStartedAt?.let { ((System.currentTimeMillis() - it) / 1000L).toInt().coerceAtLeast(1) } ?: 0
-            zunoViewModel.saveLessonCheckpoint(
-                lessonId = screen.lessonId,
-                conversationId = screen.conversationId,
-                stage = lessonStage,
-                elapsedSec = elapsedSec,
-                quietMode = isQuietMode,
-            )
-            onEndVoice(false)
-            zunoViewModel.loadTopic(screen.topicId)
-            if (isCurrentTop) onPop()
+        },
+        onResumeLesson = {
+            viewModel.setMicPausedForAudioPreview(false)
+            viewModel.sendLessonAction("resume_session", null)
         },
         onFinishEarly = {
             viewModel.sendLessonAction("finish_early", null)
@@ -1046,11 +1051,11 @@ internal fun VoiceLessonRouteHost(
         onSaveLookupWord = { word, translation ->
             val added = zunoViewModel.toggleSavedVocabularyPhrase(
                 phrase = word,
-                source = "Topic session · Lesson ${screen.position}",
+                source = context.getString(R.string.route_ui_topic_lesson_source, screen.position),
                 translation = translation,
             )
             if (added) {
-                toasts.show(ToastEvent("Saved “$word” to your vocabulary", ToastIcon.Check))
+                toasts.show(ToastEvent(context.getString(R.string.route_ui_saved_word_vocab, word), ToastIcon.Check))
             }
         },
         onPlayLocalSample = { sample, slow ->
@@ -1070,6 +1075,7 @@ internal fun VoiceLessonRouteHost(
         },
         onEnd = {
             onEndVoice(false)
+            zunoViewModel.loadTopic(screen.topicId)
             if (isCurrentTop) onPop()
         },
         onInterrupt = { viewModel.interrupt() },
@@ -1121,7 +1127,7 @@ internal fun LessonEvaluationRouteHost(
         onToggleSavePhrase = { phrase ->
             val added = zunoViewModel.toggleSavedVocabularyPhrase(
                 phrase = phrase,
-                source = "Topic session · Lesson ${lesson?.position ?: 1}",
+                source = context.getString(R.string.route_ui_topic_lesson_source, lesson?.position ?: 1),
             )
             if (added) {
                 toasts.show(
@@ -1137,7 +1143,7 @@ internal fun LessonEvaluationRouteHost(
         onSaveAllPhrases = { phrases ->
             val addedCount = zunoViewModel.saveAllVocabularyPhrases(
                 phrases = phrases,
-                source = "Topic session · Lesson ${lesson?.position ?: 1}",
+                source = context.getString(R.string.route_ui_topic_lesson_source, lesson?.position ?: 1),
             )
             if (addedCount > 0) {
                 toasts.show(
@@ -1295,7 +1301,7 @@ internal fun ChatRouteHost(
             slow = true,
         )
     }
-    val vocabSourceLabel = if (isHomeFreeTalk) "Zuno · Free Talk" else chatTutor.displayName
+    val vocabSourceLabel = if (isHomeFreeTalk) localizedContext.getString(R.string.app_banner_zuno_free_talk) else chatTutor.displayName
     val savePhrase: (String, String) -> Unit = { phrase, translation ->
         if (phrase.isNotBlank()) {
             zunoViewModel.captureVocabPhrases(
@@ -1373,7 +1379,7 @@ internal fun ChatRouteHost(
                 zunoViewModel.captureVocabPhrases(items) {
                     toasts.show(
                         ToastEvent(
-                            "Saved ${items.size} phrases to your vocabulary",
+                            localizedContext.resources.getQuantityString(R.plurals.route_ui_saved_phrases_vocab, items.size, items.size),
                             ToastIcon.Check,
                         ),
                     )
@@ -1511,8 +1517,15 @@ internal fun ChatRouteHost(
     )
 
     explainSheet?.let { sheet ->
+        val localizedFreeTalk = stringResource(R.string.session_kind_free_talk)
+        val localizedFreeTalkAlt = stringResource(R.string.home_free_talk_title)
         val topicSuffix = conversation?.title
-            ?.takeIf { it.isNotBlank() && !it.equals("Free Talk", ignoreCase = true) }
+            ?.takeIf {
+                it.isNotBlank() &&
+                    !it.equals("Free Talk", ignoreCase = true) &&
+                    !it.equals(localizedFreeTalk, ignoreCase = true) &&
+                    !it.equals(localizedFreeTalkAlt, ignoreCase = true)
+            }
             ?.let { " · $it" }
             .orEmpty()
         AiFriendExplainSheet(

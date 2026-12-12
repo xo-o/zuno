@@ -37,7 +37,6 @@ import com.zuno.ai.data.LiveRoom
 import com.zuno.ai.data.LiveRoomsBrowse
 import com.zuno.ai.data.MaterialPart
 import com.zuno.ai.data.PeerConversationThread
-import com.zuno.ai.data.PeerLearner
 import com.zuno.ai.data.PeerMessage
 import com.zuno.ai.data.PreparedFile
 import com.zuno.ai.data.PresenceEvent
@@ -187,7 +186,7 @@ data class MaterialAnalysis(
 class ZunoViewModel(application: Application) : AndroidViewModel(application) {
 
     private val tokenStore = SessionTokenStore(application)
-    private val api = ZunoApi(tokenProvider = tokenStore::read)
+    private val api = ZunoApi(tokenProvider = tokenStore::read, appContext = application.applicationContext)
     private val presenceSocket = PresenceSocketClient(tokenProvider = tokenStore::read, scope = viewModelScope)
     private val draftStore = DraftStore(application)
 

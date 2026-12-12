@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -254,10 +253,11 @@ fun PeerChatScreen(
                     verticalArrangement = Arrangement.spacedBy(ZunoSpace.s16),
                 ) {
                     item(key = "time-header") {
+                        val headerContext = LocalContext.current
                         val headerText = if (messages.isNotEmpty()) {
-                            formatDayTime(messages.first().createdAtMillis)
+                            formatDayTime(headerContext, messages.first().createdAtMillis)
                         } else {
-                            formatDayTime(System.currentTimeMillis())
+                            formatDayTime(headerContext, System.currentTimeMillis())
                         }
                         if (messages.isEmpty()) {
                             // `PC-01 · 1`: Empty new 1:1 chat shows hairline divider with timestamp
@@ -274,17 +274,18 @@ fun PeerChatScreen(
                     }
 
                     items(messages, key = { it.id }) { msg ->
+                        val partnerFallback = stringResource(R.string.peer_ui_partner_fallback)
                         when (msg.kind) {
                             "call_invite" -> CallRoomInviteCard(
                                 message = msg,
-                                partnerName = partner?.name ?: "Partner",
+                                partnerName = partner?.name ?: partnerFallback,
                                 activeCall = activeCall,
                                 onDecline = { msg.callRoomId?.let(onDeclineCall) },
                                 onJoin = { msg.callRoomId?.let(onJoinCall) },
                             )
                             "missed_invite" -> MissedInviteCard(
                                 message = msg,
-                                partnerShortName = partner?.shortName ?: "Partner",
+                                partnerShortName = partner?.shortName ?: partnerFallback,
                                 onTapToCall = onStartCall,
                             )
                             "call_summary" -> PeerCallSummaryCard(
@@ -308,7 +309,7 @@ fun PeerChatScreen(
                                             }
                                         },
                                         horizontalAlignment = if (msg.isMine) Alignment.End else Alignment.Start,
-                                        senderLabel = if (msg.isMine) null else (partner?.name ?: "Partner"),
+                                        senderLabel = if (msg.isMine) null else (partner?.name ?: partnerFallback),
                                     )
                                 }
                             }
@@ -329,7 +330,7 @@ fun PeerChatScreen(
                                 } else {
                                     val isTranslationRevealed = msg.id in revealedTranslations
                                     IncomingMemberBubble(
-                                        senderName = partner?.name ?: "Partner",
+                                        senderName = partner?.name ?: partnerFallback,
                                         text = msg.text,
                                         attachments = msg.attachments,
                                         translation = msg.translation.takeIf { isTranslationRevealed },
@@ -436,7 +437,7 @@ fun PeerChatScreen(
                         inverseSendButton = true,
                         placeholder = stringResource(
                             R.string.member_message_placeholder,
-                            partner?.shortName ?: "Partner",
+                            partner?.shortName ?: stringResource(R.string.peer_ui_partner_fallback),
                         ),
                         enabled = thread != null,
                     )
@@ -514,7 +515,7 @@ fun PeerChatScreen(
     if (confirmDelete && partner != null) {
         ZunoDialog(
             title = stringResource(R.string.member_menu_delete_chat),
-            body = "Your 1:1 messages with ${partner.name} will be removed from your inbox.",
+            body = stringResource(R.string.peer_ui_delete_chat_body, partner.name),
             confirmLabel = stringResource(R.string.common_delete),
             dismissLabel = stringResource(R.string.common_cancel),
             destructive = true,
@@ -797,7 +798,7 @@ private fun CallRoomInviteCard(
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ZunoSpace.s2)) {
                 Text(
-                    text = if (message.isMine) "You invited $short to talk" else stringResource(R.string.member_call_invite_title, short),
+                    text = if (message.isMine) stringResource(R.string.peer_ui_you_invited_to_talk, short) else stringResource(R.string.member_call_invite_title, short),
                     style = ZunoType.LabelMedium,
                     color = ZunoColors.TextPrimary,
                 )
@@ -858,7 +859,7 @@ private fun MissedInviteCard(
         )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ZunoSpace.s2)) {
             Text(
-                text = "Missed invite to talk · $timeText",
+                text = stringResource(R.string.peer_ui_missed_invite_time, timeText),
                 style = ZunoType.LabelMedium,
                 color = ZunoColors.TextPrimary,
             )
@@ -884,8 +885,10 @@ private fun PeerCallSummaryCard(
     val title = message.durationSec?.let { dur ->
         val mm = "%02d".format(dur / 60)
         val ss = "%02d".format(dur % 60)
-        val label = if (message.isVideo) "Video call" else "Voice call"
-        "$label · $mm:$ss · Ended"
+        stringResource(
+            if (message.isVideo) R.string.call_summary_video_title else R.string.call_summary_voice_title,
+            "$mm:$ss",
+        )
     } ?: message.text
 
     // `PC-01 · 4`: Call Summary Card
@@ -959,7 +962,7 @@ private fun IncomingInviteNotificationBanner(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "$partnerName invited you to talk",
+                    text = stringResource(R.string.peer_ui_partner_invited_you, partnerName),
                     style = ZunoType.LabelMedium,
                     color = ZunoColors.TextPrimary,
                     maxLines = 1,
@@ -967,7 +970,7 @@ private fun IncomingInviteNotificationBanner(
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = "now",
+                    text = stringResource(R.string.peer_ui_now_lower),
                     style = ZunoType.FootnoteRegular,
                     color = ZunoColors.TextTertiary,
                 )
@@ -1157,8 +1160,8 @@ private fun ReportSubmittedSheet(
     }
 }
 
-private fun formatDayTime(millis: Long): String {
+private fun formatDayTime(context: android.content.Context, millis: Long): String {
     val date = Date(millis)
-    val time = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(date)
-    return "Today · $time"
+    val time = DateFormat.getTimeFormat(context).format(date)
+    return context.getString(R.string.peer_ui_today_time, time)
 }

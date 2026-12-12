@@ -34,7 +34,8 @@ import { loadLearner } from "./lib/peers.js";
 import { presenceHub } from "./lib/presence-hub.js";
 import { getProfile, getProfileForLanguage, resolveExplanationLanguage, type LearnerProfile } from "./lib/profile.js";
 import { variety, voiceInstructions } from "./lib/tutor.js";
-import { resolveTutor, TUTOR_CATALOG } from "./lib/voices.js";
+import { resolveRequestLang } from "./lib/ui-copy.js";
+import { localizedTutorCatalog, resolveTutor, TUTOR_CATALOG } from "./lib/voices.js";
 import { accountDeletionRoutes } from "./routes/account.js";
 import { appVersionRoutes } from "./routes/appVersion.js";
 import { attachmentRoutes } from "./routes/attachments.js";
@@ -154,6 +155,14 @@ app.route("/api/contact", contactRoutes);
 app.get("/api/languages", (c) => {
   c.header("Cache-Control", "public, max-age=3600");
   return c.json({ languages: languageList() });
+});
+
+/** Curated AI tutor voice catalog, localized by `?lang=` or `Accept-Language`. */
+app.get("/api/voices", (c) => {
+  const lang = resolveRequestLang(c);
+  c.header("Cache-Control", "public, max-age=3600");
+  c.header("Vary", "Accept-Language");
+  return c.json({ voices: localizedTutorCatalog(lang) });
 });
 
 /** One-click unsubscribe from summary / news / schedule emails. */

@@ -37,7 +37,7 @@ import com.zuno.ai.ui.components.LessonSentenceStyle
 import com.zuno.ai.ui.components.ZunoButton
 import com.zuno.ai.ui.components.ZunoButtonSize
 import com.zuno.ai.ui.components.ZunoButtonVariant
-import com.zuno.ai.ui.components.ZunoCompactTitleTopBar
+import com.zuno.ai.ui.components.ZunoTopicSessionTopBar
 import com.zuno.ai.ui.components.ZunoIcon
 import com.zuno.ai.ui.components.ZunoIconButton
 import com.zuno.ai.ui.components.ZunoIconButtonSize
@@ -92,14 +92,20 @@ fun LessonEvaluationScreen(
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
-        ZunoCompactTitleTopBar(
-            title = "Lesson $position of $total",
+        val topBarTitle = evaluation?.lessonTitle?.ifBlank { null } ?: lessonTitleFallback.ifBlank { stringResource(R.string.lesson_eval_title, position, total) }
+        val durationSec = evaluation?.durationSec ?: 0
+        val topBarElapsed = if (durationSec > 0) "%02d:%02d".format(durationSec / 60, durationSec % 60) else ""
+        ZunoTopicSessionTopBar(
+            title = topBarTitle,
+            elapsed = topBarElapsed,
+            stageName = stringResource(R.string.lesson_eval_stage_done),
+            stageProgress = "4/4",
             onBack = onBackToTopic,
             trailing = {
                 ZunoOverflowMenu(
                     actions = listOf(
                         ZunoMenuAction(
-                            label = "Practice again",
+                            label = stringResource(R.string.lesson_eval_practice_again),
                             icon = R.drawable.zuno_ic_t_rotate_ccw,
                             onClick = onPracticeAgain,
                         ),
@@ -135,9 +141,9 @@ fun LessonEvaluationScreen(
                         evaluation.writingScore != null
                     Text(
                         text = when {
-                            evaluation.partial -> "Partial summary · $minutes min · Progress saved"
-                            isQuietComplete -> "Lesson complete · $minutes min · Quiet mode"
-                            else -> "Lesson complete · $minutes min"
+                            evaluation.partial -> stringResource(R.string.lesson_eval_partial_summary, minutes)
+                            isQuietComplete -> stringResource(R.string.lesson_eval_quiet_complete, minutes)
+                            else -> stringResource(R.string.lesson_eval_complete_summary, minutes)
                         },
                         style = ZunoType.FootnoteStrong,
                         color = ZunoColors.TextTertiary,
@@ -149,9 +155,13 @@ fun LessonEvaluationScreen(
                     )
                 }
 
-                val speakingDisplay = evaluation.speakingScore?.let { "$it%" }
-                    ?: if (evaluation.spokenTurnsCount > 0 || evaluation.writingScore == null) "${evaluation.pronunciationScore}%" else "—"
-                val writingDisplay = evaluation.writingScore?.let { "$it%" } ?: "—"
+                val speakingDisplay = evaluation.speakingScore?.let { stringResource(R.string.home_percent, it) }
+                    ?: if (evaluation.spokenTurnsCount > 0 || evaluation.writingScore == null) {
+                        stringResource(R.string.home_percent, evaluation.pronunciationScore)
+                    } else {
+                        "—"
+                    }
+                val writingDisplay = evaluation.writingScore?.let { stringResource(R.string.home_percent, it) } ?: "—"
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -159,17 +169,17 @@ fun LessonEvaluationScreen(
                 ) {
                     EvalStatCard(
                         value = speakingDisplay,
-                        label = "Speaking",
+                        label = stringResource(R.string.voice_status_speaking),
                         modifier = Modifier.weight(1f),
                     )
                     EvalStatCard(
                         value = writingDisplay,
-                        label = "Writing",
+                        label = stringResource(R.string.lesson_eval_stat_writing),
                         modifier = Modifier.weight(1f),
                     )
                     EvalStatCard(
-                        value = "${evaluation.goalsCompleted} of ${evaluation.goalsTotal}",
-                        label = "Goals",
+                        value = stringResource(R.string.lesson_eval_goals_value, evaluation.goalsCompleted, evaluation.goalsTotal),
+                        label = stringResource(R.string.settings_learn_goals),
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -178,7 +188,7 @@ fun LessonEvaluationScreen(
             // Coach feedback
             if (evaluation.coachNotes.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8)) {
-                    ZunoSectionHeader(title = "Coach feedback")
+                    ZunoSectionHeader(title = stringResource(R.string.lesson_eval_coach_feedback))
                     evaluation.coachNotes.forEach { note ->
                         CoachNoteCard(
                             note = note,
@@ -201,7 +211,7 @@ fun LessonEvaluationScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ZunoSectionHeader(
-                            title = "Practiced phrases",
+                            title = stringResource(R.string.lesson_eval_practiced_phrases),
                             modifier = Modifier.weight(1f),
                         )
                         ZunoIconButton(
@@ -239,7 +249,7 @@ fun LessonEvaluationScreen(
             val nextId = evaluation.nextLessonId
             if (evaluation.partial) {
                 ZunoButton(
-                    label = "Resume lesson",
+                    label = stringResource(R.string.lesson_eval_resume_lesson),
                     onClick = { if (!busy) onPracticeAgain() },
                     variant = ZunoButtonVariant.Primary,
                     size = ZunoButtonSize.Large,
@@ -248,7 +258,7 @@ fun LessonEvaluationScreen(
                 )
             } else if (nextId != null) {
                 ZunoButton(
-                    label = "Next lesson",
+                    label = stringResource(R.string.lesson_eval_next_lesson),
                     onClick = { if (!busy) onNextLesson(nextId) },
                     variant = ZunoButtonVariant.Primary,
                     size = ZunoButtonSize.Large,
@@ -257,7 +267,7 @@ fun LessonEvaluationScreen(
                 )
             } else {
                 ZunoButton(
-                    label = "Practice again",
+                    label = stringResource(R.string.lesson_eval_practice_again),
                     onClick = { if (!busy) onPracticeAgain() },
                     variant = ZunoButtonVariant.Primary,
                     size = ZunoButtonSize.Large,
@@ -266,7 +276,7 @@ fun LessonEvaluationScreen(
                 )
             }
             ZunoButton(
-                label = "Back to topic",
+                label = stringResource(R.string.chat_menu_back_to_topic),
                 onClick = onBackToTopic,
                 variant = ZunoButtonVariant.Ghost,
                 size = ZunoButtonSize.Large,
@@ -401,13 +411,15 @@ private fun PhraseRow(
             modifier = Modifier.weight(1f),
         )
 
-        val modalityPrefix = when (item.modality) {
-            "spoken" -> "Spoken · "
-            "written" -> "Written · "
-            "both" -> "Speak & Write · "
-            else -> ""
+        val baseStatus = stringResource(
+            if (isMastered) R.string.vocab_eval_mastered else R.string.lesson_eval_status_practice,
+        )
+        val statusLabel = when (item.modality) {
+            "spoken" -> stringResource(R.string.lesson_eval_modality_spoken, baseStatus)
+            "written" -> stringResource(R.string.lesson_eval_modality_written, baseStatus)
+            "both" -> stringResource(R.string.lesson_eval_modality_both, baseStatus)
+            else -> baseStatus
         }
-        val statusLabel = "$modalityPrefix${if (isMastered) "Mastered" else "Practice"}"
 
         Text(
             text = statusLabel,

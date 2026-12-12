@@ -30,13 +30,6 @@ export function stripRomanization(text: string): string {
 }
 
 /**
- * Strips parenthetical grammar or clarification notes like "(plural)", "(formal)", "(feminine)".
- */
-export function stripParentheticalNotes(text: string): string {
-  return text.replace(/\s*\([A-Za-z0-9\s,.'’\-–—/]+\)/g, "").trim();
-}
-
-/**
  * Removes markdown symbols and stage directions so TTS speaks natural prose only.
  */
 export function stripSpeechArtifacts(text: string): string {

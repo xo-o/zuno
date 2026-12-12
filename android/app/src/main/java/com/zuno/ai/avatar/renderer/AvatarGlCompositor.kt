@@ -9,7 +9,6 @@ import com.zuno.ai.avatar.dsp.AvatarFrameExpression
 import com.zuno.ai.avatar.model.AvatarBundleManifest
 import kotlin.math.floor
 import kotlin.math.max
-import kotlin.math.min
 
 /**
  * Pure OpenGL ES 3.0 compositor for a single avatar bundle.

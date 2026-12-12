@@ -3,6 +3,7 @@ import { userProfile } from "../db/app-schema.js";
 import { db } from "../db/index.js";
 import { updateTimeZone } from "./notifications.js";
 import { isValidTimeZone } from "./time.js";
+import { uiT } from "./ui-copy.js";
 
 /** Learners seen within this window are treated as actively online / connected. */
 export const ONLINE_WINDOW_MS = 2 * 60_000;
@@ -21,18 +22,19 @@ export function formatActiveLabel(
   openToSpeak: boolean,
   nowMs = Date.now(),
   onlineOverride?: boolean,
+  lang?: string | null,
 ): string {
   const diffMs = Math.max(0, nowMs - lastSeenAt.getTime());
   const online = onlineOverride ?? diffMs <= ONLINE_WINDOW_MS;
   if (online) {
-    return openToSpeak ? "Open to speak" : "Online";
+    return openToSpeak ? uiT(lang, "presenceOpenToSpeak") : uiT(lang, "presenceOnline");
   }
   const diffMin = Math.max(1, Math.round(diffMs / 60_000));
-  if (diffMin < 60) return `Active ${diffMin}m ago`;
+  if (diffMin < 60) return uiT(lang, "presenceActiveMin", { n: diffMin });
   const diffHours = Math.max(1, Math.round(diffMin / 60));
-  if (diffHours < 24) return `Active ${diffHours}h ago`;
+  if (diffHours < 24) return uiT(lang, "presenceActiveHour", { n: diffHours });
   const diffDays = Math.max(1, Math.round(diffHours / 24));
-  return `Active ${diffDays}d ago`;
+  return uiT(lang, "presenceActiveDay", { n: diffDays });
 }
 
 /**

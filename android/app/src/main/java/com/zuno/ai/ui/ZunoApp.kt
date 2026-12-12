@@ -96,7 +96,6 @@ import com.zuno.ai.data.LearningLanguages
 import com.zuno.ai.data.Message
 import com.zuno.ai.data.RecentKind
 import com.zuno.ai.data.Schedule
-import com.zuno.ai.data.SystemNotificationKind
 import com.zuno.ai.data.TopicDetail
 import com.zuno.ai.data.buildSystemNotificationItems
 import com.zuno.ai.data.rememberCartesiaAudioPlayer
@@ -123,44 +122,29 @@ import com.zuno.ai.ui.components.ZunoPasteLinkSheet
 import com.zuno.ai.ui.components.ZunoReminderSheet
 import com.zuno.ai.ui.components.ZunoReportSheet
 import com.zuno.ai.ui.components.ZunoShareSheet
-import com.zuno.ai.ui.components.ZunoSheetAction
 import com.zuno.ai.ui.components.ZunoSpinner
 import com.zuno.ai.ui.components.ZunoToastHost
 import com.zuno.ai.ui.components.rememberToastController
-import com.zuno.ai.ui.screens.ActiveLiveRoomScreen
 import com.zuno.ai.ui.screens.AppUpdateSheet
 import com.zuno.ai.ui.screens.AuthMode
 import com.zuno.ai.ui.screens.AuthScreen
-import com.zuno.ai.ui.screens.ChatScreen
 import com.zuno.ai.ui.screens.ChatsScreen
 import com.zuno.ai.ui.screens.CommunityRoleplayPreviewScreen
 import com.zuno.ai.ui.screens.CommunityScreen
 import com.zuno.ai.ui.screens.CommunityTopicPreviewScreen
-import com.zuno.ai.ui.screens.CreateLiveRoomScreen
 import com.zuno.ai.ui.screens.ExploreRoleplaysScreen
 import com.zuno.ai.ui.screens.ExploreTopicsScreen
 import com.zuno.ai.ui.screens.HomeCopy
 import com.zuno.ai.ui.screens.HomeScreen
-import com.zuno.ai.ui.screens.LessonEvaluationScreen
-import com.zuno.ai.ui.screens.LiveRoomLobbyScreen
-import com.zuno.ai.ui.screens.LiveRoomsScreen
-import com.zuno.ai.ui.screens.NotificationsScreen
-import com.zuno.ai.ui.screens.PaywallScreen
 import com.zuno.ai.ui.screens.PeerCallScreen
-import com.zuno.ai.ui.screens.PeerChatScreen
 import com.zuno.ai.ui.screens.PostCallSavePhrasesSheet
 import com.zuno.ai.ui.screens.ProgressScreen
 import com.zuno.ai.ui.screens.RequiredUpdateDialog
 import com.zuno.ai.ui.screens.RoleplaySettingsScreen
-import com.zuno.ai.ui.screens.SprintEvaluationScreen
 import com.zuno.ai.ui.screens.SprintReviewResult
-import com.zuno.ai.ui.screens.SystemRoomDetailScreen
-import com.zuno.ai.ui.screens.VocabularyScreen
-import com.zuno.ai.ui.screens.VocabularySprintScreen
 import com.zuno.ai.ui.screens.VoiceCallMode
 import com.zuno.ai.ui.screens.VoiceCallStatus
 import com.zuno.ai.ui.screens.VoiceModeScreen
-import com.zuno.ai.ui.screens.WelcomeToProScreen
 import com.zuno.ai.ui.screens.NewRoleplayScreen
 import com.zuno.ai.ui.screens.NewScheduleScreen
 import com.zuno.ai.ui.screens.NewTopicScreen
@@ -170,17 +154,6 @@ import com.zuno.ai.ui.screens.RoleplaysScreen
 import com.zuno.ai.ui.screens.ScheduleActionsSheet
 import com.zuno.ai.ui.screens.ScheduleFormat
 import com.zuno.ai.ui.screens.ScheduledScreen
-import com.zuno.ai.ui.screens.SettingsAboutScreen
-import com.zuno.ai.ui.screens.SettingsAccountScreen
-import com.zuno.ai.ui.screens.SettingsAppLanguageScreen
-import com.zuno.ai.ui.screens.SettingsLearningLanguageScreen
-import com.zuno.ai.ui.screens.SettingsLearningScreen
-import com.zuno.ai.ui.screens.SettingsNotificationsScreen
-import com.zuno.ai.ui.screens.SettingsOverviewScreen
-import com.zuno.ai.ui.screens.SettingsPreferencesScreen
-import com.zuno.ai.ui.screens.SettingsPrivacyScreen
-import com.zuno.ai.ui.screens.SettingsTutorScreen
-import com.zuno.ai.ui.screens.SettingsWhatsNewScreen
 import com.zuno.ai.ui.screens.SplashScreen
 import com.zuno.ai.ui.screens.TopicScreen
 import com.zuno.ai.ui.screens.TopicSettingsScreen
@@ -550,27 +523,6 @@ fun ZunoApp(
     val updateSheetDismissedVersion by zunoViewModel.updateSheetDismissedVersion.collectAsStateWithLifecycle()
     val pendingLink by deepLink.collectAsStateWithLifecycle()
 
-    val systemNotifications = remember(
-        profile,
-        chatsOverview.items,
-        liveRooms.items,
-        schedules.items,
-        appUpdateInfo,
-        pushNotifications,
-        readNotificationIds,
-    ) {
-        buildSystemNotificationItems(
-            profile = profile,
-            chatsOverview = chatsOverview.items,
-            liveRooms = liveRooms.items,
-            schedules = schedules.items.orEmpty(),
-            appUpdateInfo = appUpdateInfo,
-            pushNotifications = pushNotifications,
-            readIds = readNotificationIds,
-        )
-    }
-    val unreadNotificationsCount = systemNotifications.count { it.unread }
-
     val language: LearningLanguage = profile?.language ?: LearningLanguages.Spanish
     val tts = rememberCartesiaAudioPlayer(zunoViewModel::fetchTtsPreview)
     val ttsSpeaking by tts.isSpeaking.collectAsStateWithLifecycle()
@@ -633,6 +585,10 @@ fun ZunoApp(
         }
         if (resolved.shouldPersistExplicit) {
             languagePrefs.saveExplicit(resolved.language)
+            val appCtx = context.applicationContext
+            Push.ensureChannels(appCtx)
+            CallNotification.ensureChannel(appCtx)
+            Reminders.ensureChannel(appCtx)
         }
         if (resolved.shouldSyncAppCompat) {
             val desiredTag = resolved.language.bcp47
@@ -652,6 +608,29 @@ fun ZunoApp(
         context.createConfigurationContext(config)
     }
 
+    val systemNotifications = remember(
+        profile,
+        chatsOverview.items,
+        liveRooms.items,
+        schedules.items,
+        appUpdateInfo,
+        pushNotifications,
+        readNotificationIds,
+        localizedContext,
+    ) {
+        buildSystemNotificationItems(
+            profile = profile,
+            chatsOverview = chatsOverview.items,
+            liveRooms = liveRooms.items,
+            schedules = schedules.items.orEmpty(),
+            appUpdateInfo = appUpdateInfo,
+            pushNotifications = pushNotifications,
+            readIds = readNotificationIds,
+            context = localizedContext,
+        )
+    }
+    val unreadNotificationsCount = systemNotifications.count { it.unread }
+
     val appLayoutDirection = remember(localizedContext) {
         if (localizedContext.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL) {
             LayoutDirection.Rtl
@@ -667,26 +646,37 @@ fun ZunoApp(
         languagePrefs.saveExplicit(newLanguage)
         matchDeviceLanguage = false
         appLanguage = newLanguage
+        val appCtx = context.applicationContext
+        Push.ensureChannels(appCtx)
+        CallNotification.ensureChannel(appCtx)
+        Reminders.ensureChannel(appCtx)
         zunoViewModel.updateProfile(appLanguage = newLanguage)
         if (authState is AuthState.SignedIn) {
-            scope.launch { Push.register(context.applicationContext, newLanguage.code) }
+            scope.launch { Push.register(appCtx, newLanguage.code) }
         }
         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(newLanguage.bcp47))
     }
 
     fun toggleMatchDeviceLanguage(enabled: Boolean) {
         matchDeviceLanguage = enabled
+        val appCtx = context.applicationContext
         if (enabled) {
             languagePrefs.saveMatchDevice()
             val deviceLang = AppLanguage.fromDeviceLocale(context) ?: AppLanguage.English
             appLanguage = deviceLang
+            Push.ensureChannels(appCtx)
+            CallNotification.ensureChannel(appCtx)
+            Reminders.ensureChannel(appCtx)
             zunoViewModel.updateProfile(appLanguage = deviceLang)
             if (authState is AuthState.SignedIn) {
-                scope.launch { Push.register(context.applicationContext, deviceLang.code) }
+                scope.launch { Push.register(appCtx, deviceLang.code) }
             }
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
         } else {
             languagePrefs.saveExplicit(appLanguage)
+            Push.ensureChannels(appCtx)
+            CallNotification.ensureChannel(appCtx)
+            Reminders.ensureChannel(appCtx)
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(appLanguage.bcp47))
         }
     }
@@ -1044,15 +1034,22 @@ fun ZunoApp(
         val voiceTutor = resolveVoiceTutor(voiceConversationId, (route as? ZunoRoute.Voice)?.tutorId)
         val activePeerPartner = (route as? ZunoRoute.PeerCall)?.let { peerChats[it.peerConversationId]?.partner }
         val baseTitle = when {
-            activeLiveRoomId != null -> activeLiveRoom?.title ?: "Live Room"
-            activePeerCallId != null -> activePeerPartner?.name ?: "1:1 practice call"
-            isHomeFreeTalkCall -> "Zuno · Free Talk"
-            else -> "${voiceTutor.displayName} · Zuno Tutor"
+            activeLiveRoomId != null -> activeLiveRoom?.title ?: localizedContext.getString(R.string.app_banner_live_room)
+            activePeerCallId != null -> activePeerPartner?.name ?: localizedContext.getString(R.string.app_banner_peer_call)
+            isHomeFreeTalkCall -> localizedContext.getString(R.string.app_banner_zuno_free_talk)
+            else -> localizedContext.getString(R.string.app_banner_zuno_tutor, voiceTutor.displayName)
         }
         val baseSubtitle = when {
             isMuted -> localizedContext.getString(R.string.ongoing_call_muted_sub)
-            activeLiveRoomId != null -> "Live Room · ${language.displayName(localizedContext, appLanguage)} ${profile?.level ?: "B1"}"
-            activePeerCallId != null -> "Voice practice · ${language.displayName(localizedContext, appLanguage)}"
+            activeLiveRoomId != null -> localizedContext.getString(
+                R.string.app_banner_live_room_sub,
+                language.displayName(localizedContext, appLanguage),
+                profile?.level ?: "B1",
+            )
+            activePeerCallId != null -> localizedContext.getString(
+                R.string.app_banner_voice_practice_sub,
+                language.displayName(localizedContext, appLanguage),
+            )
             else -> "${language.displayName(localizedContext, appLanguage)} ${profile?.level ?: "B1"}"
         }
         fun postCallNotification() {
@@ -1179,7 +1176,7 @@ fun ZunoApp(
     val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val action = afterCameraGranted
         afterCameraGranted = null
-        if (granted) action?.invoke() else toast("Camera permission is needed for video")
+        if (granted) action?.invoke() else toast(str(R.string.app_banner_camera_permission_needed))
     }
     fun withCameraPermission(action: () -> Unit) {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
@@ -2300,7 +2297,7 @@ fun ZunoApp(
                     val scheduledTimeLabel = nextSchedule?.let { ScheduleFormat.time(localizedContext, it.timeOfDay) }
 
                     HomeScreen(
-                        copy = HomeCopy.forLanguage(language, readyProfile.firstName, readyProfile.accent),
+                        copy = HomeCopy.forLanguage(language, readyProfile.firstName, readyProfile.accent, localizedContext),
                         userName = readyProfile.displayName,
                         userInitial = readyProfile.displayName.take(1).uppercase().ifBlank { "Z" },
                         userImage = readyProfile.imageUrl,
@@ -2569,7 +2566,7 @@ fun ZunoApp(
                     val status = voiceCallStatus(agentState, isMuted)
                     val peerTurns = voiceMessages.drop(voiceMessageStart)
                     val partnerLine = peerTurns.lastOrNull { it.speaker == Speaker.AGENT }?.text
-                    val userName = profile?.firstName?.ifBlank { null } ?: profile?.displayName.orEmpty().ifBlank { "You" }
+                    val userName = profile?.firstName?.ifBlank { null } ?: profile?.displayName.orEmpty().ifBlank { str(R.string.chat_sender_you) }
                     val userInitial = userName.take(1).uppercase()
                     PeerCallScreen(
                         partner = thread?.partner,
@@ -2600,14 +2597,14 @@ fun ZunoApp(
                         menu = if (!partnerJoined) {
                             listOf(
                                 ZunoMenuAction(
-                                    label = str(R.string.call_ping_partner, thread?.partner?.shortName ?: "Partner"),
+                                    label = str(R.string.call_ping_partner, thread?.partner?.shortName ?: str(R.string.peer_ui_partner_fallback)),
                                     icon = R.drawable.zuno_ic_t_bell_off,
                                     onClick = {
                                         viewModel.sendPingPartner()
                                         zunoViewModel.pingPeerCall(screen.callId) {
                                             toasts.show(
                                                 ToastEvent(
-                                                    str(R.string.call_ping_sent_toast, thread?.partner?.shortName ?: "Partner"),
+                                                    str(R.string.call_ping_sent_toast, thread?.partner?.shortName ?: str(R.string.peer_ui_partner_fallback)),
                                                     ToastIcon.Check,
                                                 ),
                                             )
@@ -2640,7 +2637,7 @@ fun ZunoApp(
                         onPingPartner = {
                             viewModel.sendPingPartner()
                             zunoViewModel.pingPeerCall(screen.callId) {
-                                toasts.show(ToastEvent(str(R.string.call_ping_sent_toast, thread?.partner?.shortName ?: "Partner"), ToastIcon.Check))
+                                toasts.show(ToastEvent(str(R.string.call_ping_sent_toast, thread?.partner?.shortName ?: str(R.string.peer_ui_partner_fallback)), ToastIcon.Check))
                             }
                         },
                         onTranslate = { comingSoon(str(R.string.voice_chip_translate)) },
@@ -2765,7 +2762,6 @@ fun ZunoApp(
                         languageName = language.displayName(appLanguage),
                         onBack = ::pop,
                         onFilterChanged = { cat, q -> zunoViewModel.loadDiscoverTopics(cat, q) },
-                        onFilterWithLevel = { cat, q, lvl -> zunoViewModel.loadDiscoverTopics(cat, q, lvl) },
                         onOpenPreview = { item -> navigate(ZunoRoute.CommunityTopicPreview(item.id)) },
                         onCreateFromQuery = { q -> openNewTopic(q) },
                         modifier = screenModifier,
@@ -2922,7 +2918,6 @@ fun ZunoApp(
                         initialQuery = screen.initialQuery,
                         onBack = ::pop,
                         onFilterChanged = { cat, q -> zunoViewModel.loadDiscoverRoleplays(cat, q) },
-                        onFilterWithLevel = { cat, q, lvl -> zunoViewModel.loadDiscoverRoleplays(cat, q, lvl) },
                         onOpenPreview = { item -> navigate(ZunoRoute.CommunityRoleplayPreview(item.id)) },
                         onCreateFromQuery = { q -> openNewRoleplay(q) },
                         modifier = screenModifier,
@@ -3078,7 +3073,7 @@ fun ZunoApp(
                         },
                     )
                     val langLevelLabel = "${language.displayName(appLanguage)} ${profile?.level ?: "B1"}"
-                    val userName = profile?.firstName?.ifBlank { null } ?: profile?.displayName.orEmpty().ifBlank { "You" }
+                    val userName = profile?.firstName?.ifBlank { null } ?: profile?.displayName.orEmpty().ifBlank { str(R.string.chat_sender_you) }
                     val userInitial = userName.take(1).uppercase()
                     VoiceModeScreen(
                         status = status,
@@ -3099,7 +3094,7 @@ fun ZunoApp(
                             if (!isHomeAudioCall) {
                                 add(
                                     ZunoMenuAction(
-                                        label = if (isQuietMode) "Switch to voice" else "Quiet mode (type)",
+                                        label = str(if (isQuietMode) R.string.route_ui_switch_to_voice else R.string.route_ui_quiet_mode_type),
                                         icon = if (isQuietMode) R.drawable.zuno_ic_t_mic else R.drawable.zuno_ic_keyboard,
                                         onClick = { viewModel.setQuietMode(!isQuietMode) },
                                     ),
@@ -3123,7 +3118,7 @@ fun ZunoApp(
                             zunoViewModel.lookupWordInSession(word, sentence, language.code)
                         },
                         onSaveLookupWord = { word, translation ->
-                            val sourceLabel = if (isHomeAudioCall) "Zuno · Free Talk" else callTutor.displayName
+                            val sourceLabel = if (isHomeAudioCall) str(R.string.app_banner_zuno_free_talk) else callTutor.displayName
                             val added = zunoViewModel.toggleSavedVocabularyPhrase(
                                 phrase = word,
                                 source = sourceLabel,

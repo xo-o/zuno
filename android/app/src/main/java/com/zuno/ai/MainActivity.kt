@@ -24,6 +24,7 @@ import com.zuno.ai.auth.extractMagicLinkToken
 import com.zuno.ai.push.CallNotification
 import com.zuno.ai.push.DeepLink
 import com.zuno.ai.push.Push
+import com.zuno.ai.reminders.Reminders
 import com.zuno.ai.ui.ZunoApp
 import com.zuno.ai.ui.theme.ZunoTheme
 import com.zuno.ai.viewmodel.VoiceSessionViewModel
@@ -59,6 +60,7 @@ class MainActivity : AppCompatActivity() {
         handleOpenChat(intent)
         Push.ensureChannels(this)
         CallNotification.ensureChannel(this)
+        Reminders.ensureChannel(this)
 
         setContent {
             ZunoTheme {

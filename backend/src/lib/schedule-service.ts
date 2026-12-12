@@ -10,6 +10,7 @@ import { getProfile } from "./profile.js";
 import { sendToUser } from "./push.js";
 import { computeNextRun, type ScheduleRule } from "./schedules.js";
 import { topicProgressLabel } from "./serializers.js";
+import { uiT } from "./ui-copy.js";
 
 export type ScheduleRow = typeof schedule.$inferSelect;
 type TopicWithLessons = typeof topic.$inferSelect & { lessons: (typeof topicLesson.$inferSelect)[] };
@@ -74,11 +75,11 @@ function nextLesson(row: TopicWithLessons) {
 }
 
 /** Title + "Topic · Lesson 2" / "You: Customer · Zuno: Barista" for lists and notifications. */
-export function describeTarget(row: ScheduleWithTarget) {
+export function describeTarget(row: ScheduleWithTarget, lang?: string | null) {
   if (row.targetKind === "roleplay" && row.roleplay) {
     return {
       title: row.roleplay.title,
-      meta: `You: ${row.roleplay.userRole} · Zuno: ${row.roleplay.aiRole}`,
+      meta: uiT(lang, "scheduleRoleplayMeta", { user: row.roleplay.userRole, ai: row.roleplay.aiRole }),
       userRole: row.roleplay.userRole,
       aiRole: row.roleplay.aiRole,
     };
@@ -88,12 +89,14 @@ export function describeTarget(row: ScheduleWithTarget) {
     const done = row.topic.lessons.length > 0 && row.topic.lessons.every((l) => l.completedAt);
     return {
       title: row.topic.title,
-      meta: done ? "Topic · Review" : `Topic · Lesson ${lesson?.position ?? 1}`,
+      meta: done
+        ? uiT(lang, "scheduleTopicReview")
+        : uiT(lang, "scheduleTopicLesson", { n: lesson?.position ?? 1 }),
       lessonTitle: lesson?.title ?? row.topic.title,
-      progress: topicProgressLabel(row.topic.lessons),
+      progress: topicProgressLabel(row.topic.lessons, lang),
     };
   }
-  return { title: "Practice", meta: "" };
+  return { title: uiT(lang, "scheduleFallbackTitle"), meta: "" };
 }
 
 registerJob(SCHEDULE_REMIND_JOB, async (payload) => {
@@ -103,7 +106,7 @@ registerJob(SCHEDULE_REMIND_JOB, async (payload) => {
   const prefs = await getNotificationPrefs(row.userId);
   const profile = await getProfile(row.userId);
   const lang = profile.nativeLanguage;
-  const target = describeTarget(row);
+  const target = describeTarget(row, lang);
   const minutesLeft = Math.round((nextRunAt.getTime() - Date.now()) / 60_000);
   const title =
     minutesLeft >= 1

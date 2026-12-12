@@ -21,6 +21,7 @@ import {
 import { occurrenceDate } from "../lib/schedules.js";
 import { serializeConversation, serializeMessages, topicProgressLabel } from "../lib/serializers.js";
 import { isValidTimeZone, parseDate } from "../lib/time.js";
+import { resolveRequestLang } from "../lib/ui-copy.js";
 
 const TOPIC_MINUTES = 15;
 const ROLEPLAY_MINUTES = 10;
@@ -63,8 +64,8 @@ function validateRule(rule: { repeat: string; date?: string | null; weekdays?: n
   if (rule.repeat === "monthly" && !rule.monthDay) throw new HTTPException(400, { message: "Pick a day of the month" });
 }
 
-function serializeSchedule(row: ScheduleWithTarget) {
-  const target = describeTarget(row);
+function serializeSchedule(row: ScheduleWithTarget, lang?: string | null) {
+  const target = describeTarget(row, lang);
   return {
     id: row.id,
     targetKind: row.targetKind,
@@ -100,18 +101,22 @@ export const scheduleRoutes = new Hono<AuthEnv>()
   .use(requireAuth)
   .get("/", async (c) => {
     const userId = c.get("user").id;
-    const { targetLanguage } = await getProfile(userId);
+    const profile = await getProfile(userId);
+    const { targetLanguage } = profile;
+    const lang = resolveRequestLang(c, profile.nativeLanguage);
     const rows = (await db.query.schedule.findMany({
       where: and(eq(schedule.userId, userId), eq(schedule.language, targetLanguage)),
       with: { topic: { with: { lessons: true } }, roleplay: true },
       orderBy: [sql`${schedule.nextRunAt} asc nulls last`, desc(schedule.createdAt)],
     })) as ScheduleWithTarget[];
-    return c.json({ schedules: rows.map(serializeSchedule) });
+    return c.json({ schedules: rows.map((row) => serializeSchedule(row, lang)) });
   })
   /** Step 1 of New schedule: topics (with their next lesson) and roleplays in the current language. */
   .get("/targets", async (c) => {
     const userId = c.get("user").id;
-    const { targetLanguage } = await getProfile(userId);
+    const profile = await getProfile(userId);
+    const { targetLanguage } = profile;
+    const lang = resolveRequestLang(c, profile.nativeLanguage);
     const [topics, roleplays] = await Promise.all([
       db.query.topic.findMany({
         where: and(eq(topic.userId, userId), eq(topic.language, targetLanguage)),
@@ -133,7 +138,7 @@ export const scheduleRoutes = new Hono<AuthEnv>()
           totalLessons: lessons.length,
           nextLesson: next ? { position: next.position, title: next.title } : null,
           completed: !next && lessons.length > 0,
-          progress: topicProgressLabel(row.lessons),
+          progress: topicProgressLabel(row.lessons, lang),
           durationMin: TOPIC_MINUTES,
         };
       }),
@@ -184,11 +189,13 @@ export const scheduleRoutes = new Hono<AuthEnv>()
       await db.delete(schedule).where(eq(schedule.id, armed.id));
       throw new HTTPException(400, { message: "Pick a time in the future" });
     }
-    return c.json({ schedule: serializeSchedule((await loadSchedule(row.id))!) }, 201);
+    const lang = resolveRequestLang(c, profile.nativeLanguage);
+    return c.json({ schedule: serializeSchedule((await loadSchedule(row.id))!, lang) }, 201);
   })
   .patch("/:id", async (c) => {
     const userId = c.get("user").id;
-    const current = await requireSchedule(userId, c.req.param("id"));
+    const [current, profile] = await Promise.all([requireSchedule(userId, c.req.param("id")), getProfile(userId)]);
+    const lang = resolveRequestLang(c, profile.nativeLanguage);
     const body = await parseBody(c, updateSchema);
     const repeat = body.repeat ?? current.repeat;
     const merged = {
@@ -214,7 +221,7 @@ export const scheduleRoutes = new Hono<AuthEnv>()
       .where(eq(schedule.id, current.id))
       .returning();
     await armSchedule(row);
-    return c.json({ schedule: serializeSchedule((await loadSchedule(row.id))!) });
+    return c.json({ schedule: serializeSchedule((await loadSchedule(row.id))!, lang) });
   })
   .delete("/:id", async (c) => {
     const row = await requireSchedule(c.get("user").id, c.req.param("id"));
@@ -224,13 +231,15 @@ export const scheduleRoutes = new Hono<AuthEnv>()
   })
   /** "Skip tomorrow only": skips the next occurrence; the rule continues after it. */
   .post("/:id/skip-next", async (c) => {
-    const row = await requireSchedule(c.get("user").id, c.req.param("id"));
+    const userId = c.get("user").id;
+    const [row, profile] = await Promise.all([requireSchedule(userId, c.req.param("id")), getProfile(userId)]);
+    const lang = resolveRequestLang(c, profile.nativeLanguage);
     if (!row.nextRunAt) throw new HTTPException(409, { message: "Nothing to skip" });
     const skipDates = [...new Set([...row.skipDates, occurrenceDate(row.nextRunAt, row.timezone)])].sort().slice(-60);
     const [updated] = await db.update(schedule).set({ skipDates }).where(eq(schedule.id, row.id)).returning();
     const armed = await armSchedule(updated);
     if (armed.repeat === "once") await db.update(schedule).set({ active: false }).where(eq(schedule.id, row.id));
-    return c.json({ schedule: serializeSchedule((await loadSchedule(row.id))!) });
+    return c.json({ schedule: serializeSchedule((await loadSchedule(row.id))!, lang) });
   })
   /** Notification "Snooze": reminds again in a few minutes without changing the schedule. */
   .post("/:id/snooze", async (c) => {

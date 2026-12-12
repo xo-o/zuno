@@ -1,5 +1,6 @@
 package com.zuno.ai.ui.screens
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -80,16 +81,29 @@ data class HomeCopy(
     val firstName: String = "",
 ) {
     companion object {
-        fun forLanguage(language: LearningLanguage, firstName: String, accent: String? = null): HomeCopy {
+        fun forLanguage(
+            language: LearningLanguage,
+            firstName: String,
+            accent: String? = null,
+            context: Context? = null,
+        ): HomeCopy {
             val cleanName = firstName.trim()
-            val nativePrompt = if (cleanName.isNotEmpty()) {
-                "Hey $cleanName, ask or practice anything"
+            val nativePrompt = if (context != null) {
+                if (cleanName.isNotEmpty()) {
+                    context.getString(R.string.home_greeting_named, cleanName)
+                } else {
+                    context.getString(R.string.home_greeting_unnamed)
+                }
             } else {
-                "Ask or practice anything"
+                if (cleanName.isNotEmpty()) {
+                    "Hey $cleanName, ask or practice anything"
+                } else {
+                    "Ask or practice anything"
+                }
             }
             return HomeCopy(
                 shortGreeting = language.shortGreeting(firstName),
-                languageName = language.englishName,
+                languageName = if (context != null) language.displayName(context) else language.englishName,
                 placeholder = language.placeholder,
                 fullGreeting = nativePrompt,
                 speechTag = language.speechTag(accent),
@@ -211,7 +225,7 @@ fun HomeScreen(
         drawerContent = {
             AppDrawer(
                 userName = userName.ifBlank { userInitial },
-                userDetail = "${copy.languageName} · $level · ${streakDays}d",
+                userDetail = "${copy.languageName} · $level · ${stringResource(R.string.home_streak_days_short, streakDays)}",
                 userImage = userImage,
                 showUpgrade = showUpgrade,
                 activeDestination = DrawerDestination.FreeTalk,

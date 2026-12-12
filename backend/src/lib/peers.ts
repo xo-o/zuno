@@ -30,11 +30,12 @@ import { getProfile, resolveExplanationLanguage, type LearnerProfile } from "./p
 import { sendToUser } from "./push.js";
 import { presignDownload, putObjectBytes } from "./storage.js";
 import { translateMessageText } from "./tutor.js";
+import { uiT } from "./ui-copy.js";
 import { resolveTutor } from "./voices.js";
 
-export function shortName(fullName: string) {
+export function shortName(fullName: string, lang?: string | null) {
   const parts = fullName.trim().split(/\s+/);
-  if (parts.length <= 1) return parts[0] || "Learner";
+  if (parts.length <= 1) return parts[0] || uiT(lang, "fallbackLearner");
   return `${parts[0]} ${parts[1][0].toUpperCase()}.`;
 }
 
@@ -68,13 +69,14 @@ async function serializeLearner(
   targetLanguage: string,
   isPartner: boolean,
   stats?: { streakDays: number; sessionsCount: number },
+  uiLang?: string | null,
 ) {
   const online = presenceHub.isOnlineSync(row.id)
     ? true
     : presenceHub.wasExplicitlyDisconnected(row.id)
       ? false
       : isUserOnline(row.lastSeenAt);
-  const activeLabel = formatActiveLabel(row.lastSeenAt, row.openToSpeak, Date.now(), online);
+  const activeLabel = formatActiveLabel(row.lastSeenAt, row.openToSpeak, Date.now(), online, uiLang);
   const image = await resolveUserImageUrl(row.image);
   return {
     id: row.id,
@@ -97,7 +99,12 @@ async function serializeLearner(
   };
 }
 
-export async function loadLearner(partnerId: string, viewerLanguage: string, isPartner: boolean) {
+export async function loadLearner(
+  partnerId: string,
+  viewerLanguage: string,
+  isPartner: boolean,
+  uiLang?: string | null,
+) {
   const [row] = await db
     .select({
       id: user.id,
@@ -129,6 +136,7 @@ export async function loadLearner(partnerId: string, viewerLanguage: string, isP
     viewerLanguage,
     isPartner,
     statsMap.get(row.id),
+    uiLang,
   );
 }
 
@@ -174,8 +182,9 @@ async function assertCanMessage(senderId: string, recipientId: string, hasExisti
   }
 }
 
-export async function getChatsOverview(userId: string) {
+export async function getChatsOverview(userId: string, uiLang?: string | null) {
   const profile = await getProfile(userId);
+  const viewerLang = uiLang ?? profile.nativeLanguage;
   const now = new Date();
   const onlineCutoff = new Date(now.getTime() - ONLINE_WINDOW_MS);
 
@@ -249,6 +258,7 @@ export async function getChatsOverview(userId: string) {
         profile.targetLanguage,
         partnerIds.has(row.id),
         statsMap.get(row.id),
+        viewerLang,
       ),
     ),
   );
@@ -301,6 +311,7 @@ export async function getChatsOverview(userId: string) {
       const lastMsg = row.messages[0];
       const isVoice = Boolean(lastMsg?.viaVoice);
       const hasTopicTitle = Boolean(row.title && row.title !== "Free Talk");
+      const fallbackSnippet = uiT(viewerLang, "snippetMessageOrCall");
       const snippet = lastMsg
         ? lastMsg.kind === "call_summary"
           ? lastMsg.text
@@ -308,8 +319,8 @@ export async function getChatsOverview(userId: string) {
             ? `${row.title} · ${lastMsg.text}`
             : lastMsg.text
         : hasTopicTitle
-          ? `${row.title} · Message or call anytime`
-          : "Message or call anytime";
+          ? `${row.title} · ${fallbackSnippet}`
+          : fallbackSnippet;
       return {
         id: row.id,
         kind: "ai" as const,
@@ -320,7 +331,13 @@ export async function getChatsOverview(userId: string) {
         tutorName: rowTutor.name,
         conversationTitle: row.title,
         title: rowTutor.name,
-        badge: isVoice ? "Voice" : row.kind === "roleplay" ? "Roleplay" : row.kind === "lesson" ? "Lesson" : "Text",
+        badge: isVoice
+          ? uiT(viewerLang, "badgeVoice")
+          : row.kind === "roleplay"
+            ? uiT(viewerLang, "badgeRoleplay")
+            : row.kind === "lesson"
+              ? uiT(viewerLang, "badgeLesson")
+              : uiT(viewerLang, "badgeText"),
         isVoice,
         openToSpeak: false,
         snippet,
@@ -341,7 +358,9 @@ export async function getChatsOverview(userId: string) {
     visiblePeerConvs.map(async (row) => {
       const isA = row.userAId === userId;
       const partnerId = isA ? row.userBId : row.userAId;
-      const partner = learnersMap.get(partnerId) ?? (await loadLearner(partnerId, profile.targetLanguage, partnerIds.has(partnerId)));
+      const partner =
+        learnersMap.get(partnerId) ??
+        (await loadLearner(partnerId, profile.targetLanguage, partnerIds.has(partnerId), viewerLang));
       const muted = isA ? row.mutedByUserA : row.mutedByUserB;
       const unread = !muted && (isA ? row.unreadCountA : row.unreadCountB) > 0;
       const partnerOnlineAndOpen = Boolean(partner?.online && partner?.openToSpeak);
@@ -351,11 +370,11 @@ export async function getChatsOverview(userId: string) {
         conversationId: null as string | null,
         peerConversationId: row.id,
         partnerId,
-        title: partner?.name ?? "Learner",
-        badge: partnerOnlineAndOpen ? "Open to speak" : null,
+        title: partner?.name ?? uiT(viewerLang, "fallbackLearner"),
+        badge: partnerOnlineAndOpen ? uiT(viewerLang, "presenceOpenToSpeak") : null,
         isVoice: false,
         openToSpeak: partnerOnlineAndOpen,
-        snippet: row.lastMessageText || "Tap to start chatting",
+        snippet: row.lastMessageText || uiT(viewerLang, "snippetTapToChat"),
         unread,
         pinned: false,
         updatedAt: row.lastMessageAt.toISOString(),
@@ -464,7 +483,11 @@ export async function markPeerConversationRead(userId: string, peerConversationI
   return true;
 }
 
-export async function getPeerConversationDetail(userId: string, peerConversationId: string) {
+export async function getPeerConversationDetail(
+  userId: string,
+  peerConversationId: string,
+  uiLang?: string | null,
+) {
   const conv = await db.query.peerConversation.findFirst({
     where: and(
       eq(peerConversation.id, peerConversationId),
@@ -484,9 +507,10 @@ export async function getPeerConversationDetail(userId: string, peerConversation
       .where(eq(peerConversation.id, conv.id));
   }
 
-  const [viewerProfile, partnerRow, partnerLink, msgs, activeCall] = await Promise.all([
-    getProfile(userId),
-    loadLearner(partnerId, conv.language, false),
+  const viewerProfile = await getProfile(userId);
+  const resolvedUiLang = uiLang ?? viewerProfile.nativeLanguage;
+  const [partnerRow, partnerLink, msgs, activeCall] = await Promise.all([
+    loadLearner(partnerId, conv.language, false, resolvedUiLang),
     db.query.learnerPartner.findFirst({
       where: and(eq(learnerPartner.userId, userId), eq(learnerPartner.partnerUserId, partnerId)),
     }),
@@ -713,10 +737,16 @@ export async function sendPeerMessage(
       db.select({ name: user.name }).from(user).where(eq(user.id, userId)),
       getProfile(partnerId),
     ]);
+    const recipientLang = recipientProfile.nativeLanguage;
+    const pushBody = text.trim()
+      ? quote(text.trim(), 120)
+      : hasImage
+        ? t(recipientLang, "peerSentPhoto")
+        : t(recipientLang, "peerSentAttachment");
     sendToUser(partnerId, {
       type: "peer_message",
-      title: sender?.name?.trim() || t(recipientProfile.nativeLanguage, "peerMessageNewTitle"),
-      body: quote(snippet || "Sent an attachment", 120),
+      title: sender?.name?.trim() || t(recipientLang, "peerMessageNewTitle"),
+      body: pushBody,
       data: { peerConversationId: conv.id, partnerId: userId, messageId: saved.id },
     }).catch(() => {});
   }
@@ -800,10 +830,11 @@ export async function sendPeerVoiceNote(
       db.select({ name: user.name }).from(user).where(eq(user.id, userId)),
       getProfile(partnerId),
     ]);
+    const recipientLang = recipientProfile.nativeLanguage;
     sendToUser(partnerId, {
       type: "peer_message",
-      title: sender?.name?.trim() || t(recipientProfile.nativeLanguage, "peerMessageNewTitle"),
-      body: snippet,
+      title: sender?.name?.trim() || t(recipientLang, "peerMessageNewTitle"),
+      body: t(recipientLang, "peerVoiceNote", { duration: `${mm}:${ss}` }),
       data: { peerConversationId: conv.id, partnerId: userId, messageId: saved.id },
     }).catch(() => {});
   }
@@ -1182,7 +1213,7 @@ export async function pingPeerCall(userId: string, callId: string) {
     const lang = recipientProfile.nativeLanguage;
     sendToUser(partnerId, {
       type: "peer_invite",
-      title: t(lang, "peerPingTitle", { name: shortName(sender?.name || "Partner") }),
+      title: t(lang, "peerPingTitle", { name: shortName(sender?.name || uiT(lang, "fallbackPartner"), lang) }),
       body: t(lang, "peerPingBody"),
       data: { peerConversationId: call.peerConversationId, partnerId: userId, callId: call.id },
     }).catch(() => {});

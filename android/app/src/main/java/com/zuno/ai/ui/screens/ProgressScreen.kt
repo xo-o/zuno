@@ -23,9 +23,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.zuno.ai.R
@@ -84,7 +85,7 @@ fun ProgressScreen(
             .navigationBarsPadding(),
     ) {
         ZunoSectionTopBar(
-            title = "Progress",
+            title = stringResource(R.string.drawer_progress),
             onBack = onBack,
             showSearch = false,
             showAdd = false,
@@ -120,7 +121,11 @@ fun ProgressScreen(
                 ) {
                     Text("$languageName · $effectiveLevel", style = ZunoType.BodyMediumStrong, color = ZunoColors.TextPrimary)
                     Text(
-                        text = if (nextLevel != null) "${data.cefrProgressPercent}% to $nextLevel" else "Top level",
+                        text = if (nextLevel != null) {
+                            stringResource(R.string.progress_to_next_level, data.cefrProgressPercent, nextLevel)
+                        } else {
+                            stringResource(R.string.progress_top_level)
+                        },
                         style = ZunoType.FootnoteStrong,
                         color = ZunoColors.TextSuccess,
                     )
@@ -137,18 +142,33 @@ fun ProgressScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ProgressMetricCell("${effectiveStreak}d", "Streak", Modifier.weight(1f))
+                    ProgressMetricCell(
+                        stringResource(R.string.progress_days_short, effectiveStreak),
+                        stringResource(R.string.progress_metric_streak),
+                        Modifier.weight(1f),
+                    )
                     ZunoGlassVerticalHairline(28.dp)
-                    ProgressMetricCell("${data.totalSpokenMinutes}m", "Spoken", Modifier.weight(1f))
+                    ProgressMetricCell(
+                        stringResource(R.string.progress_minutes_short, data.totalSpokenMinutes),
+                        stringResource(R.string.progress_metric_spoken),
+                        Modifier.weight(1f),
+                    )
                     ZunoGlassVerticalHairline(28.dp)
-                    ProgressMetricCell(data.wordsCount.toString(), "Words", Modifier.weight(1f))
+                    ProgressMetricCell(
+                        data.wordsCount.toString(),
+                        stringResource(R.string.progress_metric_words),
+                        Modifier.weight(1f),
+                    )
                 }
             }
 
             // Daily goals
             if (data.dailyGoals.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s10)) {
-                    ProgressSectionHeader("Daily goals", "Resets in ${data.hoursUntilReset}h")
+                    ProgressSectionHeader(
+                        stringResource(R.string.progress_section_daily_goals),
+                        stringResource(R.string.progress_resets_in_hours, data.hoursUntilReset),
+                    )
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -172,7 +192,10 @@ fun ProgressScreen(
 
             // Skill balance + Hexagonal gradient radar chart
             Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s10)) {
-                ProgressSectionHeader("Skill balance", "Last 30 days")
+                ProgressSectionHeader(
+                    stringResource(R.string.progress_section_skill_balance),
+                    stringResource(R.string.progress_last_30_days),
+                )
                 if (data.skills.hasData) {
                     val s = data.skills
                     Column(
@@ -183,7 +206,7 @@ fun ProgressScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
                     ) {
-                        SkillLabel("Pronunciation", highlight = s.focusArea == "Pronunciation")
+                        SkillLabel(stringResource(R.string.progress_skill_pronunciation), highlight = s.focusArea == "Pronunciation")
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -193,8 +216,8 @@ fun ProgressScreen(
                                 verticalArrangement = Arrangement.spacedBy(ZunoSpace.s24),
                                 horizontalAlignment = Alignment.Start,
                             ) {
-                                SkillLabel("Word stress", highlight = s.focusArea == "Word stress")
-                                SkillLabel("Grammar", highlight = s.focusArea == "Grammar")
+                                SkillLabel(stringResource(R.string.progress_skill_word_stress), highlight = s.focusArea == "Word stress")
+                                SkillLabel(stringResource(R.string.topics_cat_grammar), highlight = s.focusArea == "Grammar")
                             }
                             SkillRadarChart(
                                 values = listOf(
@@ -212,11 +235,11 @@ fun ProgressScreen(
                                 verticalArrangement = Arrangement.spacedBy(ZunoSpace.s24),
                                 horizontalAlignment = Alignment.End,
                             ) {
-                                SkillLabel("Listening", highlight = s.focusArea == "Listening", alignEnd = true)
-                                SkillLabel("Vocabulary", highlight = s.focusArea == "Vocabulary", alignEnd = true)
+                                SkillLabel(stringResource(R.string.progress_skill_listening), highlight = s.focusArea == "Listening", alignEnd = true)
+                                SkillLabel(stringResource(R.string.drawer_vocabulary), highlight = s.focusArea == "Vocabulary", alignEnd = true)
                             }
                         }
-                        SkillLabel("Fluency", highlight = s.focusArea == "Fluency")
+                        SkillLabel(stringResource(R.string.progress_skill_fluency), highlight = s.focusArea == "Fluency")
                     }
                 } else {
                     Column(
@@ -226,9 +249,9 @@ fun ProgressScreen(
                             .padding(ZunoSpace.s16),
                         verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
                     ) {
-                        Text("No skill breakdown yet", style = ZunoType.BodyMediumStrong, color = ZunoColors.TextPrimary)
+                        Text(stringResource(R.string.progress_no_skills_title), style = ZunoType.BodyMediumStrong, color = ZunoColors.TextPrimary)
                         Text(
-                            text = "Complete your first voice lesson to unlock pronunciation, fluency, and grammar insights.",
+                            text = stringResource(R.string.progress_no_skills_body),
                             style = ZunoType.FootnoteRegular,
                             color = ZunoColors.TextTertiary,
                         )
@@ -260,32 +283,45 @@ fun ProgressScreen(
                     verticalArrangement = Arrangement.spacedBy(ZunoSpace.s2),
                 ) {
                     val focusLabel = if (data.skills.hasData && data.skills.focusArea != null && data.skills.focusScore != null) {
-                        "${data.skills.focusArea} · ${data.skills.focusScore}% · 3 min"
+                        val localizedFocus = when (data.skills.focusArea) {
+                            "Pronunciation" -> stringResource(R.string.progress_skill_pronunciation)
+                            "Word stress" -> stringResource(R.string.progress_skill_word_stress)
+                            "Grammar" -> stringResource(R.string.topics_cat_grammar)
+                            "Listening" -> stringResource(R.string.progress_skill_listening)
+                            "Vocabulary" -> stringResource(R.string.drawer_vocabulary)
+                            "Fluency" -> stringResource(R.string.progress_skill_fluency)
+                            else -> data.skills.focusArea
+                        }
+                        stringResource(R.string.progress_drill_focus_label, localizedFocus, data.skills.focusScore)
                     } else {
-                        "Quick voice warmup · 3 min"
+                        stringResource(R.string.progress_drill_warmup_label)
                     }
                     val drillTitle = when (data.skills.focusArea) {
-                        "Word stress" -> "Accented syllables drill"
-                        "Grammar" -> "Natural phrasing practice"
-                        "Fluency" -> "Timed speaking warmup"
-                        "Vocabulary" -> "Active recall conversation"
-                        "Listening" -> "Conversational listening drill"
-                        else -> "Start a quick speaking session"
+                        "Word stress" -> stringResource(R.string.progress_drill_word_stress)
+                        "Grammar" -> stringResource(R.string.progress_drill_grammar)
+                        "Fluency" -> stringResource(R.string.progress_drill_fluency)
+                        "Vocabulary" -> stringResource(R.string.progress_drill_vocabulary)
+                        "Listening" -> stringResource(R.string.progress_drill_listening)
+                        else -> stringResource(R.string.progress_drill_default)
                     }
                     Text(focusLabel, style = ZunoType.FootnoteRegular, color = ZunoColors.TextSecondary)
                     Text(drillTitle, style = ZunoType.BodyMediumStrong, color = ZunoColors.TextPrimary)
                 }
                 ZunoButton(
-                    label = "Drill",
+                    label = stringResource(R.string.progress_drill_cta),
                     onClick = onStartDrill,
                     size = ZunoButtonSize.Small,
                 )
             }
 
             // Speaking & consistency
-            val activeDaysLabel = if (data.activeDaysLast12Weeks == 1) "1 active day" else "${data.activeDaysLast12Weeks} active days"
+            val activeDaysLabel = pluralStringResource(
+                R.plurals.progress_active_days,
+                data.activeDaysLast12Weeks,
+                data.activeDaysLast12Weeks,
+            )
             Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s10)) {
-                ProgressSectionHeader("Speaking & consistency", activeDaysLabel)
+                ProgressSectionHeader(stringResource(R.string.progress_section_speaking_consistency), activeDaysLabel)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -299,10 +335,10 @@ fun ProgressScreen(
                         verticalAlignment = Alignment.Bottom,
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s2)) {
-                            Text("Speaking this week", style = ZunoType.FootnoteRegular, color = ZunoColors.TextSecondary)
-                            Text("%,d XP".format(data.weeklyXp), style = ZunoType.TitleMedium, color = ZunoColors.TextPrimary)
+                            Text(stringResource(R.string.progress_speaking_this_week), style = ZunoType.FootnoteRegular, color = ZunoColors.TextSecondary)
+                            Text(stringResource(R.string.progress_xp_value, data.weeklyXp), style = ZunoType.TitleMedium, color = ZunoColors.TextPrimary)
                         }
-                        Text("Avg ${data.avgMinutesPerDay}m / day", style = ZunoType.FootnoteRegular, color = ZunoColors.TextTertiary)
+                        Text(stringResource(R.string.progress_avg_min_per_day, data.avgMinutesPerDay), style = ZunoType.FootnoteRegular, color = ZunoColors.TextTertiary)
                     }
 
                     val maxActivity = (data.weeklyBars.maxOfOrNull { maxOf(it.minutes, if (it.xp > 0) 1 else 0) } ?: 0).coerceAtLeast(1)
@@ -321,7 +357,7 @@ fun ProgressScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Last 12 weeks", style = ZunoType.FootnoteStrong, color = ZunoColors.TextSecondary)
+                        Text(stringResource(R.string.progress_last_12_weeks), style = ZunoType.FootnoteStrong, color = ZunoColors.TextSecondary)
                         Text(activeDaysLabel, style = ZunoType.FootnoteRegular, color = ZunoColors.TextTertiary)
                     }
 
@@ -341,7 +377,7 @@ fun ProgressScreen(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("Less", style = ZunoType.Micro, color = ZunoColors.TextTertiary)
+                            Text(stringResource(R.string.progress_heatmap_less), style = ZunoType.Micro, color = ZunoColors.TextTertiary)
                             listOf(
                                 ZunoColors.SurfaceSubtle,
                                 ZunoColors.SurfaceStrong,
@@ -355,7 +391,7 @@ fun ProgressScreen(
                                         .background(cellColor),
                                 )
                             }
-                            Text("More", style = ZunoType.Micro, color = ZunoColors.TextTertiary)
+                            Text(stringResource(R.string.progress_heatmap_more), style = ZunoType.Micro, color = ZunoColors.TextTertiary)
                         }
                     }
                 }

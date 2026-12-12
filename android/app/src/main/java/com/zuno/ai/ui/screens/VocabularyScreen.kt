@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -43,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -57,7 +57,6 @@ import com.zuno.ai.data.VocabCounts
 import com.zuno.ai.data.VocabLibrary
 import com.zuno.ai.data.VocabPhrase
 import com.zuno.ai.data.VocabPreview
-import com.zuno.ai.ui.components.CallAvatarItem
 import com.zuno.ai.ui.components.CoachStageHeader
 import com.zuno.ai.ui.components.StatusPillTone
 import com.zuno.ai.ui.components.TurnPillState
@@ -73,7 +72,6 @@ import com.zuno.ai.ui.components.ZunoCoachTilePill
 import com.zuno.ai.ui.components.ZunoCompactTitleTopBar
 import com.zuno.ai.ui.components.ZunoFeedbackPill
 import com.zuno.ai.ui.components.ZunoIcon
-import com.zuno.ai.ui.components.ZunoIconButtonSize
 import com.zuno.ai.ui.components.ZunoSectionTopBar
 import com.zuno.ai.ui.components.ZunoSheet
 import com.zuno.ai.ui.components.ZunoStatusPill
@@ -87,12 +85,10 @@ import com.zuno.ai.ui.theme.ZunoRadius
 import com.zuno.ai.ui.theme.ZunoSpace
 import com.zuno.ai.ui.theme.ZunoType
 import com.zuno.ai.ui.theme.zunoCanvasBackground
-import com.zuno.ai.ui.theme.zunoGlassElevated
 import com.zuno.ai.ui.theme.zunoGlassSubtle
 import com.zuno.ai.ui.theme.zunoLayout
 import com.zuno.ai.viewmodel.Loadable
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 private val DefaultVocabPhrases = listOf(
     VocabPhrase("v1", "es", "pedir la cuenta", "to ask for the bill", "Café roleplay", exampleSentence = "¿Nos podría traer la cuenta cuando pueda?", exampleTranslation = "Could you bring us the bill when you can?", syllableStress = "pe·DIR la CUEN·ta", recallCue = "Could you bring me the bill, please?", bucket = VocabBucket.Due, dueNow = true, intervalLabel = "Due now"),
@@ -137,6 +133,7 @@ fun VocabularyScreen(
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf<VocabBucket?>(null) }
+    val context = LocalContext.current
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
     var addPrefill by rememberSaveable { mutableStateOf("") }
     var selectedPhrase by remember { mutableStateOf<VocabPhrase?>(null) }
@@ -149,10 +146,10 @@ fun VocabularyScreen(
                         VocabPhrase(
                             id = "lesson-$idx-${phrase.hashCode()}",
                             phrase = phrase,
-                            translation = "Saved from lesson",
-                            source = "Lesson evaluation",
+                            translation = context.getString(R.string.vocab_ui_saved_from_lesson),
+                            source = context.getString(R.string.vocab_ui_lesson_evaluation),
                             dueNow = true,
-                            intervalLabel = "Due now",
+                            intervalLabel = context.getString(R.string.vocab_ui_due_now),
                             bucket = VocabBucket.Due,
                         ),
                     )
@@ -311,7 +308,7 @@ fun VocabularyScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = "SPACED REPETITION · ${languageName.uppercase()} $level",
+                                    text = stringResource(R.string.vocab_ui_srs_eyebrow, languageName.uppercase(), level),
                                     style = ZunoType.Micro,
                                     color = ZunoColors.TextTertiary,
                                 )
@@ -556,7 +553,7 @@ fun VocabularyScreen(
                     value = newPhrase,
                     onValueChange = { newPhrase = it },
                     label = stringResource(R.string.vocab_phrase_in_lang, languageName),
-                    placeholder = "e.g. sobremesa",
+                    placeholder = stringResource(R.string.vocab_ui_phrase_placeholder),
                 )
                 ZunoTextField(
                     value = newMeaning,
@@ -591,11 +588,11 @@ fun VocabularyScreen(
                                     VocabPhrase(
                                         id = "local-${System.currentTimeMillis()}",
                                         phrase = p,
-                                        translation = newMeaning.trim().ifBlank { "Saved phrase" },
-                                        source = "Added manually",
+                                        translation = newMeaning.trim().ifBlank { context.getString(R.string.vocab_ui_saved_phrase) },
+                                        source = context.getString(R.string.vocab_ui_added_manually),
                                         contextNote = newContext.trim().ifBlank { null },
                                         dueNow = true,
-                                        intervalLabel = "Due now",
+                                        intervalLabel = context.getString(R.string.vocab_ui_due_now),
                                         bucket = VocabBucket.Due,
                                     ),
                                 )
@@ -664,7 +661,7 @@ fun VocabularyScreen(
 
                     Row(horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8)) {
                         ZunoChip(
-                            label = "${item.intervalLabel} · ${item.streak} streak",
+                            label = stringResource(R.string.vocab_ui_interval_streak, item.intervalLabel, item.streak),
                             selected = true,
                             onClick = {},
                         )
@@ -797,9 +794,10 @@ fun VocabularySprintScreen(
 
     BackHandler(onBack = onBack)
 
+    val context = LocalContext.current
     val current = deck.getOrNull(currentIndex) ?: deck.first()
 
-    fun nextIntervalFor(passed: Boolean): String = if (!passed) "Tomorrow" else when (current.streak) {
+    fun nextIntervalFor(passed: Boolean): String = if (!passed) context.getString(R.string.schedule_group_tomorrow) else when (current.streak) {
         0 -> "1d"
         1 -> "3d"
         2 -> "7d"
@@ -868,7 +866,11 @@ fun VocabularySprintScreen(
                     results.lastOrNull()?.let { prev ->
                         ZunoUserBubble(
                             message = "“${prev.phrase.phrase}”",
-                            senderLabel = "You · Phrase ${results.size} · ${if (prev.passed) "+${prev.nextIntervalLabel}" else "Retry"}",
+                            senderLabel = if (prev.passed) {
+                                stringResource(R.string.vocab_ui_prev_passed_sender, results.size, prev.nextIntervalLabel)
+                            } else {
+                                stringResource(R.string.vocab_ui_prev_retry_sender, results.size)
+                            },
                             modifier = Modifier.alpha(0.78f),
                         )
                     }
@@ -877,7 +879,7 @@ fun VocabularySprintScreen(
                     if (!revealed && matchedInterval == null) {
                         ZunoAssistantBubble(
                             message = cueText,
-                            senderLabel = "Zuno · Recall cue",
+                            senderLabel = stringResource(R.string.vocab_ui_zuno_recall_cue),
                             onListen = { showHint = true },
                             listenLabel = stringResource(R.string.lesson_bubble_first_word),
                             listenIcon = R.drawable.zuno_ic_sparkles,
@@ -891,7 +893,7 @@ fun VocabularySprintScreen(
                     } else if (matchedInterval != null) {
                         ZunoAssistantBubble(
                             message = cueText,
-                            senderLabel = "Zuno · Recall cue",
+                            senderLabel = stringResource(R.string.vocab_ui_zuno_recall_cue),
                             onListen = { onSpeakPhrase(current.phrase) },
                             listenLabel = stringResource(R.string.voice_chip_listen),
                             listenIcon = R.drawable.zuno_ic_t_volume,
@@ -901,7 +903,7 @@ fun VocabularySprintScreen(
                         )
                         ZunoUserBubble(
                             message = "“${current.phrase}”",
-                            senderLabel = "You · 94% match · +$matchedInterval",
+                            senderLabel = stringResource(R.string.vocab_ui_match_sender, 94, matchedInterval!!),
                         )
                         ZunoFeedbackPill(
                             text = stringResource(R.string.vocab_sprint_mastered_feedback, matchedInterval!!),
@@ -911,7 +913,7 @@ fun VocabularySprintScreen(
                         ZunoAssistantBubble(
                             message = current.phrase,
                             translation = current.translation,
-                            senderLabel = "Zuno · Coach",
+                            senderLabel = stringResource(R.string.vocab_ui_zuno_coach),
                             onListen = { onSpeakPhrase(current.phrase) },
                             listenLabel = stringResource(R.string.voice_chip_listen),
                             listenIcon = R.drawable.zuno_ic_t_volume,
@@ -932,7 +934,7 @@ fun VocabularySprintScreen(
                         val firstWord = current.phrase.trim().split(Regex("\\s+")).firstOrNull().orEmpty()
                         ZunoUserBubble(
                             message = "$firstWord …",
-                            senderLabel = "First word hint",
+                            senderLabel = stringResource(R.string.vocab_ui_first_word_hint),
                         )
                     }
                 }
@@ -962,9 +964,9 @@ fun VocabularySprintScreen(
                     verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
                 ) {
                     val headerLeft = if (revealed && matchedInterval == null) {
-                        "Shadow · Phrase ${currentIndex + 1} of ${deck.size}"
+                        stringResource(R.string.vocab_ui_shadow_phrase, currentIndex + 1, deck.size)
                     } else {
-                        "Recall · Phrase ${currentIndex + 1} of ${deck.size}"
+                        stringResource(R.string.vocab_ui_recall_phrase, currentIndex + 1, deck.size)
                     }
                     val headerRight = current.syllableStress?.takeIf { revealed && matchedInterval == null && it.isNotBlank() }
                         ?: current.source
@@ -1124,8 +1126,8 @@ fun SprintEvaluationScreen(
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s10)) {
                 RoomMetricCard("$accuracy%", stringResource(R.string.vocab_eval_accuracy), Modifier.weight(1f))
-                RoomMetricCard("$mastered of $total", stringResource(R.string.vocab_eval_mastered), Modifier.weight(1f))
-                RoomMetricCard("+$xp XP", stringResource(R.string.vocab_eval_xp), Modifier.weight(1f))
+                RoomMetricCard(stringResource(R.string.vocab_ui_mastered_of_total, mastered, total), stringResource(R.string.vocab_eval_mastered), Modifier.weight(1f))
+                RoomMetricCard(stringResource(R.string.vocab_ui_plus_xp, xp), stringResource(R.string.vocab_eval_xp), Modifier.weight(1f))
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8)) {
@@ -1171,7 +1173,7 @@ fun SprintEvaluationScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = if (res.passed) "Mastered · ${res.nextIntervalLabel}" else "Tomorrow",
+                                text = if (res.passed) stringResource(R.string.vocab_ui_mastered_interval, res.nextIntervalLabel) else stringResource(R.string.schedule_group_tomorrow),
                                 style = ZunoType.FootnoteStrong,
                                 color = if (res.passed) ZunoColors.TextSuccess else ZunoColors.TextTertiary,
                             )

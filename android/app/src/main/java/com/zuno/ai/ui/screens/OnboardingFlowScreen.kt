@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -146,12 +147,15 @@ fun OnboardingFlowScreen(
     val namePrompt = stringResource(R.string.onboarding_prompt_name)
     val levelPromptTemplate = stringResource(R.string.onboarding_prompt_level, "%1\$s", targetDisplayName)
     val goalsPromptTemplate = stringResource(R.string.onboarding_prompt_goals, targetDisplayName, "%1\$s")
+    val fallbackName = stringResource(R.string.onboarding_fallback_name)
+    val genericError = stringResource(R.string.onboarding_error_generic)
+    val buildPathError = stringResource(R.string.onboarding_error_build_path)
 
     fun buildLevelPrompt(firstName: String): String =
-        String.format(levelPromptTemplate, firstName.ifBlank { "there" })
+        String.format(levelPromptTemplate, firstName.ifBlank { fallbackName })
 
     fun buildGoalsPrompt(firstName: String): String =
-        String.format(goalsPromptTemplate, firstName.ifBlank { "there" })
+        String.format(goalsPromptTemplate, firstName.ifBlank { fallbackName })
 
     val currentPrompt = when (state.step) {
         OnboardingStep.Name -> state.chatHistory.lastOrNull { it.role == OnboardingChatRole.Assistant }?.text ?: namePrompt
@@ -191,7 +195,7 @@ fun OnboardingFlowScreen(
         } catch (e: Exception) {
             Log.w("OnboardingFlow", "submitTurnViaApi failed on step=${step.wireName}", e)
             onboardingViewModel.setSubmittingTurn(false)
-            onError(e.message ?: "Something went wrong. Please try again.")
+            onError(e.message ?: genericError)
         }
     }
 
@@ -214,7 +218,7 @@ fun OnboardingFlowScreen(
                 if (elapsed < 900L) delay(900L - elapsed)
                 onboardingViewModel.onPathBuilt(res)
             } catch (e: Exception) {
-                onboardingViewModel.onPathFailed(e.message ?: "Couldn't build your path. Please try again.")
+                onboardingViewModel.onPathFailed(e.message ?: buildPathError)
             }
         }
     }
@@ -498,17 +502,18 @@ private fun TargetLanguageStep(
     onContinue: () -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
+    val context = LocalContext.current
     val focusManager = LocalFocusManager.current
-    val filtered = remember(query, languages) {
+    val filtered = remember(query, languages, context) {
         if (query.isBlank()) {
             languages.sortedWith(
                 compareBy<LearningLanguage> { lang ->
                     val idx = PopularLanguageOrder.indexOf(lang.code)
                     if (idx >= 0) idx else 100
-                }.thenBy { it.englishName },
+                }.thenBy { it.displayName(context) },
             )
         } else {
-            languages.filter { it.matches(query) }
+            languages.filter { it.matches(query, context) }
         }
     }
     val listState = rememberLazyListState()
@@ -658,10 +663,11 @@ private fun TargetLanguageStep(
                 horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val accentContext = LocalContext.current
                 selectedLanguage.accents.forEach { accent ->
                     val chosen = accent.id == selectedAccentId
                     ZunoChip(
-                        label = accent.label,
+                        label = accent.displayLabel(accentContext),
                         selected = chosen,
                         leadingIcon = if (chosen) R.drawable.zuno_ic_check_small else null,
                         onClick = { onSelectAccent(accent.id) },
@@ -1023,7 +1029,7 @@ private fun OnboardingComposer(
                 if (submitting) {
                     ZunoSpinner(size = 18.dp, color = ZunoColors.TextPrimary)
                 } else {
-                    ZunoIcon(R.drawable.zuno_ic_arrow_up, 20.dp, contentDescription = "Send")
+                    ZunoIcon(R.drawable.zuno_ic_arrow_up, 20.dp, contentDescription = stringResource(R.string.onboarding_send_cd))
                 }
             }
         }
@@ -1108,7 +1114,7 @@ private fun StartingPathReadyStep(
 
     val languageDisplay = selectedLanguage.displayName(appLanguage)
     val languageChipLabel = if (selectedLanguage.accents.size > 1) {
-        val accent = selectedLanguage.accentLabel(selectedAccentId)
+        val accent = selectedLanguage.accentLabel(selectedAccentId, LocalContext.current)
         if (accent.isNotBlank()) "$languageDisplay · $accent" else languageDisplay
     } else {
         languageDisplay

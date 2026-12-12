@@ -61,7 +61,7 @@ def _has_latin_letters(text: str) -> bool:
 def _compute_blank_lengths(phrase: str) -> list[int]:
     words = [re.sub(r"[^\w]", "", w) for w in (phrase or "").split()]
     lengths = [max(2, min(8, len(w))) for w in words if w]
-    return lengths[:5] if lengths else [5, 4, 6]
+    return lengths[:8] if lengths else [5, 4, 6]
 
 
 def _normalize_tokens(text: str, lang: str = "es") -> list[str]:
@@ -175,9 +175,7 @@ class LessonOrchestrator:
         self.topic_id: str = str(meta.get("topicId") or "")
         self.conversation_id: str = str(meta.get("conversationId") or "")
         self.lesson_title: str = str(meta.get("lessonTitle") or "")
-        self.tutor_name: str = str(
-            meta.get("tutorName") or resolve_tutor_name(meta.get("tutorId"), meta.get("tutorVoice"))
-        )
+        self.tutor_name: str = str(meta.get("tutorName") or "ZunoAI")
         self.native_lang: str = str(meta.get("nativeLanguage") or "en")
         self.target_lang: str = str(meta.get("targetLanguage") or meta.get("language") or "es")
         self.target_lang_name: str = str(meta.get("targetLanguageName") or self.target_lang.upper())
@@ -295,12 +293,12 @@ class LessonOrchestrator:
     def _stage_progress(self) -> tuple[int, int, str, int]:
         """Returns (stageNumber 1..4, totalStages=4, stageLabel, progressPct 0..100)."""
         stage = self.stage
-        if stage in ("teach_model", "shadow_drill", "dictation", "listening_check"):
+        if stage in ("teach_model", "shadow_drill", "dictation", "listening_check", "lock_in"):
             total_s1 = max(1, len(self.target_phrases) + len(self.dictation_items) + len(self.listening_checks))
             done_s1 = self.phrase_idx + self.dictation_idx + self.listening_idx
             pct = min(25, int(round((done_s1 / total_s1) * 25)))
             return 1, 4, "Stage 1 · Learn & Listen", pct
-        if stage in ("building_blocks", "lock_in", "register_rewrite"):
+        if stage in ("building_blocks", "register_rewrite"):
             total_s2 = max(1, len(self.building_blocks))
             pct = 25 + min(25, int(round((self.block_idx / total_s2) * 25)))
             return 2, 4, "Stage 2 · Build & Write", pct
@@ -428,6 +426,8 @@ class LessonOrchestrator:
         }
 
     async def persist_checkpoint(self, status: str = "active") -> None:
+        if status != "completed":
+            return
         if not self.user_id or not self.lesson_id or self.completed:
             return
         payload = self.build_checkpoint_payload(status=status)
@@ -671,10 +671,6 @@ class LessonOrchestrator:
         return min(total, done + 1), total
 
     @property
-    def cue_lang(self) -> str:
-        return self.explanation_lang
-
-    @property
     def model_speed(self) -> float:
         return 0.92 if self.level in ("A1", "A2") else 1.0
 
@@ -799,10 +795,8 @@ class LessonOrchestrator:
                 await self._enter_dictation(self.dictation_idx)
                 return
             if self.phrase_idx < len(self.target_phrases):
-                if target_stage == "shadow_drill":
-                    await self._enter_shadow_drill(self.phrase_idx)
-                else:
-                    await self._enter_teach_model(self.phrase_idx)
+                # Always re-speak the phrase before expecting the learner to repeat
+                await self._enter_teach_model(self.phrase_idx)
                 return
 
         if self.target_phrases:
@@ -874,7 +868,7 @@ class LessonOrchestrator:
         self._set_endpointing_delay(0.8)
         item = self.target_phrases[idx]
         focus_word = item.get("focusWord", "")
-        stress_note = "Type to practice" if self.quiet_mode else (f"Stress “{focus_word}”" if focus_word else "Tap to hear")
+        stress_note = "Type to practice" if self.quiet_mode else "Say aloud or tap chunk"
 
         await self._broadcast_stage({
             "stage": "shadow_drill",
@@ -897,6 +891,19 @@ class LessonOrchestrator:
         })
         if self.last_tutor_turn_id:
             await self._emit_turn_update(self.last_tutor_turn_id, senderLabel=self.tutor_name)
+        if not self.teach_in_target:
+            cue_text = (
+                "Your turn — type the phrase below to practice."
+                if self.quiet_mode
+                else "Your turn — say it aloud or tap a chunk to hear it slowly."
+            )
+            await self._emit_lesson_turn(
+                speaker="agent",
+                sender_label=self.tutor_name,
+                text=cue_text,
+                actions=[],
+                word_lookup_enabled=False,
+            )
 
     async def _advance_after_phrase(self) -> None:
         next_idx = self.phrase_idx + 1
@@ -1150,9 +1157,9 @@ class LessonOrchestrator:
                 "translation": item.get("clozeTranslation") or "",
                 "options": list(item.get("options") or []),
             }
-            pill = {"icon": "sparkles", "role": "Build", "goal": "Fill the gap", "contextNote": "Speak or tap/type"}
+            pill = {"icon": "sparkles", "role": "Build", "goal": "Fill the gap", "contextNote": "Preposition"}
             composer = {
-                "visible": True,
+                "visible": self.quiet_mode,
                 "autoFocus": False,
                 "placeholder": "Or type the missing words…",
                 "submitLabel": "Send",
@@ -1165,14 +1172,14 @@ class LessonOrchestrator:
                 "template": item.get("clozeTemplate") or stem_hint,
                 "tiles": list(item.get("tiles") or []),
             }
-            pill = {"icon": "sparkles", "role": "Syntax", "goal": "Word order", "contextNote": "Tap tiles or type"}
+            pill = {"icon": "sparkles", "role": "Syntax", "goal": "Word order", "contextNote": "Tap tiles in order"}
             composer = {
-                "visible": True,
+                "visible": self.quiet_mode,
                 "autoFocus": False,
                 "placeholder": "Or type the full sentence…",
                 "submitLabel": "Send",
             }
-            input_mode = "write_required" if self.quiet_mode else "speak_or_type"
+            input_mode = "write_required"
         elif ex_type == "register_rewrite":
             openers = list(item.get("registerOpeners") or [])
             card = {
@@ -1197,7 +1204,7 @@ class LessonOrchestrator:
                 "meaning": clean_meaning,
                 "stemHint": stem_hint,
             }
-            pill = {"icon": "sparkles", "role": "Build", "goal": "Pattern swap", "contextNote": "Speak or type"}
+            pill = {"icon": "sparkles", "role": "Build", "goal": "Pattern swap", "contextNote": "Say aloud"}
             composer = {
                 "visible": self.quiet_mode,
                 "autoFocus": False,
@@ -1314,7 +1321,7 @@ class LessonOrchestrator:
                 "icon": "users",
                 "role": ai_role,
                 "goal": f"Goal {goal_num} of {total_goals} · {active_goal.get('label', '')}".strip(" ·"),
-                "contextNote": "Type detail" if pref_mod == "write" else ("Quiet mode" if self.quiet_mode else "Speak or type"),
+                "contextNote": "Type detail" if pref_mod == "write" else ("Quiet mode" if self.quiet_mode else "Speak in character"),
             },
             "card": None,
             "recallPrompt": None,
@@ -1754,6 +1761,9 @@ class LessonOrchestrator:
             self._record_phrase_result(expected, "mastered" if grade.passed else "practice", "written")
             praise = PRAISE_BY_LANG.get(self.target_lang, PRAISE_BY_LANG["en"])
             await self._speak(praise, speed=1.0, mask_caption=True)
+            if grade.passed and grade.diacritic_only:
+                # Pause so the learner can inspect the diacritic diff card and tap Next →
+                return
             await asyncio.sleep(0.35)
             await self._advance_after_dictation()
             return
@@ -1893,6 +1903,9 @@ class LessonOrchestrator:
             self._active_lock_in = None
             praise = PRAISE_BY_LANG.get(self.target_lang, PRAISE_BY_LANG["en"])
             await self._speak(f"{praise} That locks it in.", speed=1.0, mask_caption=True)
+            if grade.passed and grade.diacritic_only:
+                # Pause so the learner can inspect the diacritic diff / 1-time keyboard tip and tap Next →
+                return
             await asyncio.sleep(0.3)
             await self._advance_after_phrase()
             return
@@ -2351,7 +2364,7 @@ class LessonOrchestrator:
                     "icon": "users",
                     "role": ai_role,
                     "goal": f"Goal {goal_num} of {total_goals} · {next_goal.get('label', '')}".strip(" ·"),
-                    "contextNote": "Type detail" if pref_mod == "write" else ("Quiet mode" if self.quiet_mode else "Speak or type"),
+                    "contextNote": "Type detail" if pref_mod == "write" else ("Quiet mode" if self.quiet_mode else "Speak in character"),
                 },
                 "card": None,
                 "recallPrompt": None,
@@ -2547,19 +2560,18 @@ class LessonOrchestrator:
 
         if action == "pause_session":
             self.paused = True
-            cp = self.build_checkpoint_payload(status="paused")
-            if self.backend_client.enabled and self.user_id and self.lesson_id:
-                await self.backend_client.save_checkpoint(cp)
-            await self.broadcast({
-                "type": "lesson_checkpoint",
-                "seq": self._next_seq(),
-                "stage": cp["stage"],
-                "stageNumber": cp["stageNumber"],
-                "totalStages": cp["totalStages"],
-                "stageLabel": cp["stageLabel"],
-                "progressPct": cp["progressPct"],
-                "summaryText": f"Saved at {cp['stageLabel']}",
-            })
+            return
+
+        if action == "resume_session":
+            if not self.paused:
+                return
+            self.paused = False
+            if self.stage in ("teach_model", "shadow_drill") and self.phrase_idx < len(self.target_phrases):
+                await self._enter_teach_model(self.phrase_idx)
+            elif self.stage == "listening_check" and self.listening_idx < len(self.listening_checks):
+                await self._enter_listening_check(self.listening_idx)
+            elif self.stage == "dictation" and self.dictation_idx < len(self.dictation_items):
+                await self._enter_dictation(self.dictation_idx)
             return
 
         if action == "finish_early":
@@ -2771,8 +2783,6 @@ class LessonOrchestrator:
         return ""
 
     async def aclose(self) -> None:
-        if not self.completed:
-            await self.persist_checkpoint(status="paused")
         await self.backend_client.aclose()
 
 
@@ -2850,8 +2860,16 @@ class LessonAgent(Agent):
         if orch.completed or orch.wrapping_up or orch.paused:
             raise StopResponse()
 
-        # In Quiet Mode, ignore accidental background mic audio
+        # In Quiet Mode or Write-Required stages, ignore accidental background mic audio
         if orch.quiet_mode:
+            raise StopResponse()
+
+        current_rp_goal = orch._current_roleplay_goal() if orch.stage == "roleplay" else None
+        is_write_only_stage = (
+            orch.stage in ("dictation", "listening_check", "lock_in", "register_rewrite")
+            or (orch.stage == "roleplay" and current_rp_goal is not None and str(current_rp_goal.get("preferredModality") or "any") == "write")
+        )
+        if is_write_only_stage:
             raise StopResponse()
 
         if orch.stage != "roleplay":

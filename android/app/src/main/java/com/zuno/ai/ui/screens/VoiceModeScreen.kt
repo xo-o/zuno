@@ -3,21 +3,17 @@ package com.zuno.ai.ui.screens
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -28,19 +24,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,13 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -72,13 +61,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.zuno.ai.R
 import com.zuno.ai.avatar.audio.AvatarSpeechSink
 import com.zuno.ai.avatar.catalog.TutorAvatarCatalog
 import com.zuno.ai.avatar.model.TutorAvatarProfile
 import com.zuno.ai.avatar.ui.TutorStageAvatar
 import com.zuno.ai.data.AudioAlertUi
-import com.zuno.ai.data.CoachPromptItem
 import com.zuno.ai.data.CoachPrompts
 import com.zuno.ai.data.LessonCardUi
 import com.zuno.ai.data.LessonStageKind
@@ -91,8 +82,6 @@ import com.zuno.ai.data.normalizeVocabPhraseKey
 import com.zuno.ai.ui.components.AiFriendWordLookupCard
 import com.zuno.ai.ui.components.LessonInlineComposer
 import com.zuno.ai.ui.components.ZunoClozePromptBubble
-import com.zuno.ai.ui.components.ZunoIconButton
-import com.zuno.ai.ui.components.ZunoIconButtonStyle
 import com.zuno.ai.ui.components.ZunoScramblePromptBubble
 import com.zuno.ai.data.WritingEvalUi
 import com.zuno.ai.model.ChatMessage
@@ -105,32 +94,20 @@ import com.zuno.ai.ui.components.VoiceOrbState
 import com.zuno.ai.ui.components.ZunoAssistantBubble
 import com.zuno.ai.ui.components.ZunoAudioPromptBubble
 import com.zuno.ai.ui.components.ZunoOpenToSpeakAvatar
-import com.zuno.ai.ui.components.ZunoPauseLessonSheet
+import com.zuno.ai.ui.components.ZunoPauseLessonModal
 import com.zuno.ai.ui.components.ZunoWordLookupInlineCard
-import com.zuno.ai.ui.components.ZunoButton
-import com.zuno.ai.ui.components.ZunoButtonSize
-import com.zuno.ai.ui.components.ZunoButtonVariant
 import com.zuno.ai.ui.components.ZunoCallControlsBar
 import com.zuno.ai.ui.components.ZunoTopicCallControlsBar
 import com.zuno.ai.ui.components.ZunoCallTopBar
+import com.zuno.ai.ui.components.ZunoTopicSessionTopBar
 import com.zuno.ai.ui.components.ZunoChip
-import com.zuno.ai.ui.components.ZunoCompactTitleTopBar
-import com.zuno.ai.ui.components.ZunoDialog
 import com.zuno.ai.ui.components.ZunoFeedbackPill
 import com.zuno.ai.ui.components.ZunoIcon
 import com.zuno.ai.ui.components.ZunoIconButtonSize
 import com.zuno.ai.ui.components.ZunoLessonCoachCard
-import com.zuno.ai.ui.components.ZunoLessonRescueBar
-import com.zuno.ai.ui.components.ZunoListeningIndicator
 import com.zuno.ai.ui.components.ZunoMenuAction
 import com.zuno.ai.ui.components.ZunoOverflowMenu
-import com.zuno.ai.ui.components.ZunoPronunciationFeedback
-import com.zuno.ai.ui.components.ZunoRecallPrompt
-import com.zuno.ai.ui.components.ZunoRoleplayPill
-import com.zuno.ai.ui.components.ZunoScaffoldCard
-import com.zuno.ai.ui.components.ZunoSpokenAssembly
 import com.zuno.ai.ui.components.ZunoTabbedCoachCard
-import com.zuno.ai.ui.components.ZunoTeachCard
 import com.zuno.ai.ui.components.ZunoTurnPillRow
 import com.zuno.ai.ui.components.ZunoUserBubble
 import com.zuno.ai.ui.components.ZunoVoiceOrb
@@ -142,9 +119,7 @@ import com.zuno.ai.ui.theme.ZunoSpace
 import com.zuno.ai.ui.theme.ZunoTheme
 import com.zuno.ai.ui.theme.ZunoType
 import com.zuno.ai.ui.theme.zunoCanvasBackground
-import com.zuno.ai.ui.theme.zunoGlassElevated
 import com.zuno.ai.ui.theme.zunoGlassMediaPill
-import com.zuno.ai.ui.theme.zunoGlassSubtle
 import com.zuno.ai.ui.theme.zunoLayout
 import io.livekit.android.room.Room
 import io.livekit.android.room.track.VideoTrack
@@ -170,10 +145,6 @@ enum class VoiceCallMode {
 /** Where the orb sits on Home and in a standard call, as a share of the space under the top bar. */
 internal const val OrbTopFraction = 0.21f
 
-private val CompactOrbSphereSize = 140.dp
-private val CompactOrbCanvasSize = 218.dp
-internal val OrbSphereSize = 190.dp
-internal val OrbCanvasSize = 296.dp
 
 /**
  * Voice mode — handles both standard live tutor calls (Free Talk / Roleplay) and the
@@ -194,6 +165,8 @@ fun VoiceModeScreen(
     onToggleMute: () -> Unit,
     isLessonMode: Boolean = false,
     lessonPosition: Int = 1,
+    lessonTitle: String = "",
+    lessonTutorName: String = "ZunoAI",
     learnerLevel: String = "B1",
     lessonStage: LessonStageUi? = null,
     lessonTurns: List<LessonTurnUi> = emptyList(),
@@ -210,7 +183,9 @@ fun VoiceModeScreen(
     onLessonAction: (action: String, payload: String?) -> Unit = { _, _ -> },
     onSendTextTurn: (text: String, source: String) -> Unit = { _, _ -> },
     onToggleQuietMode: ((Boolean) -> Unit)? = null,
-    onPauseAndSave: (() -> Unit)? = null,
+    onPauseLesson: (() -> Unit)? = null,
+    onResumeLesson: (() -> Unit)? = null,
+    initialLessonPaused: Boolean = false,
     onFinishEarly: (() -> Unit)? = null,
     onReconnect: (() -> Unit)? = null,
     onLookupWord: (suspend (word: String, sentence: String) -> WordLookupResult?)? = null,
@@ -256,7 +231,7 @@ fun VoiceModeScreen(
     var captionsOn by rememberSaveable(effectiveIsLesson, initialCaptionsOn) { mutableStateOf(defaultCaptions) }
     var composerOpen by rememberSaveable(effectiveIsLesson) { mutableStateOf(isQuietMode) }
     var composerFocusKey by remember { mutableIntStateOf(0) }
-    var confirmExitLesson by rememberSaveable { mutableStateOf(false) }
+    var lessonPausedModalVisible by rememberSaveable(initialLessonPaused) { mutableStateOf(initialLessonPaused) }
 
     LaunchedEffect(isQuietMode) {
         if (isQuietMode) {
@@ -269,12 +244,33 @@ fun VoiceModeScreen(
         }
     }
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, effectiveIsLesson, status, hasError) {
+        if (!effectiveIsLesson) {
+            onDispose { }
+        } else {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_STOP &&
+                    !lessonPausedModalVisible &&
+                    status != VoiceCallStatus.Connecting &&
+                    !hasError
+                ) {
+                    lessonPausedModalVisible = true
+                    if (onPauseLesson != null) {
+                        onPauseLesson()
+                    } else {
+                        onLessonAction("pause_session", null)
+                    }
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
+    }
+
     val handleExitRequest = {
         when {
-            effectiveIsLesson && composerOpen && !isQuietMode && lessonStage?.composer?.visible != true -> {
-                composerOpen = false
-            }
-            effectiveIsLesson -> confirmExitLesson = true
+            effectiveIsLesson -> onEnd()
             onMinimize != null -> onMinimize()
             else -> onEnd()
         }
@@ -292,10 +288,10 @@ fun VoiceModeScreen(
         }
     }
 
-    val elapsedRaw = rememberElapsed(startedAtMillis)
+    val elapsedRaw = rememberElapsed(startedAtMillis, paused = lessonPausedModalVisible)
     val elapsed = if (status == VoiceCallStatus.Connecting && startedAtMillis == null) "" else elapsedRaw
     val topBarLabel = when {
-        effectiveIsLesson -> "Topic session"
+        effectiveIsLesson -> stringResource(R.string.voice_ui_topic_session)
         effectiveCameraOn -> stringResource(R.string.call_video_label)
         !effectiveAudioOnly -> stringResource(R.string.call_voice_label)
         else -> sessionKindLabel
@@ -317,21 +313,46 @@ fun VoiceModeScreen(
             .navigationBarsPadding()
             .then(if (effectiveIsLesson || captionsOn) Modifier.imePadding() else Modifier),
     ) {
-        ZunoCallTopBar(
-            sessionLabel = topBarLabel,
-            elapsed = if (status == VoiceCallStatus.Connecting) "" else elapsed,
-            showAvatars = if (effectiveIsLesson || effectiveAudioOnly) false else captionsOn,
-            avatars = topAvatars,
-            showZunoLogo = false,
-            onBack = handleExitRequest,
-            trailing = {
-                if (menu.isNotEmpty()) {
-                    ZunoOverflowMenu(menu, size = ZunoIconButtonSize.Large)
-                } else {
-                    Spacer(Modifier.size(44.dp))
-                }
-            },
-        )
+        if (effectiveIsLesson) {
+            val stageNum = lessonStage?.stageNumber ?: 1
+            val totalStages = (lessonStage?.totalStages ?: 4).coerceAtLeast(1)
+            val shortStageName = when (stageNum) {
+                1 -> stringResource(R.string.lesson_stage_short_learn)
+                2 -> stringResource(R.string.lesson_stage_short_build)
+                3 -> stringResource(R.string.lesson_stage_short_recall)
+                else -> stringResource(R.string.lesson_stage_short_roleplay)
+            }
+            ZunoTopicSessionTopBar(
+                title = lessonTitle.ifBlank { topBarLabel },
+                elapsed = if (status == VoiceCallStatus.Connecting) "" else elapsed,
+                stageName = shortStageName,
+                stageProgress = "$stageNum/$totalStages",
+                onBack = handleExitRequest,
+                trailing = {
+                    if (menu.isNotEmpty()) {
+                        ZunoOverflowMenu(menu, size = ZunoIconButtonSize.Large)
+                    } else {
+                        Spacer(Modifier.size(44.dp))
+                    }
+                },
+            )
+        } else {
+            ZunoCallTopBar(
+                sessionLabel = topBarLabel,
+                elapsed = if (status == VoiceCallStatus.Connecting) "" else elapsed,
+                showAvatars = if (effectiveAudioOnly) false else captionsOn,
+                avatars = topAvatars,
+                showZunoLogo = false,
+                onBack = handleExitRequest,
+                trailing = {
+                    if (menu.isNotEmpty()) {
+                        ZunoOverflowMenu(menu, size = ZunoIconButtonSize.Large)
+                    } else {
+                        Spacer(Modifier.size(44.dp))
+                    }
+                },
+            )
+        }
 
         if (effectiveIsLesson) {
             LessonAvatarVoiceBody(
@@ -353,6 +374,7 @@ fun VoiceModeScreen(
                 savedVocabPhrases = savedVocabPhrases,
                 targetLanguageName = targetLanguageName,
                 tutor = tutor,
+                lessonTutorName = lessonTutorName,
                 lessonStage = lessonStage,
                 lessonTurns = lessonTurns,
                 pronunciationEval = pronunciationEval,
@@ -363,7 +385,7 @@ fun VoiceModeScreen(
                 onInterrupt = onInterrupt,
                 onToggleMute = onToggleMute,
                 onToggleSpeaker = onToggleSpeaker,
-                onEnd = { confirmExitLesson = true },
+                onEnd = onEnd,
                 onToggleComposer = {
                     val next = !composerOpen
                     composerOpen = next
@@ -433,20 +455,22 @@ fun VoiceModeScreen(
         }
     }
 
-    if (confirmExitLesson) {
-        ZunoPauseLessonSheet(
-            lessonPosition = lessonPosition,
+    if (lessonPausedModalVisible) {
+        ZunoPauseLessonModal(
             stageNumber = lessonStage?.stageNumber ?: 1,
-            stageLabel = lessonStage?.stageLabel.orEmpty(),
-            onSaveAndPause = {
-                confirmExitLesson = false
-                if (onPauseAndSave != null) {
-                    onPauseAndSave()
+            totalStages = (lessonStage?.totalStages ?: 4).coerceAtLeast(1),
+            onContinue = {
+                lessonPausedModalVisible = false
+                if (onResumeLesson != null) {
+                    onResumeLesson()
                 } else {
-                    onEnd()
+                    onLessonAction("resume_session", null)
                 }
             },
-            onKeepPracticing = { confirmExitLesson = false },
+            onExitLesson = {
+                lessonPausedModalVisible = false
+                onEnd()
+            },
         )
     }
 }
@@ -590,7 +614,7 @@ private fun PortraitVoiceCallBody(
                                     val turnMod = if (isOlder) Modifier.alpha(0.78f) else Modifier
                                     when (turn.speaker) {
                                         Speaker.AGENT -> {
-                                            val baseLabel = if (!isAudioOnly) tutor.displayName else "Zuno · $sessionKindLabel"
+                                            val baseLabel = if (!isAudioOnly) tutor.displayName else stringResource(R.string.voice_ui_zuno_session_label, sessionKindLabel)
                                             val liveLabel = if (turn.isFinal) baseLabel else "$baseLabel · ${stringResource(R.string.voice_status_dot_speaking)}"
                                             val activeLookupForTurn = activeWordLookup?.takeIf { it.messageId == turn.id }
                                             Column(
@@ -652,7 +676,7 @@ private fun PortraitVoiceCallBody(
                                         Speaker.USER -> {
                                             ZunoUserBubble(
                                                 message = turn.text,
-                                                senderLabel = if (turn.isFinal) "You" else stringResource(R.string.voice_you_speaking),
+                                                senderLabel = if (turn.isFinal) stringResource(R.string.chat_sender_you) else stringResource(R.string.voice_you_speaking),
                                                 modifier = turnMod,
                                             )
                                         }
@@ -750,6 +774,9 @@ private fun PortraitVoiceCallBody(
                             VoiceCallStatus.Thinking -> VoiceOrbState.Thinking
                             VoiceCallStatus.Muted -> VoiceOrbState.Listening
                         }
+                        val orbContentDescription = stringResource(
+                            if (tutorSpeaking) R.string.voice_ui_zuno_orb_interrupt_cd else R.string.voice_ui_zuno_orb_active_cd,
+                        )
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -759,7 +786,7 @@ private fun PortraitVoiceCallBody(
                                     role = Role.Button,
                                     onClick = onInterrupt,
                                 )
-                                .semantics { contentDescription = "Zuno — ${if (tutorSpeaking) "tap to interrupt" else "active"}" },
+                                .semantics { contentDescription = orbContentDescription },
                             contentAlignment = Alignment.Center,
                         ) {
                             Column(
@@ -951,6 +978,7 @@ private fun AiTutorVideoTile(
         1f to ZunoColors.ScrimVideoBottom,
     )
 
+    val tutorInterruptCd = stringResource(R.string.voice_ui_tutor_interrupt_cd, tutor.displayName)
     Box(
         modifier = modifier
             .clip(tileShape)
@@ -965,7 +993,7 @@ private fun AiTutorVideoTile(
                 role = Role.Button,
                 onClick = onInterrupt,
             )
-            .semantics { contentDescription = "${tutor.displayName} AI tutor — tap to interrupt" },
+            .semantics { contentDescription = tutorInterruptCd },
     ) {
         TutorStageAvatar(
             tutor = tutor,
@@ -1133,7 +1161,7 @@ private fun UserVideoTile(
             }
             Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s2)) {
                 Text(
-                    text = stringResource(R.string.call_you_name, userName.ifBlank { "You" }),
+                    text = stringResource(R.string.call_you_name, userName.ifBlank { stringResource(R.string.chat_sender_you) }),
                     style = ZunoType.BodyMediumStrong,
                     color = ZunoColors.TextPrimary,
                     maxLines = 1,
@@ -1147,134 +1175,6 @@ private fun UserVideoTile(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun PortraitStageCard(
-    tutor: TutorAvatarProfile,
-    avatarSpeechSink: AvatarSpeechSink?,
-    tutorSpeaking: Boolean,
-    isCameraOn: Boolean,
-    room: Room?,
-    localVideoTrack: VideoTrack?,
-    bottomScrimHeight: androidx.compose.ui.unit.Dp,
-    pipWidth: androidx.compose.ui.unit.Dp,
-    pipHeight: androidx.compose.ui.unit.Dp,
-    onInterrupt: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .clickable(
-                enabled = tutorSpeaking,
-                role = Role.Button,
-                onClick = onInterrupt,
-            )
-            .semantics { contentDescription = "${tutor.displayName} AI tutor — tap to interrupt" },
-    ) {
-        TutorStageAvatar(
-            tutor = tutor,
-            speechSink = avatarSpeechSink,
-            contentDescription = tutor.displayName,
-            modifier = Modifier.fillMaxSize(),
-        )
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .height(28.dp)
-                .background(
-                    Brush.verticalGradient(
-                        0f to ZunoColors.BgCanvas.copy(alpha = 0.70f),
-                        0.5f to ZunoColors.BgCanvas.copy(alpha = 0.25f),
-                        1f to Color.Transparent,
-                    ),
-                ),
-        )
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(bottomScrimHeight)
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.45f to ZunoColors.BgCanvas.copy(alpha = 0.22f),
-                        0.80f to ZunoColors.BgCanvas.copy(alpha = 0.68f),
-                        1f to ZunoColors.BgCanvas,
-                    ),
-                ),
-        )
-        if (isCameraOn && localVideoTrack != null) {
-            val pipShape = RoundedCornerShape(ZunoRadius.xl)
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = ZunoSpace.s16, bottom = ZunoSpace.s12)
-                    .size(width = pipWidth, height = pipHeight)
-                    .clip(pipShape)
-                    .background(ZunoColors.BgElevated)
-                    .border(1.dp, ZunoColors.BorderDefault, pipShape),
-            ) {
-                LiveKitVideoFeed(
-                    room = room,
-                    videoTrack = localVideoTrack,
-                    mirror = true,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ListeningTurnPlaceholderBubble(
-    senderLabel: String = stringResource(R.string.voice_you_listening),
-    placeholderText: String = stringResource(R.string.voice_listening_turn_placeholder),
-) {
-    val shape = RoundedCornerShape(
-        topStart = ZunoRadius.xl,
-        topEnd = ZunoRadius.xl,
-        bottomEnd = ZunoRadius.xs,
-        bottomStart = ZunoRadius.xl,
-    )
-    val dashColor = ZunoColors.BorderSubtle
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
-    ) {
-        Text(
-            text = senderLabel,
-            style = ZunoType.Micro,
-            color = ZunoColors.TextTertiary,
-        )
-        Box(
-            modifier = Modifier
-                .clip(shape)
-                .background(ZunoColors.SurfaceSubtle)
-                .drawBehind {
-                    val radiusPx = ZunoRadius.xl.toPx()
-                    drawRoundRect(
-                        color = dashColor,
-                        cornerRadius = CornerRadius(radiusPx, radiusPx),
-                        style = Stroke(
-                            width = 1.dp.toPx(),
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f),
-                        ),
-                    )
-                }
-                .padding(horizontal = ZunoSpace.s16, vertical = ZunoSpace.s10),
-        ) {
-            Text(
-                text = placeholderText,
-                style = ZunoType.BodyMedium,
-                color = ZunoColors.TextTertiary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }
@@ -1299,6 +1199,7 @@ private fun LessonAvatarVoiceBody(
     savedVocabPhrases: Set<String>,
     targetLanguageName: String,
     tutor: TutorAvatarProfile,
+    lessonTutorName: String,
     lessonStage: LessonStageUi?,
     lessonTurns: List<LessonTurnUi>,
     pronunciationEval: PronunciationEvalUi?,
@@ -1323,11 +1224,14 @@ private fun LessonAvatarVoiceBody(
 ) {
     val tutorSpeaking = status == VoiceCallStatus.Speaking
     val stageKind = lessonStage?.stage
-    val tutorName = tutor.displayName
+    val tutorName = lessonTutorName.ifBlank { tutor.displayName }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var draftText by remember(lessonStage?.stage, lessonStage?.seq) { mutableStateOf("") }
+    var draftText by remember(lessonStage?.stage, lessonStage?.seq, lessonStage?.card) { mutableStateOf("") }
+    val selectedTileIndices = remember(lessonStage?.stage, lessonStage?.seq, lessonStage?.card) {
+        androidx.compose.runtime.mutableStateListOf<Int>()
+    }
 
     // UC-10 · Mid-lesson tap-a-word inline lookup state
     var lookupTurnId by remember { mutableStateOf<String?>(null) }
@@ -1345,7 +1249,7 @@ private fun LessonAvatarVoiceBody(
                         LessonTurnUi(
                             id = "stage-teach",
                             isUser = false,
-                            senderLabel = if (tutorSpeaking) "$tutorName · Speaking" else tutorName,
+                            senderLabel = if (tutorSpeaking) context.getString(R.string.voice_ui_sender_speaking, tutorName) else tutorName,
                             text = card.phrase,
                             translation = card.translation.takeIf { it.isNotBlank() },
                             actions = listOf("listen_normal", "listen_slow"),
@@ -1365,7 +1269,7 @@ private fun LessonAvatarVoiceBody(
                         LessonTurnUi(
                             id = "stage-dict",
                             isUser = false,
-                            senderLabel = "$tutorName · Audio prompt (text hidden)",
+                            senderLabel = context.getString(R.string.voice_ui_audio_prompt_hidden, tutorName),
                             text = "",
                             modality = "audio_prompt",
                             textHidden = true,
@@ -1377,7 +1281,7 @@ private fun LessonAvatarVoiceBody(
                         LessonTurnUi(
                             id = "stage-lc",
                             isUser = false,
-                            senderLabel = "${card.speakerRole} · Audio clip (text hidden)",
+                            senderLabel = context.getString(R.string.voice_ui_audio_clip_hidden, card.speakerRole),
                             text = "",
                             modality = "audio_prompt",
                             textHidden = true,
@@ -1403,7 +1307,7 @@ private fun LessonAvatarVoiceBody(
                                 LessonTurnUi(
                                     id = "stage-tutor",
                                     isUser = false,
-                                    senderLabel = if (tutorSpeaking) "$roleLabel · Speaking" else roleLabel,
+                                    senderLabel = if (tutorSpeaking) context.getString(R.string.voice_ui_sender_speaking, roleLabel) else roleLabel,
                                     text = tutorLine,
                                     actions = if (stageKind == LessonStageKind.Roleplay) {
                                         listOf("listen_normal", "translate", "listen_slow")
@@ -1448,8 +1352,8 @@ private fun LessonAvatarVoiceBody(
     Column(modifier = modifier) {
         if (isReconnecting || hasConnectionLost || !reconnectedBanner.isNullOrBlank()) {
             val bannerText = when {
-                isReconnecting -> "Reconnecting to your lesson…"
-                hasConnectionLost -> "Connection paused — progress is saved"
+                isReconnecting -> stringResource(R.string.voice_ui_reconnecting_lesson)
+                hasConnectionLost -> stringResource(R.string.voice_ui_connection_paused)
                 else -> reconnectedBanner.orEmpty()
             }
             Row(
@@ -1470,7 +1374,7 @@ private fun LessonAvatarVoiceBody(
                     modifier = Modifier.weight(1f),
                 )
                 if (hasConnectionLost && onReconnect != null) {
-                    ZunoChip(label = "Reconnect", selected = true, onClick = onReconnect)
+                    ZunoChip(label = stringResource(R.string.voice_ui_reconnect), selected = true, onClick = onReconnect)
                 }
             }
         }
@@ -1503,11 +1407,13 @@ private fun LessonAvatarVoiceBody(
                 composerOpen = composerOpen,
                 composerFocusKey = composerFocusKey,
                 draftText = draftText,
+                selectedTileIndices = selectedTileIndices,
                 onDraftChange = { draftText = it },
                 onSendText = { txt, src ->
                     val clean = txt.trim()
                     if (clean.isNotEmpty()) {
                         draftText = ""
+                        selectedTileIndices.clear()
                         onSendTextTurn(clean, src)
                     }
                 },
@@ -1614,6 +1520,7 @@ private fun LessonConversationAndCoach(
     composerOpen: Boolean,
     composerFocusKey: Int,
     draftText: String,
+    selectedTileIndices: MutableList<Int>,
     onDraftChange: (String) -> Unit,
     onSendText: (text: String, source: String) -> Unit,
     onOpenComposer: () -> Unit,
@@ -1674,8 +1581,15 @@ private fun LessonConversationAndCoach(
                                     null
                                 }
                             }
-                        val displaySender = if (!turn.isFinal && !turn.senderLabel.contains("Speaking", ignoreCase = true)) {
-                            "${turn.senderLabel} · ${stringResource(R.string.voice_status_dot_speaking)}"
+                        val speakingLabel = stringResource(R.string.voice_status_dot_speaking)
+                        val speakingSuffix = stringResource(R.string.voice_ui_speaking_suffix)
+                        val displaySender = if (
+                            !turn.isFinal &&
+                            !turn.senderLabel.contains("Speaking", ignoreCase = true) &&
+                            !turn.senderLabel.contains(speakingLabel, ignoreCase = true) &&
+                            !turn.senderLabel.contains(speakingSuffix, ignoreCase = true)
+                        ) {
+                            "${turn.senderLabel} · $speakingLabel"
                         } else {
                             turn.senderLabel
                         }
@@ -1719,7 +1633,7 @@ private fun LessonConversationAndCoach(
                             pronunciationEval != null &&
                             !turn.senderLabel.contains("%")
                         ) {
-                            "You · ${pronunciationEval.score}% spoken"
+                            stringResource(R.string.voice_ui_you_spoken_score, pronunciationEval.score)
                         } else {
                             turn.senderLabel
                         }
@@ -1759,11 +1673,20 @@ private fun LessonConversationAndCoach(
                 }
                 is LessonCardUi.WordOrderCard -> {
                     item(key = "scramble_prompt_card") {
-                        val tokens = draftText.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+                        val tokens = if (selectedTileIndices.isNotEmpty()) {
+                            selectedTileIndices.mapNotNull { i -> stageCard.tiles.getOrNull(i) }
+                        } else {
+                            draftText.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+                        }
                         ZunoScramblePromptBubble(
                             template = stageCard.template,
                             tilesCount = stageCard.tiles.size,
                             assembledTokens = tokens,
+                            onRemoveTokenAt = { pos ->
+                                if (pos in selectedTileIndices.indices) {
+                                    selectedTileIndices.removeAt(pos)
+                                }
+                            },
                             onSlotClick = onOpenComposer,
                         )
                     }
@@ -1781,7 +1704,8 @@ private fun LessonConversationAndCoach(
                 rescuePayload != null &&
                 rescuePayload.text.isNotBlank() &&
                 rescuePayload.action != "translate" &&
-                rescuePayload.action != "native_rescue"
+                rescuePayload.action != "native_rescue" &&
+                !(stageKind == LessonStageKind.ActiveRecall && rescuePayload.action == "first_word")
             ) {
                 item(key = "rescue_pill") {
                     ZunoFeedbackPill(text = rescuePayload.text, fillWidth = true)
@@ -1793,7 +1717,7 @@ private fun LessonConversationAndCoach(
                     val label = if (stageKind == LessonStageKind.Roleplay) {
                         val currentGoal = lessonStage?.roleplayGoals?.firstOrNull { it.current }
                         val total = lessonStage?.roleplayGoals?.size ?: 2
-                        if (currentGoal != null) "You · Speaking (Goal ${currentGoal.index} of $total)" else stringResource(R.string.voice_you_speaking)
+                        if (currentGoal != null) stringResource(R.string.voice_ui_you_speaking_goal, currentGoal.index, total) else stringResource(R.string.voice_you_speaking)
                     } else {
                         stringResource(R.string.voice_you_speaking)
                     }
@@ -1821,35 +1745,45 @@ private fun LessonConversationAndCoach(
         val completedStages = ((lessonStage?.stageNumber ?: 1) - 1).coerceAtLeast(0)
         val totalStages = (lessonStage?.totalStages ?: 4).coerceAtLeast(1)
         val (pillPrimaryOverride, pillSecondaryOverride) = when {
-            hasConnectionLost -> "Offline" to "· Tap Reconnect above"
-            isReconnecting -> "Reconnecting" to "· State preserved"
-            audioAlert != null -> "Choose mode" to "· Speak or type"
-            isQuietMode -> "Mic muted" to if (draftText.isNotBlank()) "· Tap send" else "· Text active"
-            rescuePayload?.action == "native_rescue" -> "Listening" to "· Try saying it aloud"
+            hasConnectionLost -> stringResource(R.string.voice_pill_offline) to stringResource(R.string.voice_pill_tap_reconnect)
+            isReconnecting -> stringResource(R.string.voice_pill_reconnecting) to stringResource(R.string.voice_pill_state_preserved)
+            audioAlert != null -> stringResource(R.string.voice_pill_choose_mode) to stringResource(R.string.voice_pill_speak_or_type)
+            isQuietMode -> stringResource(R.string.voice_pill_mic_muted) to stringResource(if (draftText.isNotBlank()) R.string.voice_pill_tap_send else R.string.voice_pill_text_active)
+            rescuePayload?.action == "native_rescue" -> stringResource(R.string.voice_pill_listening) to stringResource(R.string.voice_pill_try_saying_aloud)
             effectiveLessonPillState == TurnPillState.Speaking && stageKind == LessonStageKind.TeachModel ->
-                "$tutorName speaking" to "· Listen first"
+                stringResource(R.string.voice_pill_speaking, tutorName) to stringResource(R.string.voice_pill_listen_first)
+            effectiveLessonPillState == TurnPillState.Speaking && stageKind == LessonStageKind.Roleplay ->
+                stringResource(R.string.voice_pill_speaking, tutorName) to stringResource(R.string.voice_pill_listen_first)
             stageKind == LessonStageKind.QuickRepair && effectiveLessonPillState == TurnPillState.Listening ->
-                "Your turn" to "· Say or type the fix"
+                stringResource(R.string.voice_pill_your_turn) to stringResource(R.string.voice_pill_say_or_type_fix)
             stageKind == LessonStageKind.ActiveRecall && effectiveLessonPillState == TurnPillState.Listening ->
-                "Your turn" to "· Speak or type from memory"
+                stringResource(R.string.voice_pill_your_turn) to stringResource(R.string.voice_pill_say_from_memory)
+            stageKind == LessonStageKind.BuildingBlocks && lessonStage?.card is LessonCardUi.ScaffoldCard && effectiveLessonPillState == TurnPillState.Listening ->
+                stringResource(R.string.voice_pill_your_turn) to stringResource(R.string.voice_pill_speak_new_sentence)
             stageKind == LessonStageKind.ShadowDrill && effectiveLessonPillState == TurnPillState.Listening ->
-                "Listening" to if (completedStages > 0) "· $completedStages of $totalStages stages done" else "· Try once more or continue"
+                if (pronunciationEval != null && !pronunciationEval.passed) {
+                    stringResource(R.string.voice_pill_listening) to stringResource(R.string.voice_pill_try_once_more)
+                } else {
+                    stringResource(R.string.voice_pill_your_turn) to stringResource(R.string.voice_pill_repeat_aloud)
+                }
             effectiveLessonPillState == TurnPillState.Write && lessonStage?.card is LessonCardUi.WordOrderCard ->
-                "Build sentence" to if (draftText.isNotBlank()) "· Tap send" else "· Tap tiles or type"
+                stringResource(R.string.voice_pill_build_sentence) to stringResource(
+                    if (selectedTileIndices.isNotEmpty() || draftText.isNotBlank()) R.string.voice_pill_tap_check else R.string.voice_pill_tap_tiles_in_order,
+                )
             effectiveLessonPillState == TurnPillState.Write && lessonStage?.card is LessonCardUi.ClozeCard ->
-                "Write mode" to "· Ready to send"
+                stringResource(R.string.voice_pill_fill_the_gap) to stringResource(R.string.voice_pill_tap_check)
             effectiveLessonPillState == TurnPillState.Write && stageKind == LessonStageKind.Dictation ->
-                "Write mode" to if (draftText.isNotBlank()) "· Ready to send" else "· Type what you heard"
+                stringResource(R.string.voice_pill_write_mode) to stringResource(if (draftText.isNotBlank()) R.string.voice_pill_ready_to_send else R.string.voice_pill_type_what_heard)
             effectiveLessonPillState == TurnPillState.Write && stageKind == LessonStageKind.ListeningCheck ->
-                "Write answer" to if (draftText.isNotBlank()) "· Ready to send" else "· 1 short phrase"
+                stringResource(R.string.voice_pill_write_answer) to stringResource(if (draftText.isNotBlank()) R.string.voice_pill_ready_to_send else R.string.voice_pill_one_short_phrase)
             effectiveLessonPillState == TurnPillState.Write && stageKind == LessonStageKind.LockIn ->
-                "Write word" to "· Lock in spelling"
+                stringResource(R.string.voice_pill_write_word) to stringResource(R.string.voice_pill_lock_in_spelling)
             effectiveLessonPillState == TurnPillState.Write && stageKind == LessonStageKind.RegisterRewrite ->
-                "Rewrite politely" to if (draftText.isNotBlank()) "· Tap send" else "· Formal register"
+                stringResource(R.string.voice_pill_rewrite_politely) to stringResource(if (draftText.isNotBlank()) R.string.voice_pill_tap_send else R.string.voice_pill_formal_register)
             effectiveLessonPillState == TurnPillState.Write && stageKind == LessonStageKind.Roleplay ->
-                "Write detail" to if (draftText.isNotBlank()) "· Tap send" else "· Exact detail"
+                stringResource(R.string.voice_pill_write_detail) to stringResource(if (draftText.isNotBlank()) R.string.voice_pill_tap_send else R.string.voice_pill_exact_detail)
             effectiveLessonPillState == TurnPillState.Listening && lessonStage?.card is LessonCardUi.ClozeCard ->
-                "Your choice" to "· Speak or tap/type"
+                stringResource(R.string.voice_pill_fill_the_gap) to stringResource(R.string.voice_pill_tap_an_option)
             else -> null to null
         }
 
@@ -1881,6 +1815,7 @@ private fun LessonConversationAndCoach(
                 composerOpen = composerOpen,
                 composerFocusKey = composerFocusKey,
                 draftText = draftText,
+                selectedTileIndices = selectedTileIndices,
                 onDraftChange = onDraftChange,
                 onSendText = onSendText,
                 onOpenComposer = onOpenComposer,
@@ -1903,7 +1838,7 @@ private fun mapTurnAction(
     onSavePhrase: (word: String, translation: String?) -> Unit = { _, _ -> },
 ): Triple<String, Int, (() -> Unit)?> = when (action) {
     "listen_normal" -> Triple(
-        "Listen",
+        stringResource(R.string.voice_chip_listen),
         R.drawable.zuno_ic_volume,
         { onLessonAction("listen_normal", turnText) },
     )
@@ -1936,12 +1871,12 @@ private fun mapTurnAction(
         },
     )
     "save_phrase" -> Triple(
-        "Save",
+        stringResource(R.string.common_save),
         R.drawable.zuno_ic_bookmark,
         { onSavePhrase(turnText, null) },
     )
     "tap_word" -> Triple(
-        "Tap any word",
+        stringResource(R.string.voice_ui_tap_any_word),
         R.drawable.zuno_ic_t_book_open,
         { onLessonAction("tap_word_hint", null) },
     )
@@ -1949,123 +1884,16 @@ private fun mapTurnAction(
 }
 
 @Composable
-internal fun rememberElapsed(startedAtMillis: Long?): String {
+internal fun rememberElapsed(startedAtMillis: Long?, paused: Boolean = false): String {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(startedAtMillis) {
-        while (startedAtMillis != null) {
+    LaunchedEffect(startedAtMillis, paused) {
+        while (startedAtMillis != null && !paused) {
             now = System.currentTimeMillis()
             delay(1000 - (now - startedAtMillis) % 1000)
         }
     }
     val seconds = startedAtMillis?.let { ((now - it) / 1000).coerceAtLeast(0) } ?: 0
     return "%02d:%02d".format(seconds / 60, seconds % 60)
-}
-
-@Composable
-private fun StatusText(status: VoiceCallStatus) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6)) {
-        Text("ZunoAI", style = ZunoType.Headline, color = ZunoColors.TextPrimary)
-        Text(
-            stringResource(
-                when (status) {
-                    VoiceCallStatus.Connecting -> R.string.voice_connecting
-                    VoiceCallStatus.Listening -> R.string.voice_listening
-                    VoiceCallStatus.Muted -> R.string.voice_muted
-                    VoiceCallStatus.Thinking -> R.string.voice_thinking
-                    VoiceCallStatus.Speaking -> R.string.voice_tap_to_interrupt
-                },
-            ),
-            style = ZunoType.CaptionRegular,
-            color = ZunoColors.TextTertiary,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-/** The tutor's line: the sentence before dimmed, the current one large. */
-@Composable
-private fun Captions(line: String) {
-    val sentences = line.trim().split(Regex("(?<=[.!?…])\\s+")).filter { it.isNotBlank() }
-    val current = sentences.lastOrNull().orEmpty()
-    val previous = sentences.dropLast(1).lastOrNull()
-    Column(
-        modifier = Modifier.width(338.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(ZunoSpace.s10),
-    ) {
-        previous?.let {
-            Text(it, style = ZunoType.BodyMedium, color = ZunoColors.TextTertiary, textAlign = TextAlign.Center, maxLines = 2)
-        }
-        Text(current, style = ZunoType.TitleLarge, color = ZunoColors.TextPrimary, textAlign = TextAlign.Center, maxLines = 4)
-    }
-}
-
-@Composable
-private fun CallControls(
-    isMuted: Boolean,
-    captionsOn: Boolean,
-    onToggleMute: () -> Unit,
-    onEnd: () -> Unit,
-    onToggleCaptions: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s12),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CallButton(
-            icon = if (isMuted) R.drawable.zuno_ic_mic_off else R.drawable.zuno_ic_mic_secondary,
-            active = isMuted,
-            onClick = onToggleMute,
-            contentDescription = stringResource(if (isMuted) R.string.voice_unmute else R.string.voice_mute),
-        )
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            ZunoButton(
-                stringResource(R.string.voice_end_call),
-                onEnd,
-                variant = ZunoButtonVariant.Secondary,
-                size = ZunoButtonSize.Medium,
-            )
-        }
-        CallButton(
-            icon = R.drawable.zuno_ic_captions,
-            active = captionsOn,
-            activeSubtle = true,
-            onClick = onToggleCaptions,
-            contentDescription = stringResource(if (captionsOn) R.string.voice_hide_captions else R.string.voice_show_captions),
-        )
-    }
-}
-
-/** 44dp round control; Active turns white for mute or strong surface for captions (`Home · 7`). */
-@Composable
-private fun CallButton(
-    @DrawableRes icon: Int,
-    active: Boolean,
-    onClick: () -> Unit,
-    contentDescription: String,
-    activeSubtle: Boolean = false,
-) {
-    val bg = when {
-        active && activeSubtle -> ZunoColors.SurfaceStronger
-        active -> ZunoColors.SurfaceInverse
-        else -> ZunoColors.SurfaceDefault
-    }
-    val tint = if (active && !activeSubtle) ZunoColors.IconOnInverse else ZunoColors.IconPrimary
-    Box(
-        modifier = Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .background(bg)
-            .then(if (active && activeSubtle) Modifier.border(1.dp, ZunoColors.BorderDefault, CircleShape) else Modifier)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { this.contentDescription = contentDescription },
-        contentAlignment = Alignment.Center,
-    ) {
-        ZunoIcon(icon, 24.dp, tint = tint)
-    }
 }
 
 @Preview(backgroundColor = 0xFF121212, showBackground = true, widthDp = 402, heightDp = 874)

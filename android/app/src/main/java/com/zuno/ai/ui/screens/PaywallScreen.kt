@@ -85,7 +85,7 @@ fun PaywallScreen(
                 onClick = onClose,
                 size = ZunoIconButtonSize.Large,
                 tint = ZunoColors.IconPrimary,
-                contentDescription = "Close",
+                contentDescription = stringResource(R.string.paywall_close_cd),
             )
         }
 
@@ -101,12 +101,12 @@ fun PaywallScreen(
                 ZunoLogoMark(52.dp)
                 Spacer(Modifier.height(ZunoSpace.s2))
                 Text(
-                    text = "Zuno Pro",
+                    text = stringResource(R.string.home_explore_upgrade_action),
                     style = ZunoType.Display,
                     color = ZunoColors.TextPrimary,
                 )
                 Text(
-                    text = "Unlimited voice practice and every feature, in all 30+ languages.",
+                    text = stringResource(R.string.paywall_subtitle),
                     style = ZunoType.BodySmall,
                     color = ZunoColors.TextSecondary,
                 )
@@ -115,23 +115,23 @@ fun PaywallScreen(
             Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s14)) {
                 PaywallFeatureRow(
                     icon = R.drawable.zuno_ic_t_audio_lines,
-                    title = "Unlimited AI tutor video calls",
-                    subtitle = "Free plan: 10 minutes a day",
+                    title = stringResource(R.string.paywall_feature_calls_title),
+                    subtitle = stringResource(R.string.paywall_feature_calls_sub),
                 )
                 PaywallFeatureRow(
                     icon = R.drawable.zuno_ic_book_open,
-                    title = "Unlimited Topics & Roleplays",
-                    subtitle = "Build as many lessons as you like",
+                    title = stringResource(R.string.paywall_welcome_perk_2_title),
+                    subtitle = stringResource(R.string.paywall_feature_topics_sub),
                 )
                 PaywallFeatureRow(
                     icon = R.drawable.zuno_ic_camera,
-                    title = "Learn from photos, PDFs & links",
-                    subtitle = "Turn real material into practice",
+                    title = stringResource(R.string.paywall_welcome_perk_3_title),
+                    subtitle = stringResource(R.string.paywall_feature_media_sub),
                 )
                 PaywallFeatureRow(
                     icon = R.drawable.zuno_ic_trending_up,
-                    title = "Level checks & detailed feedback",
-                    subtitle = "See exactly how you’re improving",
+                    title = stringResource(R.string.paywall_feature_feedback_title),
+                    subtitle = stringResource(R.string.paywall_feature_feedback_sub),
                 )
             }
 
@@ -150,16 +150,16 @@ fun PaywallScreen(
                 ) {
                     PaywallPlanRow(
                         icon = R.drawable.zuno_ic_t_calendar,
-                        title = "Yearly · $59.88",
-                        subtitle = "$4.99/month · 7-day free trial",
+                        title = stringResource(R.string.paywall_plan_yearly_title),
+                        subtitle = stringResource(R.string.paywall_plan_yearly_sub),
                         selected = yearlySelected,
                         onClick = { yearlySelected = true },
                     )
                     ZunoGlassHairline()
                     PaywallPlanRow(
                         icon = R.drawable.zuno_ic_t_repeat,
-                        title = "Monthly · $9.99",
-                        subtitle = "Billed every month · cancel anytime",
+                        title = stringResource(R.string.paywall_plan_monthly_title),
+                        subtitle = stringResource(R.string.paywall_plan_monthly_sub),
                         selected = !yearlySelected,
                         onClick = { yearlySelected = false },
                     )
@@ -174,7 +174,7 @@ fun PaywallScreen(
                         .padding(horizontal = ZunoSpace.s10, vertical = 4.dp),
                 ) {
                     Text(
-                        text = "Save 50%",
+                        text = stringResource(R.string.paywall_save_badge),
                         style = ZunoType.FootnoteStrong,
                         color = ZunoColors.TextOnInverse,
                     )
@@ -191,17 +191,17 @@ fun PaywallScreen(
             verticalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
         ) {
             ZunoButton(
-                label = if (yearlySelected) "Start 7-day free trial" else "Continue with Monthly",
+                label = stringResource(
+                    if (yearlySelected) R.string.paywall_cta_start_trial else R.string.paywall_cta_continue_monthly,
+                ),
                 onClick = { onStartTrial(yearlySelected) },
                 size = ZunoButtonSize.Large,
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                text = if (yearlySelected) {
-                    "Free for 7 days, then $59.88/year. Renews automatically until cancelled. Cancel anytime in Google Play at least 24 hours before renewal."
-                } else {
-                    "$9.99/month. Renews automatically until cancelled. Cancel anytime in Google Play at least 24 hours before renewal."
-                },
+                text = stringResource(
+                    if (yearlySelected) R.string.paywall_legal_yearly else R.string.paywall_legal_monthly,
+                ),
                 style = ZunoType.FootnoteRegular,
                 color = ZunoColors.TextTertiary,
                 textAlign = TextAlign.Center,
@@ -211,19 +211,19 @@ fun PaywallScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Terms",
+                    text = stringResource(R.string.welcome_legal_terms),
                     style = ZunoType.FootnoteStrong,
                     color = ZunoColors.TextSecondary,
                     modifier = Modifier.clickable(role = Role.Button, onClick = onOpenTerms),
                 )
                 Text(
-                    text = "Privacy Policy",
+                    text = stringResource(R.string.about_privacy),
                     style = ZunoType.FootnoteStrong,
                     color = ZunoColors.TextSecondary,
                     modifier = Modifier.clickable(role = Role.Button, onClick = onOpenPrivacy),
                 )
                 Text(
-                    text = "Restore purchases",
+                    text = stringResource(R.string.settings_acc_restore_purchases),
                     style = ZunoType.FootnoteStrong,
                     color = ZunoColors.TextSecondary,
                     modifier = Modifier.clickable(role = Role.Button, onClick = onRestorePurchases),

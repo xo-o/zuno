@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import com.zuno.ai.MainActivity
 import com.zuno.ai.R
+import com.zuno.ai.data.AppLanguagePrefs
 import org.json.JSONObject
 
 /** "Remind me to continue": a local notification that reopens [conversationId] at [atMillis]. */
@@ -67,14 +68,15 @@ object Reminders {
     private fun show(context: Context, reminder: Reminder) {
         if (!canNotify(context)) return
         ensureChannel(context)
+        val loc = AppLanguagePrefs.localizedContext(context)
         val body = if (reminder.lastLine.isNotBlank()) {
-            "You left off at: “${quote(reminder.lastLine)}” Tap to jump back in."
+            loc.getString(R.string.reminder_notif_body_quote, quote(reminder.lastLine))
         } else {
-            "Tap to jump back in."
+            loc.getString(R.string.reminder_notif_body_default)
         }
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.zuno_logo_mark)
-            .setContentTitle("Continue “${reminder.title}”")
+            .setContentTitle(loc.getString(R.string.reminder_notif_title, reminder.title))
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
@@ -127,13 +129,13 @@ object Reminders {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    private fun ensureChannel(context: Context) {
+    fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val manager = context.getSystemService(NotificationManager::class.java)
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val loc = AppLanguagePrefs.localizedContext(context)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "Practice reminders", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Nudges to continue a conversation you asked to be reminded about"
+            NotificationChannel(CHANNEL_ID, loc.getString(R.string.reminder_channel_name), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = loc.getString(R.string.reminder_channel_desc)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             },
         )

@@ -36,11 +36,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.zuno.ai.R
-import com.zuno.ai.avatar.model.TutorAvatarProfile
 import com.zuno.ai.data.ChatLearningCard
 import com.zuno.ai.data.StructuredExplanation
 import com.zuno.ai.data.VoiceNoteUi
@@ -52,67 +50,6 @@ import com.zuno.ai.ui.theme.ZunoRadius
 import com.zuno.ai.ui.theme.ZunoSpace
 import com.zuno.ai.ui.theme.ZunoType
 import com.zuno.ai.ui.theme.zunoGlassSubtle
-import com.zuno.ai.ui.theme.zunoLayout
-
-/**
- * Instant 0 ms empty state for a newly opened AI Friend Chat (lazy draft).
- * The learner initiates first — no unsolicited AI opening message or blocking LLM wait.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun AiFriendEmptyState(
-    tutor: TutorAvatarProfile,
-    targetLanguageName: String,
-    onSelectTopic: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = zunoLayout.screenPaddingH),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(ZunoSpace.s16),
-    ) {
-        ZunoAiTutorAvatar(size = 56.dp, tutor = tutor)
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
-        ) {
-            Text(
-                text = stringResource(R.string.aifriend_empty_title, tutor.displayName, targetLanguageName),
-                style = ZunoType.Headline,
-                color = ZunoColors.TextPrimary,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = stringResource(
-                    R.string.aifriend_empty_sub,
-                    stringResource(tutor.chatSubtitleRes),
-                ),
-                style = ZunoType.BodySmall,
-                color = ZunoColors.TextSecondary,
-                textAlign = TextAlign.Center,
-            )
-        }
-        if (tutor.topicChipRes.isNotEmpty()) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
-            ) {
-                tutor.topicChipRes.forEach { chipRes ->
-                    val label = stringResource(chipRes)
-                    val prompt = stringResource(R.string.aifriend_topic_starter_prompt, label)
-                    ZunoChip(
-                        label = label,
-                        leadingIcon = R.drawable.zuno_ic_t_message_circle,
-                        onClick = { onSelectTopic(prompt) },
-                    )
-                }
-            }
-        }
-    }
-}
 
 /**
  * Cases `02`, `03`, `08` — Full-width subtle feedback pill beneath a learner turn in AI Friend Chat.
@@ -508,112 +445,6 @@ fun AiFriendVoiceNoteBubble(
     }
 }
 
-/** Case `08` — Inline recording bar displayed above the composer while capturing a pronunciation voice note. */
-@Composable
-fun AiFriendVoiceRecorderBar(
-    targetWord: String?,
-    elapsedSec: Int,
-    liveBars: List<Float>,
-    onCancel: () -> Unit,
-    onSend: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val shape = RoundedCornerShape(ZunoRadius.xxl)
-    val bars = if (liveBars.isEmpty()) List(16) { 0.16f } else {
-        val padded = if (liveBars.size < 16) List(16 - liveBars.size) { 0.14f } + liveBars else liveBars.takeLast(16)
-        padded
-    }
-    val timeText = "%d:%02d".format(elapsedSec / 60, elapsedSec % 60)
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(ZunoColors.BgElevated, shape)
-            .border(1.dp, ZunoColors.BorderStrong, shape)
-            .padding(horizontal = ZunoSpace.s14, vertical = ZunoSpace.s12),
-        verticalArrangement = Arrangement.spacedBy(ZunoSpace.s10),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(ZunoColors.SurfaceDanger),
-                )
-                Text(
-                    text = if (!targetWord.isNullOrBlank()) {
-                        stringResource(R.string.aifriend_voice_note_say, targetWord)
-                    } else {
-                        stringResource(R.string.aifriend_voice_note_recording)
-                    },
-                    style = ZunoType.FootnoteStrong,
-                    color = ZunoColors.TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Text(
-                text = timeText,
-                style = ZunoType.FootnoteStrong,
-                color = ZunoColors.TextSecondary,
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s10),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ZunoIconButton(
-                icon = R.drawable.zuno_ic_t_x,
-                onClick = onCancel,
-                style = ZunoIconButtonStyle.Subtle,
-                size = ZunoIconButtonSize.Small,
-                contentDescription = stringResource(R.string.common_cancel),
-            )
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(26.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                bars.forEach { amp ->
-                    Box(
-                        modifier = Modifier
-                            .width(3.dp)
-                            .height((4f + amp.coerceIn(0.08f, 1f) * 20f).dp)
-                            .clip(CircleShape)
-                            .background(ZunoColors.IconPrimary),
-                    )
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(ZunoColors.SurfaceInverse)
-                    .clickable(role = Role.Button, onClick = onSend),
-                contentAlignment = Alignment.Center,
-            ) {
-                ZunoIcon(
-                    icon = R.drawable.zuno_ic_arrow_up_inverse,
-                    size = 18.dp,
-                    tint = ZunoColors.IconOnInverse,
-                    contentDescription = "Send voice note",
-                )
-            }
-        }
-    }
-}
-
 /**
  * Case `07` (`11088:14952`) — Inline Tap-a-Word Lookup Popover card directly beneath the tapped AI Friend message.
  */
@@ -805,7 +636,7 @@ fun AiFriendExplainSheet(
     onListenSlow: (String) -> Unit,
     onSavePhrase: (phrase: String, meaning: String) -> Unit,
     onDismiss: () -> Unit,
-    tutorName: String = "Zuno",
+    tutorName: String = stringResource(R.string.app_name),
     contextSubtitle: String = "",
 ) {
     var loadingStep by remember(loaded, sourceText) { mutableIntStateOf(0) }
@@ -830,7 +661,13 @@ fun AiFriendExplainSheet(
                 .padding(horizontal = ZunoSpace.s16),
             verticalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
         ) {
-            val hasContent = loaded && (structured != null || (!fallbackText.isNullOrBlank() && !fallbackText.startsWith("Something went wrong")))
+            val explainFailedText = stringResource(R.string.explain_failed)
+            val genericErrorPrefix = stringResource(R.string.aifriend_comp_error_prefix)
+            val isFallbackError = fallbackText.isNullOrBlank() ||
+                fallbackText.equals(explainFailedText, ignoreCase = true) ||
+                fallbackText.startsWith("Something went wrong", ignoreCase = true) ||
+                fallbackText.startsWith(genericErrorPrefix, ignoreCase = true)
+            val hasContent = loaded && (structured != null || !isFallbackError)
             // Header: "How it works" + X (never truncates in localized languages like Spanish "Cómo funciona")
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -875,14 +712,14 @@ fun AiFriendExplainSheet(
             if (!loaded) {
                 // `AF-03 · 2. Explain Sheet Loading` (`11203:3413`, `11260:4526`) — 3-step analysis stepper
                 Text(
-                    text = "Analyzing $tutorName’s message…",
+                    text = stringResource(R.string.aifriend_comp_analyzing_message, tutorName),
                     style = ZunoType.FootnoteRegular,
                     color = ZunoColors.TextSecondary,
                 )
                 val steps = listOf(
-                    "Reading sentence context" to contextSubtitle.ifBlank { "Checking phrasing & tone" },
-                    "Identifying key phrases" to "Picking reusable chunks to save",
-                    "Mapping grammar patterns" to "Breaking down how it’s built",
+                    stringResource(R.string.aifriend_comp_explain_step1_title) to contextSubtitle.ifBlank { stringResource(R.string.aifriend_comp_explain_step1_sub) },
+                    stringResource(R.string.aifriend_comp_explain_step2_title) to stringResource(R.string.aifriend_comp_explain_step2_sub),
+                    stringResource(R.string.aifriend_comp_explain_step3_title) to stringResource(R.string.aifriend_comp_explain_step3_sub),
                 )
                 Column(
                     modifier = Modifier

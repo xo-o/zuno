@@ -2,15 +2,12 @@ package com.zuno.ai.ui.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -33,9 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.layout
@@ -49,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zuno.ai.R
 import com.zuno.ai.ui.theme.ZunoColors
-import com.zuno.ai.ui.theme.ZunoGlassBorderElevatedBrush
 import com.zuno.ai.ui.theme.ZunoGlassHairline
 import com.zuno.ai.ui.theme.ZunoRadius
 import com.zuno.ai.ui.theme.ZunoSpace
@@ -57,7 +49,6 @@ import com.zuno.ai.ui.theme.ZunoType
 import com.zuno.ai.ui.theme.zunoGlassElevated
 import com.zuno.ai.ui.theme.zunoGlassSubtle
 import com.zuno.ai.ui.theme.zunoLayout
-import com.zuno.ai.ui.theme.zunoRecessedTrack
 
 /** Top Bar — Type=Back + Title (`2063:1580`). 56dp, Header/Title (20sp Regular), Ghost Large actions. */
 @Composable
@@ -78,7 +69,7 @@ fun ZunoBackTitleTopBar(
         horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ZunoIconButton(R.drawable.zuno_ic_arrow_left, onBack, size = ZunoIconButtonSize.Large, contentDescription = "Back")
+        ZunoIconButton(R.drawable.zuno_ic_arrow_left, onBack, size = ZunoIconButtonSize.Large, contentDescription = stringResource(R.string.common_back))
         EllipsizedText(title, ZunoType.HeaderTitle, ZunoColors.TextPrimary, Modifier.weight(1f))
         if (trailing != null) {
             trailing()
@@ -87,43 +78,6 @@ fun ZunoBackTitleTopBar(
                 ZunoIconButton(it, onTrailing, size = ZunoIconButtonSize.Large, contentDescription = trailingDescription)
             }
         }
-    }
-}
-
-/** Inline search field that replaces the title while searching a list. */
-@Composable
-fun ZunoSearchTopBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onClose: () -> Unit,
-    placeholder: String,
-    focusRequester: FocusRequester,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(56.dp)
-            .padding(horizontal = zunoLayout.topBarPaddingH),
-        horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ZunoIconButton(R.drawable.zuno_ic_arrow_left, onClose, size = ZunoIconButtonSize.Large, contentDescription = "Close search")
-        BasicTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            singleLine = true,
-            textStyle = ZunoType.BodyMedium.copy(color = ZunoColors.TextPrimary),
-            cursorBrush = SolidColor(ZunoColors.TextPrimary),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            modifier = Modifier.weight(1f).focusRequester(focusRequester),
-            decorationBox = { inner ->
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) EllipsizedText(placeholder, ZunoType.BodyMedium, ZunoColors.TextPlaceholder)
-                    inner()
-                }
-            },
-        )
     }
 }
 
@@ -332,25 +286,6 @@ fun ZunoDropdownMenu(
     }
 }
 
-/** Extended FAB — inverse pill with a plus icon. */
-@Composable
-fun ZunoFab(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .height(56.dp)
-            .shadow(8.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
-            .clip(CircleShape)
-            .background(ZunoColors.SurfaceInverse)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = ZunoSpace.s20, end = ZunoSpace.s24),
-        horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ZunoIcon(R.drawable.zuno_ic_plus_fab, 24.dp)
-        Text(label, style = ZunoType.Headline, color = ZunoColors.TextOnInverse, maxLines = 1)
-    }
-}
-
 /** Empty State — round glass icon badge, title and description. */
 @Composable
 fun ZunoEmptyState(
@@ -380,27 +315,6 @@ fun ZunoEmptyState(
     }
 }
 
-/** Five-segment lesson progress (6dp tall, 4dp gaps). */
-@Composable
-fun ZunoSegmentedProgress(total: Int, completed: Int, modifier: Modifier = Modifier) {
-    Row(modifier = modifier.fillMaxWidth().height(6.dp), horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s4)) {
-        repeat(total.coerceAtLeast(1)) { index ->
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(6.dp)
-                    .then(
-                        if (index < completed) {
-                            Modifier.clip(CircleShape).background(ZunoColors.SurfaceInverse)
-                        } else {
-                            Modifier.zunoRecessedTrack(CircleShape)
-                        },
-                    )
-            )
-        }
-    }
-}
-
 /** Live typing tip above the composer. */
 @Composable
 fun ZunoTutorHint(
@@ -427,19 +341,6 @@ fun ZunoTutorHint(
     }
 }
 
-/** Suggestion chips that wrap onto multiple lines. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun ZunoChipGroup(labels: List<String>, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
-    FlowRow(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
-        verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
-    ) {
-        labels.forEach { label -> ZunoChip(label, onClick = { onSelect(label) }) }
-    }
-}
-
 @Composable
 fun ZunoSpinner(modifier: Modifier = Modifier, size: Dp = 20.dp, color: Color = ZunoColors.TextPrimary) {
     CircularProgressIndicator(
@@ -458,7 +359,7 @@ fun ZunoLoadState(error: String?, onRetry: () -> Unit, modifier: Modifier = Modi
             ZunoSpinner(size = 24.dp)
         } else {
             Text(error, style = ZunoType.BodySmall, color = ZunoColors.TextSecondary, textAlign = TextAlign.Center)
-            ZunoButton("Try again", onRetry, variant = ZunoButtonVariant.Secondary, size = ZunoButtonSize.Medium)
+            ZunoButton(stringResource(R.string.common_try_again), onRetry, variant = ZunoButtonVariant.Secondary, size = ZunoButtonSize.Medium)
         }
     }
 }

@@ -31,6 +31,7 @@ import { serializeTopicDetail } from "../lib/serializers.js";
 import { persistAndWarmTopic } from "./topics.js";
 import { deleteObjects, headObject, presignDownload, presignUpload } from "../lib/storage.js";
 import { isValidTimeZone } from "../lib/time.js";
+import { resolveRequestLang } from "../lib/ui-copy.js";
 
 const updateSchema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
@@ -154,7 +155,8 @@ export const profileRoutes = new Hono<AuthEnv>()
   .get("/progress", async (c) => {
     const userId = c.get("user").id;
     const profile = await getProfile(userId);
-    return c.json(await getProgressOverview(userId, profile));
+    const lang = resolveRequestLang(c, profile.nativeLanguage);
+    return c.json(await getProgressOverview(userId, profile, new Date(), lang));
   })
   .post("/presence", async (c) => {
     const userId = c.get("user").id;
@@ -251,9 +253,10 @@ export const profileRoutes = new Hono<AuthEnv>()
 
     const [row] = await db.select().from(user).where(eq(user.id, current.id));
     void presenceHub.notifyUserChanged(current.id);
+    const lang = resolveRequestLang(c, updatedProfile.nativeLanguage);
     return c.json({
       ...(await profileResponse(row ?? current)),
-      starterTopic: serializeTopicDetail(starterRow, starterRow.lessons),
+      starterTopic: serializeTopicDetail(starterRow, starterRow.lessons, [], lang),
       recommendedTopics: dedupedRecs,
       pathSubtitle: recBundle.pathSubtitle,
     });

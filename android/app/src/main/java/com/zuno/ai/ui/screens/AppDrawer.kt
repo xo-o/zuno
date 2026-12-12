@@ -112,6 +112,8 @@ fun AppDrawer(
                 .padding(horizontal = ZunoSpace.s14, vertical = ZunoSpace.s4),
             verticalArrangement = Arrangement.spacedBy(ZunoSpace.s2),
         ) {
+            val notificationsCd = stringResource(R.string.notifications_title)
+            val searchSessionsCd = stringResource(R.string.drawer_search_sessions_cd)
             // Header: Profile pill + Bell circle
             Row(
                 modifier = Modifier
@@ -121,7 +123,7 @@ fun AppDrawer(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ZunoProfileCard(
-                    name = userName.ifBlank { "Zuno Learner" },
+                    name = userName.ifBlank { stringResource(R.string.drawer_default_learner_name) },
                     detail = userDetail,
                     imageUrl = userImage,
                     onClick = onProfile,
@@ -136,7 +138,7 @@ fun AppDrawer(
                             .size(38.dp)
                             .zunoGlassSubtle(CircleShape, borderBrush = null)
                             .clickable(role = Role.Button, onClick = onNotifications)
-                            .semantics { contentDescription = "Notifications" },
+                            .semantics { contentDescription = notificationsCd },
                         contentAlignment = Alignment.Center,
                     ) {
                         ZunoIcon(R.drawable.zuno_ic_bell, 18.dp, tint = ZunoColors.IconPrimary)
@@ -155,7 +157,7 @@ fun AppDrawer(
                 }
             }
 
-            DrawerSectionEyebrow("Practice")
+            DrawerSectionEyebrow(stringResource(R.string.drawer_section_practice))
             ZunoMenuItem(
                 label = stringResource(DrawerDestination.FreeTalk.labelRes),
                 icon = DrawerDestination.FreeTalk.icon,
@@ -181,7 +183,7 @@ fun AppDrawer(
                 trailing = if (vocabDueCount > 0) {
                     {
                         Text(
-                            text = "$vocabDueCount due",
+                            text = stringResource(R.string.home_explore_vocab_due_count, vocabDueCount),
                             style = ZunoType.Micro,
                             color = ZunoColors.TextTertiary,
                             maxLines = 1,
@@ -209,7 +211,7 @@ fun AppDrawer(
                 onClick = { onDestination(DrawerDestination.Scheduled) },
             )
 
-            DrawerSectionEyebrow("Live & social")
+            DrawerSectionEyebrow(stringResource(R.string.drawer_section_live_social))
             ZunoMenuItem(
                 label = stringResource(DrawerDestination.Chats.labelRes),
                 icon = DrawerDestination.Chats.icon,
@@ -245,7 +247,7 @@ fun AppDrawer(
                                     .background(ZunoColors.StatusSpeaking),
                             )
                             Text(
-                                text = "$activeLiveRoomsCount active",
+                                text = stringResource(R.string.home_explore_live_active_count, activeLiveRoomsCount),
                                 style = ZunoType.Micro,
                                 color = ZunoColors.TextTertiary,
                                 maxLines = 1,
@@ -258,13 +260,13 @@ fun AppDrawer(
                 onClick = { onDestination(DrawerDestination.LiveRooms) },
             )
             ZunoMenuItem(
-                label = "Community & Partners",
+                label = stringResource(DrawerDestination.Community.labelRes),
                 icon = DrawerDestination.Community.icon,
                 active = activeDestination == DrawerDestination.Community,
                 trailing = if (partnersOnlineCount > 0) {
                     {
                         Text(
-                            text = "$partnersOnlineCount online",
+                            text = stringResource(R.string.home_partners_count, partnersOnlineCount),
                             style = ZunoType.Micro,
                             color = ZunoColors.TextTertiary,
                             maxLines = 1,
@@ -300,7 +302,7 @@ fun AppDrawer(
                             .size(28.dp)
                             .clip(CircleShape)
                             .clickable(role = Role.Button, onClick = onSearchSessions)
-                            .semantics { contentDescription = "Search chats and sessions" },
+                            .semantics { contentDescription = searchSessionsCd },
                         contentAlignment = Alignment.Center,
                     ) {
                         ZunoIcon(R.drawable.zuno_ic_t_search, 15.dp, tint = ZunoColors.IconTertiary)

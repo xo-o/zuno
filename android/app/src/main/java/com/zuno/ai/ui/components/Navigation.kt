@@ -22,13 +22,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -45,29 +47,8 @@ import com.zuno.ai.ui.theme.ZunoType
 import com.zuno.ai.ui.theme.zunoGlassElevated
 import com.zuno.ai.ui.theme.zunoGlassSubtle
 import com.zuno.ai.ui.theme.zunoLayout
-import com.zuno.ai.ui.theme.zunoRecessedTrack
 
 private val TopBarHeight = 56.dp
-
-/** Top Bar — Type=Back (`8:63`). 56dp height, Ghost Large back button. */
-@Composable
-fun ZunoBackTopBar(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(TopBarHeight)
-            .padding(horizontal = zunoLayout.topBarPaddingH),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ZunoIconButton(
-            icon = R.drawable.zuno_ic_arrow_left,
-            onClick = onBack,
-            style = ZunoIconButtonStyle.Ghost,
-            size = ZunoIconButtonSize.Large,
-            contentDescription = "Back",
-        )
-    }
-}
 
 /** Top Bar · Onboarding (`2524:3247`): optional Ghost `arrow-left` back button + optional centered title. */
 @Composable
@@ -89,7 +70,7 @@ fun ZunoOnboardingTopBar(
                 icon = R.drawable.zuno_ic_arrow_left,
                 onClick = onBack,
                 size = ZunoIconButtonSize.Large,
-                contentDescription = "Back",
+                contentDescription = stringResource(R.string.common_back),
             )
         } else {
             Spacer(Modifier.size(ZunoIconButtonSize.Large.button))
@@ -124,7 +105,7 @@ fun ZunoCompactTitleTopBar(
         horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ZunoIconButton(R.drawable.zuno_ic_arrow_left, onBack, size = ZunoIconButtonSize.Large, contentDescription = "Back")
+        ZunoIconButton(R.drawable.zuno_ic_arrow_left, onBack, size = ZunoIconButtonSize.Large, contentDescription = stringResource(R.string.common_back))
         EllipsizedText(
             text = title,
             style = ZunoType.Headline.copy(textAlign = TextAlign.Center),
@@ -140,6 +121,92 @@ data class CallAvatarItem(
     val imageUrl: String? = null,
     val tutor: TutorAvatarProfile? = null,
 )
+
+/**
+ * Topic Session & Evaluation Top Bar (`Header V1.7 Cluster` in `11178:1695` & `2677:27395`):
+ * `←` + left-aligned `title · elapsed` + trailing stage capsule (`Learn 1/4`, `Build 2/4`, `Done 4/4`) + `⋮`.
+ */
+@Composable
+fun ZunoTopicSessionTopBar(
+    title: String,
+    elapsed: String,
+    stageName: String,
+    stageProgress: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    trailing: @Composable () -> Unit = {},
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(TopBarHeight)
+            .padding(horizontal = zunoLayout.topBarPaddingH),
+        horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ZunoIconButton(
+            icon = R.drawable.zuno_ic_arrow_left,
+            onClick = onBack,
+            size = ZunoIconButtonSize.Large,
+            contentDescription = stringResource(R.string.common_back),
+        )
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    style = ZunoType.BodyMediumStrong,
+                    color = ZunoColors.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (elapsed.isNotBlank()) {
+                    Text(
+                        text = "· $elapsed",
+                        style = ZunoType.FootnoteRegular,
+                        color = ZunoColors.TextTertiary,
+                        maxLines = 1,
+                    )
+                }
+            }
+            if (stageName.isNotBlank()) {
+                Row(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(ZunoColors.SurfaceDefault, CircleShape)
+                        .border(1.dp, ZunoColors.BorderSubtle, CircleShape)
+                        .padding(horizontal = ZunoSpace.s10, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stageName,
+                        style = ZunoType.Micro,
+                        color = ZunoColors.TextSecondary,
+                        maxLines = 1,
+                    )
+                    if (stageProgress.isNotBlank()) {
+                        Text(
+                            text = stageProgress,
+                            style = ZunoType.Micro,
+                            color = ZunoColors.TextTertiary,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+        trailing()
+    }
+}
 
 /**
  * Top Bar · Call (`7352:15448`, `2847:15551`, `2704:12814`, `11336:2387`):
@@ -165,7 +232,7 @@ fun ZunoCallTopBar(
         horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ZunoIconButton(R.drawable.zuno_ic_arrow_left, onBack, size = ZunoIconButtonSize.Large, contentDescription = "Back")
+        ZunoIconButton(R.drawable.zuno_ic_arrow_left, onBack, size = ZunoIconButtonSize.Large, contentDescription = stringResource(R.string.common_back))
         Box(
             modifier = Modifier.weight(1f),
             contentAlignment = Alignment.Center,
@@ -294,28 +361,6 @@ fun ZunoCallTopBar(
     }
 }
 
-/** Top Bar — Type=Menu + Action. Menu and a single action at opposite edges. */
-@Composable
-fun ZunoActionTopBar(
-    onMenu: () -> Unit,
-    onAction: () -> Unit,
-    @DrawableRes actionIcon: Int,
-    actionDescription: String,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(TopBarHeight)
-            .padding(horizontal = zunoLayout.topBarPaddingH),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ZunoIconButton(R.drawable.zuno_ic_menu, onMenu, size = ZunoIconButtonSize.Large, contentDescription = "Menu")
-        ZunoIconButton(actionIcon, onAction, size = ZunoIconButtonSize.Large, contentDescription = actionDescription)
-    }
-}
-
 /**
  * Top Bar · Section (`2653:3340`): 56dp header with Ghost Large arrow-left back button,
  * Header/Title (20sp Regular), and Ghost Large trailing search and `+` buttons.
@@ -328,10 +373,10 @@ fun ZunoSectionTopBar(
     showSearch: Boolean = false,
     searchActive: Boolean = false,
     onSearchToggle: () -> Unit = {},
-    searchDescription: String = "Search",
+    searchDescription: String = stringResource(R.string.chats_search),
     showAdd: Boolean = false,
     onAdd: () -> Unit = {},
-    addDescription: String = "Add",
+    addDescription: String = stringResource(R.string.cd_add),
 ) {
     Row(
         modifier = modifier
@@ -346,7 +391,7 @@ fun ZunoSectionTopBar(
             onClick = onBack,
             style = ZunoIconButtonStyle.Ghost,
             size = ZunoIconButtonSize.Large,
-            contentDescription = "Back",
+            contentDescription = stringResource(R.string.common_back),
         )
         EllipsizedText(
             text = title,
@@ -428,44 +473,6 @@ fun ZunoSegmentedTabs(
                     style = ZunoType.LabelSmall,
                     color = if (selected) ZunoColors.TextPrimary else ZunoColors.TextTertiary,
                 )
-            }
-        }
-    }
-}
-
-/** Top Bar — Type=Menu + Selector (`8:24`). Home: Ghost menu button plus borderless 32dp subtle pill. */
-@Composable
-fun ZunoSelectorTopBar(
-    selector: String,
-    onMenu: () -> Unit,
-    onSelector: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(TopBarHeight)
-            .padding(start = zunoLayout.topBarPaddingH, end = zunoLayout.topBarPillEndPadding),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ZunoIconButton(R.drawable.zuno_ic_menu, onMenu, size = ZunoIconButtonSize.Large, contentDescription = "Menu")
-        // The 32dp borderless surface/subtle pill sits inside a 44dp-tall tap area.
-        Box(
-            modifier = Modifier
-                .height(ZunoIconButtonSize.Large.button)
-                .clip(CircleShape)
-                .clickable(role = Role.Button, onClickLabel = "Change language and level", onClick = onSelector),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .height(32.dp)
-                    .zunoGlassSubtle(CircleShape, borderBrush = null)
-                    .padding(horizontal = ZunoSpace.s14),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(selector, style = ZunoType.LabelSmall, color = ZunoColors.TextPrimary, maxLines = 1)
             }
         }
     }
@@ -632,7 +639,7 @@ fun ZunoLessonRow(
             }
             EllipsizedText(
                 text = title,
-                style = ZunoType.BodySmall,
+                style = if (status == LessonStatus.Current) ZunoType.BodySmall.copy(fontWeight = FontWeight.SemiBold) else ZunoType.BodySmall,
                 color = when (status) {
                     LessonStatus.Done -> ZunoColors.TextSecondary
                     LessonStatus.Current -> ZunoColors.TextPrimary
@@ -724,8 +731,8 @@ fun ZunoProfileCard(
 fun ZunoUpgradeBanner(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    text: String = "Get more with Zuno Pro",
-    action: String = "Upgrade",
+    text: String = stringResource(R.string.drawer_upgrade_banner),
+    action: String = stringResource(R.string.drawer_upgrade_action),
 ) {
     val shape = RoundedCornerShape(ZunoRadius.xxl)
     Row(
@@ -747,25 +754,6 @@ fun ZunoUpgradeBanner(
             Text(action, style = ZunoType.LabelSmall, color = ZunoColors.TextPrimary)
             ZunoIcon(R.drawable.zuno_ic_chevron_right, 14.dp)
         }
-    }
-}
-
-/** 6dp rounded recessed glass progress track; [progress] in 0..1. */
-@Composable
-fun ZunoProgressBar(progress: Float, modifier: Modifier = Modifier, height: Dp = 6.dp) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(height)
-            .zunoRecessedTrack(CircleShape),
-    ) {
-        Box(
-            Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(progress.coerceIn(0f, 1f))
-                .clip(CircleShape)
-                .background(ZunoColors.SurfaceInverse)
-        )
     }
 }
 
@@ -948,7 +936,7 @@ fun ZunoDailyGoalRow(
             ) {
                 ZunoIcon(R.drawable.zuno_ic_plus, 11.dp, tint = ZunoColors.IconPrimary)
                 Text(
-                    text = "Log",
+                    text = stringResource(R.string.nav_comp_log),
                     style = ZunoType.FootnoteStrong,
                     color = ZunoColors.TextPrimary,
                     maxLines = 1,

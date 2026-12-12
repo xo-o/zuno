@@ -44,7 +44,6 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import com.zuno.ai.R
 import com.zuno.ai.data.AppLanguage
@@ -149,9 +148,9 @@ fun OnboardingScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8),
             ) {
-                Text("Zuno", style = ZunoType.Wordmark, color = ZunoColors.TextPrimary)
+                Text(stringResource(R.string.app_name), style = ZunoType.Wordmark, color = ZunoColors.TextPrimary)
                 Text(
-                    "Your quiet space to master any language.",
+                    stringResource(R.string.welcome_tagline),
                     style = ZunoType.BodySmall,
                     color = ZunoColors.TextSecondary,
                     textAlign = TextAlign.Center,
@@ -165,7 +164,7 @@ fun OnboardingScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(ZunoSpace.s16),
         ) {
-            ZunoButton(label = "Get started", onClick = onGetStarted, modifier = Modifier.fillMaxWidth())
+            ZunoButton(label = stringResource(R.string.welcome_get_started), onClick = onGetStarted, modifier = Modifier.fillMaxWidth())
             LegalText(onOpenTerms, onOpenPrivacy)
         }
     }
@@ -286,12 +285,19 @@ private fun LegalText(onOpenTerms: () -> Unit, onOpenPrivacy: () -> Unit) {
     val linkStyle = TextLinkStyles(
         style = SpanStyle(fontWeight = FontWeight.Medium, color = ZunoColors.TextSecondary)
     )
+    val termsLabel = stringResource(R.string.welcome_legal_terms)
+    val privacyLabel = stringResource(R.string.about_privacy)
+    val fullText = stringResource(R.string.welcome_legal_agreement, termsLabel, privacyLabel)
     val text = buildAnnotatedString {
-        append("By continuing, you agree to our ")
-        withLink(LinkAnnotation.Clickable("terms", linkStyle) { onOpenTerms() }) { append("Terms") }
-        append(" and ")
-        withLink(LinkAnnotation.Clickable("privacy", linkStyle) { onOpenPrivacy() }) { append("Privacy Policy") }
-        append(".")
+        append(fullText)
+        val termsStart = fullText.indexOf(termsLabel)
+        if (termsStart >= 0) {
+            addLink(LinkAnnotation.Clickable("terms", linkStyle) { onOpenTerms() }, termsStart, termsStart + termsLabel.length)
+        }
+        val privacyStart = fullText.indexOf(privacyLabel)
+        if (privacyStart >= 0) {
+            addLink(LinkAnnotation.Clickable("privacy", linkStyle) { onOpenPrivacy() }, privacyStart, privacyStart + privacyLabel.length)
+        }
     }
     Text(
         text = text,

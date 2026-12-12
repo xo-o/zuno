@@ -34,6 +34,7 @@ import {
   translateMessageText,
 } from "../lib/tutor.js";
 import { resolveTutor, TUTOR_IDS } from "../lib/voices.js";
+import { resolveRequestLang, uiT } from "../lib/ui-copy.js";
 import { normalizeVocabPhrase, sanitizeExtractedPhrase } from "./vocabulary.js";
 
 const uuidSchema = z.string().uuid();
@@ -156,7 +157,9 @@ export const conversationRoutes = new Hono<AuthEnv>()
   .get("/recent", async (c) => {
     const userId = c.get("user").id;
     const limit = Math.min(Number(c.req.query("limit")) || 20, 50);
-    const { targetLanguage } = await getProfile(userId);
+    const profile = await getProfile(userId);
+    const { targetLanguage } = profile;
+    const lang = resolveRequestLang(c, profile.nativeLanguage);
     const [freeTalks, topics, roleplays, pinnedChildren] = await Promise.all([
       db.query.conversation.findMany({
         // Home Free Talk threads only (tutorId IS NULL) that have at least 1 message.
@@ -194,7 +197,7 @@ export const conversationRoutes = new Hono<AuthEnv>()
         id: row.id,
         conversationId: row.id,
         title: row.title,
-        meta: "Free Talk",
+        meta: uiT(lang, "sessionFreeTalk"),
         unread: row.unreadCount > 0,
         at: row.updatedAt,
         pinnedAt: row.pinnedAt,
@@ -206,7 +209,7 @@ export const conversationRoutes = new Hono<AuthEnv>()
           id: row.id,
           conversationId: pins[0]?.id ?? null,
           title: row.title,
-          meta: `Topic · ${topicProgressLabel(row.lessons)}`,
+          meta: uiT(lang, "sessionTopicPrefix", { detail: topicProgressLabel(row.lessons, lang) }),
           unread: false,
           at: row.updatedAt,
           pinnedAt: latestPin([...pins, { pinnedAt: row.pinnedAt }]),
@@ -219,7 +222,7 @@ export const conversationRoutes = new Hono<AuthEnv>()
           id: row.id,
           conversationId: pins[0]?.id ?? null,
           title: row.title,
-          meta: "Roleplay",
+          meta: uiT(lang, "sessionRoleplay"),
           unread: false,
           at: row.updatedAt,
           pinnedAt: latestPin([...pins, { pinnedAt: row.pinnedAt }]),

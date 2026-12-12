@@ -41,10 +41,6 @@ function firebase(): App | null {
   return app;
 }
 
-export function pushEnabled() {
-  return firebase() !== null;
-}
-
 const STALE_TOKEN_CODES = new Set([
   "messaging/registration-token-not-registered",
   "messaging/invalid-registration-token",

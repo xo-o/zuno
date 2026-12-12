@@ -1,9 +1,52 @@
 package com.zuno.ai.data
 
+import android.content.Context
+import androidx.annotation.StringRes
+import com.zuno.ai.R
 import java.text.Normalizer
 import java.util.Locale
 
-data class Accent(val id: String, val label: String)
+data class Accent(val id: String, val label: String) {
+    /** Localized label for this accent in [context]'s active locale, falling back to [label]. */
+    fun displayLabel(context: Context): String {
+        val resId = accentLabelRes(id) ?: return label
+        return context.getString(resId)
+    }
+
+    companion object {
+        @StringRes
+        fun accentLabelRes(id: String?): Int? = when (id?.lowercase(Locale.ROOT)) {
+            "standard" -> R.string.accent_standard
+            "msa", "modern_standard" -> R.string.accent_modern_standard
+            "egyptian" -> R.string.accent_egyptian
+            "levantine" -> R.string.accent_levantine
+            "gulf" -> R.string.accent_gulf
+            "mainland" -> R.string.accent_mainland
+            "taiwan" -> R.string.accent_taiwan
+            "netherlands" -> R.string.accent_netherlands
+            "belgium" -> R.string.accent_belgium
+            "us" -> R.string.accent_us
+            "uk" -> R.string.accent_uk
+            "australia" -> R.string.accent_australia
+            "france" -> R.string.accent_france
+            "canada" -> R.string.accent_canada
+            "germany" -> R.string.accent_germany
+            "austria" -> R.string.accent_austria
+            "switzerland" -> R.string.accent_switzerland
+            "tokyo" -> R.string.accent_tokyo
+            "seoul" -> R.string.accent_seoul
+            "brazil" -> R.string.accent_brazil
+            "portugal" -> R.string.accent_portugal
+            "latam" -> R.string.accent_latam
+            "spain" -> R.string.accent_spain
+            "philippines" -> R.string.accent_philippines
+            "north", "hanoi" -> R.string.accent_north_vietnam
+            "south", "saigon" -> R.string.accent_south_vietnam
+            "india" -> R.string.accent_india
+            else -> null
+        }
+    }
+}
 
 /**
  * A language the learner can study (Settings · Learning language). The server's list (`GET /api/languages`)
@@ -18,7 +61,20 @@ data class LearningLanguage(
 ) {
     val defaultAccent: String get() = accents.firstOrNull()?.id.orEmpty()
 
-    fun accentLabel(id: String?): String = (accents.firstOrNull { it.id == id } ?: accents.firstOrNull())?.label.orEmpty()
+    /** Localized display name of this language in [context]'s active locale, falling back to [englishName]. */
+    fun displayName(context: Context): String {
+        val locales = context.resources.configuration.locales
+        val appLocale = if (!locales.isEmpty) locales[0] else Locale.getDefault()
+        val raw = Locale.forLanguageTag(code).getDisplayLanguage(appLocale)
+        return raw.takeIf { it.isNotBlank() && !it.equals(code, ignoreCase = true) }
+            ?.replaceFirstChar { if (it.isLowerCase()) it.titlecase(appLocale) else it.toString() }
+            ?: englishName
+    }
+
+    fun accentLabel(id: String?, context: Context? = null): String {
+        val accent = accents.firstOrNull { it.id == id } ?: accents.firstOrNull() ?: return ""
+        return if (context != null) accent.displayLabel(context) else accent.label
+    }
 
     /** BCP-47 tag for on-device speech recognition and read-aloud, refined by accent. */
     fun speechTag(accent: String?): String = SPEECH_TAGS[code to accent] ?: SPEECH_TAGS[code to null] ?: code
@@ -41,10 +97,14 @@ data class LearningLanguage(
     /** Composer placeholder, e.g. "Responde en español…". */
     val placeholder: String get() = (HOME_COPY[code] ?: HOME_COPY.getValue("en")).placeholder
 
-    /** Matches the English or native name, ignoring case and diacritics. */
-    fun matches(query: String): Boolean {
+    /** Matches the English, native, or localized name, ignoring case and diacritics. */
+    fun matches(query: String, context: Context? = null): Boolean {
         val q = fold(query.trim())
-        return q.isEmpty() || fold(englishName).contains(q) || fold(nativeName).contains(q) || code.equals(q, ignoreCase = true)
+        if (q.isEmpty()) return true
+        return fold(englishName).contains(q) ||
+            fold(nativeName).contains(q) ||
+            (context != null && fold(displayName(context)).contains(q)) ||
+            code.equals(q, ignoreCase = true)
     }
 
     private class HomeCopyText(val named: String, val plain: String, val placeholder: String)

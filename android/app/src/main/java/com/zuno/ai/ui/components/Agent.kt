@@ -1,16 +1,12 @@
 package com.zuno.ai.ui.components
 
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -24,6 +20,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -31,14 +28,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.zuno.ai.R
 import com.zuno.ai.ui.theme.ZunoColors
-import com.zuno.ai.ui.theme.ZunoSpace
 
 /** Zuno interlocking mark. */
 @Composable
 fun ZunoLogoMark(size: Dp, modifier: Modifier = Modifier) {
     Image(
         painter = painterResource(R.drawable.zuno_logo_mark),
-        contentDescription = "Zuno",
+        contentDescription = stringResource(R.string.app_name),
         modifier = modifier.size(size),
     )
 }
@@ -57,6 +53,7 @@ fun ZunoTalkButton(
     val size = if (large) 72.dp else 48.dp
     val glowRadius by animateFloatAsState(if (listening) 24f else 12f, label = "talkGlow")
     val glowAlpha by animateFloatAsState(if (listening) 0.30f else 0.18f, label = "talkGlowAlpha")
+    val talkCd = stringResource(R.string.chats_action_talk)
 
     Box(
         modifier = modifier
@@ -90,7 +87,7 @@ fun ZunoTalkButton(
             }
             .border(1.5.dp, ZunoColors.GlowOrbRim, CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = "Talk" },
+            .semantics { contentDescription = talkCd },
         contentAlignment = Alignment.Center,
     ) {
         if (large) {
@@ -101,32 +98,6 @@ fun ZunoTalkButton(
     }
 }
 
-/** Home bottom dock: Lessons · Talk Button (Small) · Roleplay, separated by hairline rules. */
-@Composable
-fun ZunoTalkDock(
-    onLessons: () -> Unit,
-    onTalk: () -> Unit,
-    onRoleplay: () -> Unit,
-    modifier: Modifier = Modifier,
-    listening: Boolean = false,
-) {
-    Row(
-        modifier = modifier
-            .clip(CircleShape)
-            .background(ZunoColors.SurfaceDefault)
-            .border(1.dp, ZunoColors.BorderDefault, CircleShape)
-            .padding(horizontal = ZunoSpace.s8, vertical = ZunoSpace.s4),
-        horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s12),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ZunoIconButton(R.drawable.zuno_ic_book_open, onLessons, contentDescription = "Lessons")
-        DockRule()
-        ZunoTalkButton(onClick = onTalk, listening = listening)
-        DockRule()
-        ZunoIconButton(R.drawable.zuno_ic_users, onRoleplay, contentDescription = "Roleplay")
-    }
-}
-
 @Composable
 private fun DockRule() {
     Box(Modifier.width(1.dp).height(24.dp).background(ZunoColors.Divider))
@@ -134,31 +105,3 @@ private fun DockRule() {
 
 enum class CallControlState { Default, Active, End }
 
-/** Round 56dp control for the live voice dock. */
-@Composable
-fun ZunoCallControl(
-    @DrawableRes icon: Int,
-    onClick: () -> Unit,
-    contentDescription: String,
-    modifier: Modifier = Modifier,
-    state: CallControlState = CallControlState.Default,
-) {
-    val base = modifier.size(56.dp).clip(CircleShape)
-    val styled = when (state) {
-        CallControlState.Default -> base
-            .background(ZunoColors.SurfaceDefault)
-            .border(1.dp, ZunoColors.BorderDefault, CircleShape)
-        CallControlState.Active -> base
-            .background(ZunoColors.SurfaceStronger)
-            .border(1.dp, ZunoColors.BorderStrong, CircleShape)
-        CallControlState.End -> base.background(ZunoColors.SurfaceInverse)
-    }
-    Box(
-        modifier = styled
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { this.contentDescription = contentDescription },
-        contentAlignment = Alignment.Center,
-    ) {
-        ZunoIcon(icon, 22.dp)
-    }
-}

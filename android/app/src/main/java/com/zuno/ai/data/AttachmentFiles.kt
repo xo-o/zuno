@@ -9,6 +9,7 @@ import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
+import com.zuno.ai.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType
@@ -62,35 +63,37 @@ object AttachmentFiles {
         if (mimeType.startsWith("image/")) {
             prepareImage(context, uri, displayName)
         } else {
+            val loc = AppLanguagePrefs.localizedContext(context)
             val limit = documentLimits[mimeType]
-                ?: throw ApiException("This file type isn't supported. Use a photo, PDF, DOCX or TXT file.")
+                ?: throw ApiException(loc.getString(R.string.attach_error_unsupported_type))
             val target = File(dir(context), "${UUID.randomUUID()}-${displayName.safeFileName()}")
             resolver.openInputStream(uri)?.use { input ->
                 target.outputStream().use { output -> input.copyTo(output) }
-            } ?: throw ApiException("Couldn't open this file.")
+            } ?: throw ApiException(loc.getString(R.string.attach_error_open_failed))
             if (target.length() > limit) {
                 target.delete()
-                throw ApiException("This file is too large. The limit is ${limit / MB} MB.")
+                throw ApiException(loc.getString(R.string.attach_error_too_large, limit / MB))
             }
             if (target.length() == 0L) {
                 target.delete()
-                throw ApiException("This file is empty.")
+                throw ApiException(loc.getString(R.string.attach_error_empty))
             }
             PreparedFile(target, displayName, mimeType, isImage = false)
         }
     }
 
     private fun prepareImage(context: Context, uri: Uri, displayName: String): PreparedFile {
+        val loc = AppLanguagePrefs.localizedContext(context)
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw ApiException("Couldn't read this photo.")
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw ApiException(loc.getString(R.string.attach_error_read_photo))
 
         var sample = 1
         while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_IMAGE_EDGE) sample *= 2
         val decoded = resolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
-        } ?: throw ApiException("Couldn't read this photo.")
+        } ?: throw ApiException(loc.getString(R.string.attach_error_read_photo))
 
         val rotation = runCatching {
             resolver.openInputStream(uri)?.use { ExifInterface(it).rotationDegrees } ?: 0
@@ -124,12 +127,16 @@ object AttachmentFiles {
     private fun String.safeFileName() = replace(Regex("[^A-Za-z0-9._-]"), "_").takeLast(80)
 
     /** "PDF · 2.4 MB" */
-    fun describe(mimeType: String, sizeBytes: Long): String {
+    fun describe(mimeType: String, sizeBytes: Long, context: Context? = null): String {
         val type = when (mimeType) {
             "application/pdf" -> "PDF"
             DOCX -> "DOCX"
             "text/plain" -> "TXT"
-            else -> if (mimeType.startsWith("image/")) "Photo" else "File"
+            else -> if (mimeType.startsWith("image/")) {
+                context?.getString(R.string.attach_type_photo) ?: "Photo"
+            } else {
+                context?.getString(R.string.attach_type_file) ?: "File"
+            }
         }
         val size = when {
             sizeBytes >= MB -> "${((sizeBytes / MB.toDouble()) * 10).roundToInt() / 10.0} MB"

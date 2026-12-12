@@ -15,6 +15,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.zuno.ai.MainActivity
 import com.zuno.ai.R
+import com.zuno.ai.data.AppLanguagePrefs
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -43,13 +44,9 @@ object CallNotification {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         // Remove legacy IMPORTANCE_LOW channel so upgraded installs show on the lock screen.
         runCatching { manager.deleteNotificationChannel(LEGACY_CHANNEL_ID) }
-        val existing = manager.getNotificationChannel(CHANNEL_ID)
-        if (existing != null &&
-            existing.importance >= NotificationManager.IMPORTANCE_DEFAULT &&
-            existing.lockscreenVisibility == Notification.VISIBILITY_PUBLIC
-        ) return
-        val name = context.getString(R.string.push_channel_ongoing_call)
-        val desc = context.getString(R.string.push_channel_ongoing_call_desc)
+        val loc = AppLanguagePrefs.localizedContext(context)
+        val name = loc.getString(R.string.push_channel_ongoing_call)
+        val desc = loc.getString(R.string.push_channel_ongoing_call_desc)
         manager.createNotificationChannel(
             // IMPORTANCE_DEFAULT (with no sound/vibration) ensures Android & OEM lock screens
             // do not hide the ongoing-call controls as a silent/ambient notification.
@@ -78,6 +75,7 @@ object CallNotification {
         ) return
         val appContext = context.applicationContext
         ensureChannel(appContext)
+        val loc = AppLanguagePrefs.localizedContext(appContext)
 
         val openIntent = Intent(appContext, MainActivity::class.java)
             .setAction("com.zuno.ai.RETURN_TO_CALL")
@@ -129,17 +127,17 @@ object CallNotification {
             .setContentIntent(openPending)
             .addAction(
                 0,
-                context.getString(if (isMuted) R.string.voice_unmute else R.string.voice_mute),
+                loc.getString(if (isMuted) R.string.voice_unmute else R.string.voice_mute),
                 mutePending,
             )
             .addAction(
                 0,
-                context.getString(if (isSpeakerOn) R.string.ongoing_call_speaker else R.string.ongoing_call_earpiece),
+                loc.getString(if (isSpeakerOn) R.string.ongoing_call_speaker else R.string.ongoing_call_earpiece),
                 speakerPending,
             )
             .addAction(
                 0,
-                context.getString(R.string.ongoing_call_end),
+                loc.getString(R.string.ongoing_call_end),
                 endPending,
             )
 

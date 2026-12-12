@@ -131,6 +131,8 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
     private var activeLessonMode: Boolean = false
     @Volatile
     private var manualDisconnect: Boolean = false
+    @Volatile
+    private var autoMutedForWrite: Boolean = false
 
     private val _onboardingEvents = MutableSharedFlow<OnboardingVoiceTurnEvent>(extraBufferCapacity = 8)
     val onboardingEvents: SharedFlow<OnboardingVoiceTurnEvent> = _onboardingEvents.asSharedFlow()
@@ -199,6 +201,7 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
                     language = language,
                     conversationId = conversationId,
                     speakLastReply = speakLastReply,
+                    context = getApplication(),
                 )
                 joinRoom(tokenResult.url, tokenResult.token, tokenResult.room)
             } catch (e: CancellationException) {
@@ -252,6 +255,7 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
                     accent = accent,
                     name = name,
                     level = level,
+                    context = getApplication(),
                 )
                 joinRoom(tokenResult.url, tokenResult.token, tokenResult.room)
             } catch (e: CancellationException) {
@@ -486,6 +490,7 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
         _isQuietMode.value = false
         _isReconnecting.value = false
         _hasConnectionLost.value = false
+        autoMutedForWrite = false
         lastEventSeq = 0
     }
 
@@ -546,6 +551,7 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
         viewModelScope.launch {
             try {
                 val nextMuted = !_isMuted.value
+                autoMutedForWrite = false
                 room.localParticipant.setMicrophoneEnabled(!nextMuted)
                 _isMuted.value = nextMuted
                 if (activeLessonMode) {
@@ -594,6 +600,7 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
         val room = currentRoom ?: return
         val clientTurnId = java.util.UUID.randomUUID().toString()
         _audioAlert.value = null
+        _writingEval.value = null
         viewModelScope.launch {
             try {
                 val packet = JSONObject().apply {
@@ -740,6 +747,9 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun sendLessonAction(action: String, payloadText: String? = null) {
+        if (action == "next_step") {
+            _writingEval.value = null
+        }
         val room = currentRoom ?: return
         viewModelScope.launch {
             try {
@@ -877,9 +887,11 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
                             val nextStage = json.toLessonStageUi()
                             _lessonStage.value = nextStage
                             _pronunciationEval.value = null
+                            _writingEval.value = null
                             _rescuePayload.value = null
                             _audioAlert.value = null
                             _isQuietMode.value = nextStage.quietMode
+                            syncMicForLessonStage(nextStage)
                         }
                         "lesson_turn" -> {
                             val turn = json.toLessonTurnUi()
@@ -1052,6 +1064,24 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
                     senderId = senderId,
                     senderName = senderName,
                 )
+            }
+        }
+    }
+
+    private fun syncMicForLessonStage(stage: LessonStageUi) {
+        val room = currentRoom ?: return
+        val writeRequired = stage.inputMode == "write_required"
+        if (writeRequired && !_isMuted.value) {
+            autoMutedForWrite = true
+            _isMuted.value = true
+            viewModelScope.launch {
+                runCatching { room.localParticipant.setMicrophoneEnabled(false) }
+            }
+        } else if (!writeRequired && autoMutedForWrite && !stage.quietMode) {
+            autoMutedForWrite = false
+            _isMuted.value = false
+            viewModelScope.launch {
+                runCatching { room.localParticipant.setMicrophoneEnabled(true) }
             }
         }
     }

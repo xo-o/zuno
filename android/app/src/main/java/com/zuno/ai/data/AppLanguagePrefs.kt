@@ -1,6 +1,8 @@
 package com.zuno.ai.data
 
 import android.content.Context
+import android.content.res.Configuration
+import java.util.Locale
 
 /**
  * Synchronous local persistence for the user's App Language preference.
@@ -58,12 +60,45 @@ class AppLanguagePrefs(context: Context) {
             .apply()
     }
 
-    private companion object {
-        const val PREFS_NAME = "zuno_app_language"
-        const val KEY_MODE = "mode"
-        const val KEY_LANGUAGE_CODE = "language_code"
-        const val MODE_EXPLICIT = "explicit"
-        const val MODE_MATCH_DEVICE = "match_device"
+    companion object {
+        private const val PREFS_NAME = "zuno_app_language"
+        private const val KEY_MODE = "mode"
+        private const val KEY_LANGUAGE_CODE = "language_code"
+        private const val MODE_EXPLICIT = "explicit"
+        private const val MODE_MATCH_DEVICE = "match_device"
+
+        /**
+         * Returns a [Context] configured with the user's explicit in-app language when set,
+         * or [context] unchanged when matching the device locale / unset.
+         * Ensures notification channels, background receivers, and non-Compose strings reflect
+         * the active app language even on Android 12 and lower (API <= 32).
+         */
+        fun localizedContext(context: Context): Context {
+            val prefs = AppLanguagePrefs(context)
+            if (prefs.mode == AppLanguageMode.EXPLICIT) {
+                val code = prefs.savedLanguageCode
+                if (!code.isNullOrBlank()) {
+                    val tag = AppLanguage.fromCodeOrNull(code)?.bcp47 ?: code
+                    val locale = Locale.forLanguageTag(tag)
+                    val config = Configuration(context.resources.configuration).apply {
+                        setLocale(locale)
+                        setLayoutDirection(locale)
+                    }
+                    return context.createConfigurationContext(config)
+                }
+            }
+            return context
+        }
+
+        /** Active BCP-47 / short language tag for API headers and push registration. */
+        fun activeLanguageTag(context: Context): String {
+            val prefs = AppLanguagePrefs(context)
+            if (prefs.mode == AppLanguageMode.EXPLICIT) {
+                val code = prefs.savedLanguageCode
+                if (!code.isNullOrBlank()) return code
+            }
+            return (AppLanguage.fromDeviceLocale(context) ?: AppLanguage.English).code
+        }
     }
 }
 

@@ -222,9 +222,9 @@ fun ZunoTurnStatusPill(
         TurnPillState.Thinking -> stringResource(R.string.voice_pill_thinking)
         TurnPillState.Loading -> stringResource(R.string.voice_pill_loading)
         TurnPillState.Error -> stringResource(R.string.voice_pill_error)
-        TurnPillState.Write -> "Write mode · Type your reply"
+        TurnPillState.Write -> "${stringResource(R.string.turn_pill_write)} ${stringResource(R.string.turn_pill_type_reply)}"
         TurnPillState.Muted -> "${stringResource(R.string.voice_pill_muted)} ${stringResource(R.string.voice_pill_tap_unmute)}"
-        TurnPillState.Paused -> "Paused"
+        TurnPillState.Paused -> stringResource(R.string.turn_pill_paused)
     }
 
     Row(
@@ -298,14 +298,14 @@ fun ZunoTurnStatusPill(
                 TurnPillState.Thinking -> stringResource(R.string.voice_pill_thinking)
                 TurnPillState.Loading -> stringResource(R.string.voice_pill_loading)
                 TurnPillState.Error -> stringResource(R.string.voice_pill_error)
-                TurnPillState.Write -> "Write mode"
+                TurnPillState.Write -> stringResource(R.string.turn_pill_write)
                 TurnPillState.Muted -> stringResource(R.string.voice_pill_muted)
-                TurnPillState.Paused -> "Paused"
+                TurnPillState.Paused -> stringResource(R.string.turn_pill_paused)
             }
             val animSecondaryText = overrides.second ?: when (animState) {
                 TurnPillState.Speaking -> stringResource(R.string.voice_pill_speak_interrupt)
                 TurnPillState.Listening -> stringResource(R.string.voice_pill_speak_anytime)
-                TurnPillState.Write -> "· Type your reply"
+                TurnPillState.Write -> stringResource(R.string.turn_pill_type_reply)
                 TurnPillState.Muted -> stringResource(R.string.voice_pill_tap_unmute)
                 else -> null
             }

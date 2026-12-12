@@ -90,17 +90,20 @@ fun CommunityScreen(
             .navigationBarsPadding(),
     ) {
         ZunoSectionTopBar(
-            title = "Community",
+            title = stringResource(R.string.home_explore_community),
             onBack = onBack,
             showSearch = false,
             showAdd = selectedTab == 0,
             onAdd = onInviteClick,
-            addDescription = "Invite partner",
+            addDescription = stringResource(R.string.community_invite_partner_cd),
         )
 
         Box(Modifier.padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s6)) {
             ZunoSegmentedTabs(
-                labels = listOf("Partners", "League"),
+                labels = listOf(
+                    stringResource(R.string.chats_partners_header),
+                    stringResource(R.string.community_tab_league),
+                ),
                 selectedIndex = selectedTab,
                 onSelect = { selectedTab = it },
             )
@@ -190,12 +193,12 @@ private fun PartnersTabBody(
                     textStyle = ZunoType.LabelMedium,
                 )
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ZunoSpace.s2)) {
-                    Text("Open to speak", style = ZunoType.BodyMediumStrong, color = ZunoColors.TextPrimary)
+                    Text(stringResource(R.string.chats_open_to_speak), style = ZunoType.BodyMediumStrong, color = ZunoColors.TextPrimary)
                     Text(
                         text = if (openToSpeak) {
-                            "Visible to $languageName $level learners online"
+                            stringResource(R.string.community_open_to_speak_on_sub, languageName, level)
                         } else {
-                            "Turn on so $languageName learners can invite you"
+                            stringResource(R.string.community_open_to_speak_off_sub, languageName)
                         },
                         style = ZunoType.FootnoteRegular,
                         color = ZunoColors.TextTertiary,
@@ -214,9 +217,9 @@ private fun PartnersTabBody(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Your partners", style = ZunoType.LabelSmall, color = ZunoColors.TextSecondary)
+                    Text(stringResource(R.string.community_your_partners), style = ZunoType.LabelSmall, color = ZunoColors.TextSecondary)
                     Text(
-                        text = "Invite",
+                        text = stringResource(R.string.live_rooms_invite_btn),
                         style = ZunoType.LabelSmall,
                         color = ZunoColors.TextSecondary,
                         modifier = Modifier.clickable(role = Role.Button, onClick = onInviteClick),
@@ -252,12 +255,12 @@ private fun PartnersTabBody(
                             verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
                         ) {
                             Text(
-                                text = "No practice partners yet",
+                                text = stringResource(R.string.community_empty_partners_title),
                                 style = ZunoType.BodyMediumStrong,
                                 color = ZunoColors.TextPrimary,
                             )
                             Text(
-                                text = "Add learners you meet in Chats or Live Rooms to practice together again.",
+                                text = stringResource(R.string.community_empty_partners_body),
                                 style = ZunoType.FootnoteRegular,
                                 color = ZunoColors.TextTertiary,
                             )
@@ -274,9 +277,9 @@ private fun PartnersTabBody(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Online now", style = ZunoType.LabelSmall, color = ZunoColors.TextSecondary)
+                    Text(stringResource(R.string.community_online_now), style = ZunoType.LabelSmall, color = ZunoColors.TextSecondary)
                     Text(
-                        text = "${onlineLearners.size} online",
+                        text = stringResource(R.string.chats_online_count, onlineLearners.size),
                         style = ZunoType.FootnoteRegular,
                         color = ZunoColors.TextTertiary,
                     )
@@ -313,12 +316,12 @@ private fun PartnersTabBody(
                             verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6),
                         ) {
                             Text(
-                                text = "No $languageName learners online right now",
+                                text = stringResource(R.string.community_empty_online_title, languageName),
                                 style = ZunoType.BodyMediumStrong,
                                 color = ZunoColors.TextPrimary,
                             )
                             Text(
-                                text = "Leave “Open to speak” on — real learners studying $languageName will appear here as soon as they connect.",
+                                text = stringResource(R.string.community_empty_online_body, languageName),
                                 style = ZunoType.FootnoteRegular,
                                 color = ZunoColors.TextTertiary,
                             )
@@ -379,6 +382,7 @@ private fun PartnerCardRow(
     }
 }
 
+@Composable
 private fun formatCountdown(resetsAtMillis: Long?): String {
     if (resetsAtMillis == null) return ""
     val remainingMs = (resetsAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
@@ -386,9 +390,9 @@ private fun formatCountdown(resetsAtMillis: Long?): String {
     val days = totalHours / 24L
     val hours = totalHours % 24L
     return when {
-        days > 0 -> "${days}d ${hours}h left"
-        hours > 0 -> "${hours}h left"
-        else -> "<1h left"
+        days > 0 -> stringResource(R.string.community_countdown_days_hours, days, hours)
+        hours > 0 -> stringResource(R.string.community_countdown_hours, hours)
+        else -> stringResource(R.string.community_countdown_under_hour)
     }
 }
 
@@ -413,8 +417,8 @@ private fun LeagueTabBody(
         ) {
             ZunoEmptyState(
                 icon = R.drawable.zuno_ic_trending_up,
-                title = "This week's league is open",
-                description = "Complete a voice call, chat, or lesson to earn XP and appear on the leaderboard.",
+                title = stringResource(R.string.community_league_empty_title),
+                description = stringResource(R.string.community_league_empty_body),
             )
         }
         return
@@ -443,9 +447,10 @@ private fun LeagueTabBody(
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s2)) {
-                        Text("Weekly speaking", style = ZunoType.FootnoteRegular, color = ZunoColors.TextSecondary)
+                        Text(stringResource(R.string.community_league_weekly_speaking), style = ZunoType.FootnoteRegular, color = ZunoColors.TextSecondary)
                         Text(
-                            text = data.myRank?.let { "Your rank · #$it" } ?: "Practice to rank",
+                            text = data.myRank?.let { stringResource(R.string.community_league_your_rank, it) }
+                                ?: stringResource(R.string.community_league_practice_to_rank),
                             style = ZunoType.TitleMedium,
                             color = ZunoColors.TextPrimary,
                         )
@@ -472,7 +477,7 @@ private fun LeagueTabBody(
                             initial = entry.initial,
                             imageUrl = entry.imageUrl,
                             label = "${entry.rank} · ${entry.name.substringBefore(" ")}",
-                            xp = "%,d XP".format(entry.xp),
+                            xp = stringResource(R.string.progress_xp_value, entry.xp),
                             isFirst = entry.rank == 1,
                         )
                     }
@@ -486,8 +491,8 @@ private fun LeagueTabBody(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Standings", style = ZunoType.LabelSmall, color = ZunoColors.TextSecondary)
-                    Text("${data.totalParticipants} active", style = ZunoType.FootnoteRegular, color = ZunoColors.TextTertiary)
+                    Text(stringResource(R.string.community_league_standings), style = ZunoType.LabelSmall, color = ZunoColors.TextSecondary)
+                    Text(stringResource(R.string.home_explore_live_active_count, data.totalParticipants), style = ZunoType.FootnoteRegular, color = ZunoColors.TextTertiary)
                 }
                 Column(
                     modifier = Modifier
@@ -517,16 +522,16 @@ private fun LeagueTabBody(
                             )
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ZunoSpace.s2)) {
                                 Text(
-                                    text = if (row.isYou) "${row.name} (You)" else row.name,
+                                    text = if (row.isYou) stringResource(R.string.call_you_name, row.name) else row.name,
                                     style = ZunoType.BodyMediumStrong,
                                     color = ZunoColors.TextPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                Text("${row.minutesSpoken} min spoken", style = ZunoType.FootnoteRegular, color = ZunoColors.TextTertiary)
+                                Text(stringResource(R.string.community_league_min_spoken, row.minutesSpoken), style = ZunoType.FootnoteRegular, color = ZunoColors.TextTertiary)
                             }
                             Text(
-                                text = "%,d XP".format(row.xp),
+                                text = stringResource(R.string.progress_xp_value, row.xp),
                                 style = if (row.isYou) ZunoType.BodyMediumStrong else ZunoType.BodySmall,
                                 color = if (row.isYou) ZunoColors.TextPrimary else ZunoColors.TextSecondary,
                             )

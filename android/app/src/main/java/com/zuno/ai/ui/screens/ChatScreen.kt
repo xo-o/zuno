@@ -1,5 +1,6 @@
 package com.zuno.ai.ui.screens
 
+import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -66,7 +67,6 @@ import com.zuno.ai.ui.components.AiFriendGlossaryCard
 import com.zuno.ai.ui.components.AiFriendPronunciationCard
 import com.zuno.ai.ui.components.AiFriendRescueCard
 import com.zuno.ai.ui.components.AiFriendVoiceNoteBubble
-import com.zuno.ai.ui.components.AiFriendVoiceRecorderBar
 import com.zuno.ai.ui.components.AiFriendWordLookupCard
 import com.zuno.ai.ui.components.FreeTalkEmptyState
 import com.zuno.ai.ui.components.InComposerVoiceRecorder
@@ -76,9 +76,6 @@ import com.zuno.ai.ui.components.TabbedIdeasLoadingCard
 import com.zuno.ai.ui.components.TypingHintMarkPopover
 import com.zuno.ai.ui.components.ZunoAiTutorAvatar
 import com.zuno.ai.ui.components.ZunoAssistantBubble
-import com.zuno.ai.ui.components.ZunoButton
-import com.zuno.ai.ui.components.ZunoButtonSize
-import com.zuno.ai.ui.components.ZunoButtonVariant
 import com.zuno.ai.ui.components.ZunoChip
 import com.zuno.ai.ui.components.ZunoComposer
 import com.zuno.ai.ui.components.ZunoDraftAttachment
@@ -217,19 +214,28 @@ fun ChatScreen(
         if (lastIndex > 0) listState.animateScrollToItem(lastIndex)
     }
 
-    val topBarTitle = if (isAiFriendChat && (title.isBlank() || title.equals("Free Talk", ignoreCase = true))) {
+    val context = LocalContext.current
+    val localizedFreeTalk = stringResource(R.string.session_kind_free_talk)
+    val localizedFreeTalkAlt = stringResource(R.string.home_free_talk_title)
+    val isDefaultFreeTalkTitle = title.isBlank() ||
+        title.equals("Free Talk", ignoreCase = true) ||
+        title.equals(localizedFreeTalk, ignoreCase = true) ||
+        title.equals(localizedFreeTalkAlt, ignoreCase = true)
+
+    val topBarTitle = if (isAiFriendChat && isDefaultFreeTalkTitle) {
         stringResource(R.string.aifriend_new_chat)
     } else {
         title
     }
+    val localizedToday = stringResource(R.string.chat_ui_today)
     val effectiveSessionLabel = when {
         isAiFriendChat && messages.isNullOrEmpty() -> {
             val trimmed = sessionLabel.trim()
-            if (trimmed.startsWith("Today · ") && trimmed.any { it.isDigit() }) {
+            if ((trimmed.startsWith("Today · ") || trimmed.startsWith(localizedToday, ignoreCase = true)) && trimmed.any { it.isDigit() }) {
                 trimmed
             } else {
-                val time = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(java.util.Date())
-                "Today · $time"
+                val time = DateFormat.getTimeFormat(context).format(java.util.Date())
+                stringResource(R.string.chat_ui_today_time, time)
             }
         }
         isAiFriendChat -> stringResource(R.string.aifriend_today_session, languageLevelLabel)
@@ -244,9 +250,13 @@ fun ChatScreen(
                 .navigationBarsPadding()
                 .imePadding(),
         ) {
+            val isTopBarDefaultFreeTalk = topBarTitle.isBlank() ||
+                topBarTitle.equals("Free Talk", ignoreCase = true) ||
+                topBarTitle.equals(localizedFreeTalk, ignoreCase = true) ||
+                topBarTitle.equals(localizedFreeTalkAlt, ignoreCase = true)
             val topBarSubtitle = when {
-                isHomeFreeTalk && (topBarTitle.isBlank() || topBarTitle.equals("Free Talk", ignoreCase = true)) ->
-                    "Free talk · $languageLevelLabel"
+                isHomeFreeTalk && isTopBarDefaultFreeTalk ->
+                    stringResource(R.string.chat_ui_free_talk_lang_level, languageLevelLabel)
                 topBarTitle.isNotBlank() -> "$topBarTitle · $levelLabel"
                 else -> levelLabel
             }

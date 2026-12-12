@@ -22,6 +22,7 @@ import com.zuno.ai.BuildConfig
 import com.zuno.ai.MainActivity
 import com.zuno.ai.R
 import com.zuno.ai.auth.SessionTokenStore
+import com.zuno.ai.data.AppLanguagePrefs
 import com.zuno.ai.data.ZunoApi
 import com.zuno.ai.reminders.Reminders
 import kotlinx.coroutines.CoroutineScope
@@ -32,7 +33,6 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
-import java.util.Locale
 import java.util.TimeZone
 
 sealed interface PeerPushEvent {
@@ -140,9 +140,9 @@ object Push {
     private fun lastToken(context: Context): String? = prefs(context).getString(KEY_TOKEN, null)
 
     /** Sends this device's token to the backend for the signed-in account. */
-    suspend fun register(context: Context, appLanguage: String = Locale.getDefault().language) {
+    suspend fun register(context: Context, appLanguage: String = AppLanguagePrefs.activeLanguageTag(context)) {
         val token = token(context) ?: return
-        val api = ZunoApi(tokenProvider = SessionTokenStore(context)::read)
+        val api = ZunoApi(tokenProvider = SessionTokenStore(context)::read, appContext = context.applicationContext)
         runCatching { api.registerDevice(token, TimeZone.getDefault().id, appLanguage) }
             .onFailure { Log.w(TAG, "Device registration failed: ${it.message}") }
     }
@@ -151,23 +151,23 @@ object Push {
     suspend fun unregister(context: Context, sessionToken: String) {
         val token = lastToken(context) ?: (if (firebaseReady(context)) runCatching { FirebaseMessaging.getInstance().token.await() }.getOrNull() else null)
             ?: return
-        runCatching { ZunoApi(tokenProvider = { sessionToken }).unregisterDevice(token, sessionToken) }
+        runCatching { ZunoApi(tokenProvider = { sessionToken }, appContext = context.applicationContext).unregisterDevice(token, sessionToken) }
             .onFailure { Log.w(TAG, "Device unregister failed: ${it.message}") }
     }
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java)
+        val loc = AppLanguagePrefs.localizedContext(context)
         runCatching { manager.deleteNotificationChannel("news") }
         Channel.entries.forEach { channel ->
-            if (manager.getNotificationChannel(channel.id) != null) return@forEach
             val (name, description) = when (channel) {
-                Channel.Reminder -> context.getString(R.string.push_channel_reminders) to context.getString(R.string.push_channel_reminders_desc)
-                Channel.Schedule -> context.getString(R.string.push_channel_schedule) to context.getString(R.string.push_channel_schedule_desc)
-                Channel.Messages -> context.getString(R.string.push_channel_messages) to context.getString(R.string.push_channel_messages_desc)
-                Channel.CallInvites -> context.getString(R.string.push_channel_call_invites) to context.getString(R.string.push_channel_call_invites_desc)
-                Channel.Progress -> context.getString(R.string.push_channel_progress) to context.getString(R.string.push_channel_progress_desc)
-                Channel.News -> context.getString(R.string.push_channel_news) to context.getString(R.string.push_channel_news_desc)
+                Channel.Reminder -> loc.getString(R.string.push_channel_reminders) to loc.getString(R.string.push_channel_reminders_desc)
+                Channel.Schedule -> loc.getString(R.string.push_channel_schedule) to loc.getString(R.string.push_channel_schedule_desc)
+                Channel.Messages -> loc.getString(R.string.push_channel_messages) to loc.getString(R.string.push_channel_messages_desc)
+                Channel.CallInvites -> loc.getString(R.string.push_channel_call_invites) to loc.getString(R.string.push_channel_call_invites_desc)
+                Channel.Progress -> loc.getString(R.string.push_channel_progress) to loc.getString(R.string.push_channel_progress_desc)
+                Channel.News -> loc.getString(R.string.push_channel_news) to loc.getString(R.string.push_channel_news_desc)
             }
             manager.createNotificationChannel(
                 NotificationChannel(channel.id, name, channel.importance).apply {
@@ -195,6 +195,7 @@ object Push {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
         ) return
         ensureChannels(context)
+        val loc = AppLanguagePrefs.localizedContext(context)
 
         val channel = when (type) {
             "reminder" -> Channel.Reminder
@@ -256,7 +257,7 @@ object Push {
                 .putExtra(ScheduleActionReceiver.EXTRA_NOTIFICATION_ID, notificationId)
             builder.addAction(
                 0,
-                context.getString(R.string.push_action_snooze),
+                loc.getString(R.string.push_action_snooze),
                 PendingIntent.getBroadcast(context, notificationId, snooze, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
             )
         }
@@ -269,7 +270,7 @@ object Push {
                 .putExtra(PeerCallActionReceiver.EXTRA_NOTIFICATION_ID, notificationId)
             builder.addAction(
                 0,
-                context.getString(R.string.push_action_decline),
+                loc.getString(R.string.push_action_decline),
                 PendingIntent.getBroadcast(context, notificationId * 31 + 1, decline, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
             )
 
@@ -282,7 +283,7 @@ object Push {
             partnerId?.let { join.putExtra(EXTRA_PARTNER_ID, it) }
             builder.addAction(
                 0,
-                context.getString(R.string.push_action_join),
+                loc.getString(R.string.push_action_join),
                 PendingIntent.getActivity(context, notificationId * 31 + 2, join, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
             )
         }
@@ -301,7 +302,9 @@ class ZunoMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         Push.remember(applicationContext, token)
         if (SessionTokenStore(applicationContext).read() != null) {
-            Push.scope.launch { Push.register(applicationContext) }
+            Push.scope.launch {
+                Push.register(applicationContext, AppLanguagePrefs.activeLanguageTag(applicationContext))
+            }
         }
     }
 
@@ -335,7 +338,7 @@ class ScheduleActionReceiver : BroadcastReceiver() {
         val pending = goAsync()
         Push.scope.launch {
             try {
-                ZunoApi(tokenProvider = SessionTokenStore(context.applicationContext)::read).snoozeSchedule(scheduleId, 10)
+                ZunoApi(tokenProvider = SessionTokenStore(context.applicationContext)::read, appContext = context.applicationContext).snoozeSchedule(scheduleId, 10)
             } catch (e: Exception) {
                 Log.w("ZunoPush", "Snooze failed: ${e.message}")
             } finally {
@@ -361,7 +364,7 @@ class PeerCallActionReceiver : BroadcastReceiver() {
         val pending = goAsync()
         Push.scope.launch {
             try {
-                ZunoApi(tokenProvider = SessionTokenStore(context.applicationContext)::read).declinePeerCall(callId)
+                ZunoApi(tokenProvider = SessionTokenStore(context.applicationContext)::read, appContext = context.applicationContext).declinePeerCall(callId)
             } catch (e: Exception) {
                 Log.w("ZunoPush", "Decline peer call failed: ${e.message}")
             } finally {

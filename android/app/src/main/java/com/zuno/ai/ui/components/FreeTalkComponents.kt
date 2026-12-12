@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -62,11 +61,11 @@ import com.zuno.ai.ui.theme.zunoLayout
 @Composable
 fun FreeTalkEmptyState(
     targetLanguageName: String,
-    nativeLanguageName: String = "English",
+    nativeLanguageName: String = stringResource(R.string.freetalk_comp_default_native_lang),
     modifier: Modifier = Modifier,
 ) {
-    val lang = targetLanguageName.ifBlank { "Spanish" }
-    val nativeLang = nativeLanguageName.ifBlank { "English" }
+    val lang = targetLanguageName.ifBlank { stringResource(R.string.settings_lang_es) }
+    val nativeLang = nativeLanguageName.ifBlank { stringResource(R.string.freetalk_comp_default_native_lang) }
 
     Column(
         modifier = modifier
@@ -247,9 +246,9 @@ fun TabbedIdeasLoadingCard(
         label = "ideas-skeleton-alpha",
     )
     val tabs = listOf(
-        Triple("Answers", R.drawable.zuno_ic_t_message_circle, true),
-        Triple("Follow-ups", R.drawable.zuno_ic_sparkles_secondary, false),
-        Triple("Questions", R.drawable.zuno_ic_plus, false),
+        Triple(stringResource(R.string.call_coach_answers), R.drawable.zuno_ic_t_message_circle, true),
+        Triple(stringResource(R.string.call_coach_follow_ups), R.drawable.zuno_ic_sparkles_secondary, false),
+        Triple(stringResource(R.string.call_coach_questions), R.drawable.zuno_ic_plus, false),
     )
 
     Column(
@@ -536,7 +535,7 @@ fun InComposerVoiceRecorder(
                     icon = R.drawable.zuno_ic_t_audio_lines,
                     size = 20.dp,
                     tint = ZunoColors.IconOnInverse,
-                    contentDescription = "Send voice note",
+                    contentDescription = stringResource(R.string.cd_send_voice_note),
                 )
             }
         }

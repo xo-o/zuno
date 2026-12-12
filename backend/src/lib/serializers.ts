@@ -9,6 +9,7 @@ import type {
 } from "../db/app-schema.js";
 import { serializeAttachment, type AttachmentRow } from "./attachments.js";
 import { presignDownload } from "./storage.js";
+import { uiT } from "./ui-copy.js";
 
 type TopicRow = typeof topic.$inferSelect;
 type LessonRow = typeof topicLesson.$inferSelect;
@@ -34,9 +35,11 @@ function progressOf(lessons: LessonRow[]) {
   };
 }
 
-export function topicProgressLabel(lessons: LessonRow[]) {
+export function topicProgressLabel(lessons: LessonRow[], lang?: string | null) {
   const { status, completed, total } = progressOf(lessons);
-  return status === "completed" ? "Completed" : `${completed} of ${total} lessons`;
+  return status === "completed"
+    ? uiT(lang, "topicCompleted")
+    : uiT(lang, "topicLessonsProgress", { completed, total });
 }
 
 export function topicShareUrlOf(row: Pick<TopicRow, "visibility" | "shareToken">) {
@@ -95,6 +98,7 @@ export function serializeTopicDetail(
   row: TopicRow,
   lessons: LessonRow[],
   checkpoints: LessonCheckpointRow[] = [],
+  lang?: string | null,
 ) {
   const sorted = [...lessons].sort((a, b) => a.position - b.position);
   const checkpointByLessonId = new Map<string, LessonCheckpointRow>();
@@ -107,7 +111,7 @@ export function serializeTopicDetail(
   const currentId = pausedLesson?.id ?? sorted.find((lesson) => !lesson.completedAt)?.id;
   return {
     ...serializeTopicSummary(row, sorted),
-    modeSummary: "Speaking & Writing",
+    modeSummary: uiT(lang, "modeSpeakingAndWriting"),
     lessons: sorted.map((lesson) => {
       const cp = !lesson.completedAt ? checkpointByLessonId.get(lesson.id) : undefined;
       const status: LessonStatus = lesson.completedAt

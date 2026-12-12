@@ -1,3 +1,5 @@
+import { resolveUiLocale, type UiLocale } from "./ui-copy.js";
+
 export const TUTOR_IDS = ["sofia", "valeria", "claire", "mateo", "lucas", "ethan"] as const;
 export const CHATS_FRIEND_ORDER: readonly TutorId[] = ["sofia", "mateo", "valeria", "claire", "lucas", "ethan"] as const;
 export const TUTOR_VOICES = ["warm", "calm", "crisp", "energetic", "steady", "casual"] as const;
@@ -150,15 +152,6 @@ export function aiFriendDirective(
   return `Persona (${spec.name} · ${spec.traitLabel}): ${AI_FRIEND_DIRECTIVES[spec.id][band]} Adapt naturally to ${varietyName} culture and strictly respect CEFR ${level || "B1"} complexity.`;
 }
 
-export const ELEVENLABS_VOICES: Record<TutorVoice, string> = {
-  warm: TUTOR_CATALOG.sofia.voiceId,
-  calm: TUTOR_CATALOG.valeria.voiceId,
-  crisp: TUTOR_CATALOG.claire.voiceId,
-  energetic: TUTOR_CATALOG.mateo.voiceId,
-  steady: TUTOR_CATALOG.lucas.voiceId,
-  casual: TUTOR_CATALOG.ethan.voiceId,
-};
-
 const VOICE_PRESET_TO_TUTOR_ID: Record<TutorVoice, TutorId> = {
   warm: "sofia",
   calm: "valeria",
@@ -185,6 +178,140 @@ export function resolveTutor(tutorId?: string | null, tutorVoice?: string | null
   return TUTOR_CATALOG.sofia;
 }
 
-export function elevenLabsVoiceFor(tutorVoiceOrId: string | null | undefined, tutorId?: string | null): string {
-  return resolveTutor(tutorId ?? tutorVoiceOrId, tutorVoiceOrId).voiceId;
+export type LocalizedTutorStrings = {
+  tagline: string;
+  traitLabel: string;
+  chatSubtitle: string;
+};
+
+export const TUTOR_LOCALIZED_COPY: Record<TutorId, Record<UiLocale, LocalizedTutorStrings>> = {
+  sofia: {
+    en: { tagline: "Warm & friendly", traitLabel: "Warm", chatSubtitle: "Everyday chat & travel" },
+    es: { tagline: "Cálida y cercana", traitLabel: "Cálida", chatSubtitle: "Charla diaria y viajes" },
+    fr: { tagline: "Chaleureuse et amicale", traitLabel: "Chaleureuse", chatSubtitle: "Discussions du quotidien et voyages" },
+    de: { tagline: "Warmherzig & freundlich", traitLabel: "Warmherzig", chatSubtitle: "Alltag & Reisen" },
+    it: { tagline: "Calorosa e amichevole", traitLabel: "Calorosa", chatSubtitle: "Chiacchiere quotidiane e viaggi" },
+    pt: { tagline: "Calorosa e simpática", traitLabel: "Calorosa", chatSubtitle: "Conversa diária e viagens" },
+    nl: { tagline: "Warm & vriendelijk", traitLabel: "Warm", chatSubtitle: "Dagelijkse gesprekken & reizen" },
+    pl: { tagline: "Ciepła i przyjazna", traitLabel: "Ciepła", chatSubtitle: "Codzienne rozmowy i podróże" },
+    zh: { tagline: "温暖友善", traitLabel: "温暖", chatSubtitle: "日常闲聊与旅行" },
+    hi: { tagline: "सौम्य और मिलनसार", traitLabel: "सौम्य", chatSubtitle: "रोज़मर्रा की बातचीत और यात्रा" },
+    ar: { tagline: "دافئة وودودة", traitLabel: "دافئة", chatSubtitle: "المحادثات اليومية والسفر" },
+    ru: { tagline: "Тёплая и дружелюбная", traitLabel: "Тёплая", chatSubtitle: "Повседневное общение и путешествия" },
+    id: { tagline: "Hangat & ramah", traitLabel: "Hangat", chatSubtitle: "Obrolan sehari-hari & perjalanan" },
+    ja: { tagline: "温かく親しみやすい", traitLabel: "温厚", chatSubtitle: "日常会話と旅行" },
+    ko: { tagline: "따뜻하고 친근한", traitLabel: "따뜻함", chatSubtitle: "일상 대화와 여행" },
+    tr: { tagline: "Sıcak ve samimi", traitLabel: "Sıcak", chatSubtitle: "Günlük sohbet ve seyahat" },
+    vi: { tagline: "Ấm áp & thân thiện", traitLabel: "Ấm áp", chatSubtitle: "Trò chuyện hằng ngày & du lịch" },
+  },
+  valeria: {
+    en: { tagline: "Calm & patient", traitLabel: "Patient", chatSubtitle: "Slow pace & gentle tips" },
+    es: { tagline: "Tranquila y paciente", traitLabel: "Paciente", chatSubtitle: "Ritmo pausado y consejos suaves" },
+    fr: { tagline: "Calme et patiente", traitLabel: "Patiente", chatSubtitle: "Rythme lent et conseils doux" },
+    de: { tagline: "Ruhig & geduldig", traitLabel: "Geduldig", chatSubtitle: "Ruhiges Tempo & sanfte Tipps" },
+    it: { tagline: "Calma e paziente", traitLabel: "Paziente", chatSubtitle: "Ritmo lento e consigli gentili" },
+    pt: { tagline: "Calma e paciente", traitLabel: "Paciente", chatSubtitle: "Ritmo calmo e dicas gentis" },
+    nl: { tagline: "Kalm & geduldig", traitLabel: "Geduldig", chatSubtitle: "Rustig tempo & zachte tips" },
+    pl: { tagline: "Spokojna i cierpliwa", traitLabel: "Cierpliwa", chatSubtitle: "Spokojne tempo i delikatne wskazówki" },
+    zh: { tagline: "温和耐心", traitLabel: "耐心", chatSubtitle: "慢语速与温柔提示" },
+    hi: { tagline: "शांत और धैर्यवान", traitLabel: "धैर्यवान", chatSubtitle: "धीमी गति और सरल सुझाव" },
+    ar: { tagline: "هادئة وصبورة", traitLabel: "صبورة", chatSubtitle: "إيقاع بطيء ونصائح لطيفة" },
+    ru: { tagline: "Спокойная и терпеливая", traitLabel: "Терпеливая", chatSubtitle: "Неспешный темп и мягкие подсказки" },
+    id: { tagline: "Tenang & sabar", traitLabel: "Sabar", chatSubtitle: "Tempo pelan & tips lembut" },
+    ja: { tagline: "穏やかで辛抱強い", traitLabel: "丁寧", chatSubtitle: "ゆっくりペースとやさしい助言" },
+    ko: { tagline: "차분하고 인내심 있는", traitLabel: "차분함", chatSubtitle: "천천히 진행 & 부드러운 팁" },
+    tr: { tagline: "Sakin ve sabırlı", traitLabel: "Sabırlı", chatSubtitle: "Yavaş tempo ve nazik ipuçları" },
+    vi: { tagline: "Điềm tĩnh & kiên nhẫn", traitLabel: "Kiên nhẫn", chatSubtitle: "Tốc độ chậm & gợi ý nhẹ nhàng" },
+  },
+  claire: {
+    en: { tagline: "Crisp & clear", traitLabel: "Crisp", chatSubtitle: "Work, tech & interviews" },
+    es: { tagline: "Clara y precisa", traitLabel: "Precisa", chatSubtitle: "Trabajo, tecnología y entrevistas" },
+    fr: { tagline: "Nette et précise", traitLabel: "Précise", chatSubtitle: "Travail, tech et entretiens" },
+    de: { tagline: "Klar & präzise", traitLabel: "Präzise", chatSubtitle: "Arbeit, Tech & Vorstellungsgespräche" },
+    it: { tagline: "Chiara e precisa", traitLabel: "Precisa", chatSubtitle: "Lavoro, tech e colloqui" },
+    pt: { tagline: "Clara e objetiva", traitLabel: "Objetiva", chatSubtitle: "Trabalho, tecnologia e entrevistas" },
+    nl: { tagline: "Helder & scherp", traitLabel: "Helder", chatSubtitle: "Werk, tech & sollicitaties" },
+    pl: { tagline: "Wyraźna i konkretna", traitLabel: "Konkretna", chatSubtitle: "Praca, technologie i rozmowy kwalifikacyjne" },
+    zh: { tagline: "清晰干练", traitLabel: "清晰", chatSubtitle: "职场、科技与面试" },
+    hi: { tagline: "स्पष्ट और सटीक", traitLabel: "स्पष्ट", chatSubtitle: "काम, टेक और इंटरव्यू" },
+    ar: { tagline: "واضحة ودقيقة", traitLabel: "واضحة", chatSubtitle: "العمل والتقنية ومقابلات العمل" },
+    ru: { tagline: "Чёткая и ясная", traitLabel: "Чёткая", chatSubtitle: "Работа, технологии и собеседования" },
+    id: { tagline: "Tegas & jelas", traitLabel: "Jelas", chatSubtitle: "Kerja, teknologi & wawancara" },
+    ja: { tagline: "明瞭で的確", traitLabel: "明快", chatSubtitle: "仕事・テック・面接" },
+    ko: { tagline: "또렷하고 명쾌한", traitLabel: "명쾌함", chatSubtitle: "업무, 테크 및 면접" },
+    tr: { tagline: "Net ve anlaşılır", traitLabel: "Net", chatSubtitle: "İş, teknoloji ve mülakatlar" },
+    vi: { tagline: "Rõ ràng & sắc nét", traitLabel: "Rõ ràng", chatSubtitle: "Công việc, công nghệ & phỏng vấn" },
+  },
+  mateo: {
+    en: { tagline: "Energetic & upbeat", traitLabel: "Energetic", chatSubtitle: "Sports, banter & city life" },
+    es: { tagline: "Enérgico y animado", traitLabel: "Enérgico", chatSubtitle: "Deportes, bromas y vida urbana" },
+    fr: { tagline: "Énergique et dynamique", traitLabel: "Énergique", chatSubtitle: "Sport, humour et vie urbaine" },
+    de: { tagline: "Energiegeladen & lebendig", traitLabel: "Lebendig", chatSubtitle: "Sport, Lockerheit & Stadtleben" },
+    it: { tagline: "Energico e vivace", traitLabel: "Energico", chatSubtitle: "Sport, battute e vita in città" },
+    pt: { tagline: "Energético e animado", traitLabel: "Energético", chatSubtitle: "Esportes, descontração e vida urbana" },
+    nl: { tagline: "Energiek & opgewekt", traitLabel: "Energiek", chatSubtitle: "Sport, humor & stadsleven" },
+    pl: { tagline: "Energiczny i pogodny", traitLabel: "Energiczny", chatSubtitle: "Sport, żarty i życie w mieście" },
+    zh: { tagline: "充满活力", traitLabel: "活力", chatSubtitle: "体育、趣聊与城市生活" },
+    hi: { tagline: "ऊर्जावान और उत्साही", traitLabel: "ऊर्जावान", chatSubtitle: "खेल, हँसी-मज़ाक और शहरी जीवन" },
+    ar: { tagline: "نشيط ومفعم بالحيوية", traitLabel: "نشيط", chatSubtitle: "الرياضة والدردشة وحياة المدينة" },
+    ru: { tagline: "Энергичный и бодрый", traitLabel: "Энергичный", chatSubtitle: "Спорт, шутки и городская жизнь" },
+    id: { tagline: "Energik & ceria", traitLabel: "Energik", chatSubtitle: "Olahraga, candaan & kehidupan kota" },
+    ja: { tagline: "エネルギッシュで明るい", traitLabel: "活発", chatSubtitle: "スポーツ・軽快な会話・街の話題" },
+    ko: { tagline: "활기차고 경쾌한", traitLabel: "활기참", chatSubtitle: "스포츠, 유쾌한 수다 & 도시 생활" },
+    tr: { tagline: "Enerjik ve neşeli", traitLabel: "Enerjik", chatSubtitle: "Spor, espri ve şehir hayatı" },
+    vi: { tagline: "Năng động & sôi nổi", traitLabel: "Năng động", chatSubtitle: "Thể thao, tán gẫu & nhịp sống thành thị" },
+  },
+  lucas: {
+    en: { tagline: "Steady & articulate", traitLabel: "Thoughtful", chatSubtitle: "News, culture & stories" },
+    es: { tagline: "Sereno y elocuente", traitLabel: "Reflexivo", chatSubtitle: "Noticias, cultura e historias" },
+    fr: { tagline: "Posé et éloquent", traitLabel: "Réfléchi", chatSubtitle: "Actualités, culture et récits" },
+    de: { tagline: "Ruhig & wortgewandt", traitLabel: "Bedacht", chatSubtitle: "Nachrichten, Kultur & Geschichten" },
+    it: { tagline: "Pacato ed eloquente", traitLabel: "Riflessivo", chatSubtitle: "Notizie, cultura e storie" },
+    pt: { tagline: "Firme e articulado", traitLabel: "Reflexivo", chatSubtitle: "Notícias, cultura e histórias" },
+    nl: { tagline: "Rustig & welbespraakt", traitLabel: "Bedachtzaam", chatSubtitle: "Nieuws, cultuur & verhalen" },
+    pl: { tagline: "Opanowany i elokwentny", traitLabel: "Rozważny", chatSubtitle: "Wiadomości, kultura i historie" },
+    zh: { tagline: "沉稳健谈", traitLabel: "深思", chatSubtitle: "新闻、文化与故事" },
+    hi: { tagline: "स्थिर और सुस्पष्ट", traitLabel: "विचारशील", chatSubtitle: "समाचार, संस्कृति और कहानियाँ" },
+    ar: { tagline: "متزن وفصيح", traitLabel: "متأمل", chatSubtitle: "الأخبار والثقافة والقصص" },
+    ru: { tagline: "Уравновешенный и красноречивый", traitLabel: "Вдумчивый", chatSubtitle: "Новости, культура и истории" },
+    id: { tagline: "Tenang & fasih", traitLabel: "Bijaksana", chatSubtitle: "Berita, budaya & cerita" },
+    ja: { tagline: "落ち着いて聞き取りやすい", traitLabel: "思慮深い", chatSubtitle: "ニュース・文化・ストーリー" },
+    ko: { tagline: "안정적이고 논리적인", traitLabel: "사려 깊음", chatSubtitle: "뉴스, 문화 및 이야기" },
+    tr: { tagline: "Dingin ve akıcı", traitLabel: "Düşünceli", chatSubtitle: "Haberler, kültür ve hikâyeler" },
+    vi: { tagline: "Điềm đạm & mạch lạc", traitLabel: "Sâu sắc", chatSubtitle: "Tin tức, văn hóa & câu chuyện" },
+  },
+  ethan: {
+    en: { tagline: "Casual & relaxed", traitLabel: "Relaxed", chatSubtitle: "Casual slang & daily life" },
+    es: { tagline: "Relajado y natural", traitLabel: "Relajado", chatSubtitle: "Expresiones coloquiales y día a día" },
+    fr: { tagline: "Décontracté et naturel", traitLabel: "Détendu", chatSubtitle: "Expressions familières et quotidien" },
+    de: { tagline: "Locker & entspannt", traitLabel: "Entspannt", chatSubtitle: "Umgangssprache & Alltag" },
+    it: { tagline: "Informale e rilassato", traitLabel: "Rilassato", chatSubtitle: "Espressioni informali e vita quotidiana" },
+    pt: { tagline: "Descontraído e tranquilo", traitLabel: "Tranquilo", chatSubtitle: "Gírias casuais e dia a dia" },
+    nl: { tagline: "Informeel & ontspannen", traitLabel: "Ontspannen", chatSubtitle: "Spreektaal & dagelijks leven" },
+    pl: { tagline: "Swobodny i na luzie", traitLabel: "Na luzie", chatSubtitle: "Potoczny język i codzienność" },
+    zh: { tagline: "轻松随性", traitLabel: "随和", chatSubtitle: "地道口语与日常生活" },
+    hi: { tagline: "सहज और आरामदायक", traitLabel: "सहज", chatSubtitle: "बोलचाल के शब्द और दैनिक जीवन" },
+    ar: { tagline: "عفوي ومسترخٍ", traitLabel: "مسترخٍ", chatSubtitle: "تعبيرات يومية وحياة عادية" },
+    ru: { tagline: "Непринуждённый и лёгкий", traitLabel: "Расслабленный", chatSubtitle: "Разговорный сленг и будни" },
+    id: { tagline: "Santai & akrab", traitLabel: "Santai", chatSubtitle: "Bahasa gaul & keseharian" },
+    ja: { tagline: "気さくでリラックス", traitLabel: "気楽", chatSubtitle: "カジュアルな表現と日常" },
+    ko: { tagline: "편안하고 여유로운", traitLabel: "여유로움", chatSubtitle: "일상 속 캐주얼 표현" },
+    tr: { tagline: "Rahat ve doğal", traitLabel: "Rahat", chatSubtitle: "Günlük ifadeler ve gündelik hayat" },
+    vi: { tagline: "Thoải mái & gần gũi", traitLabel: "Thoải mái", chatSubtitle: "Tiếng lóng đời thường & sinh hoạt" },
+  },
+};
+
+export function localizeTutor(spec: TutorSpec, lang?: string | null): TutorSpec {
+  const locale = resolveUiLocale(lang);
+  const copy = TUTOR_LOCALIZED_COPY[spec.id][locale] ?? TUTOR_LOCALIZED_COPY[spec.id].en;
+  return {
+    ...spec,
+    tagline: copy.tagline,
+    traitLabel: copy.traitLabel,
+    chatSubtitle: copy.chatSubtitle,
+  };
+}
+
+export function localizedTutorCatalog(lang?: string | null): TutorSpec[] {
+  return CHATS_FRIEND_ORDER.map((id) => localizeTutor(TUTOR_CATALOG[id], lang));
 }

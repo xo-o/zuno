@@ -137,4 +137,17 @@
     <string name="settings_notif_weekly_summary_sub">Vos mots, votre temps et vos progrès</string>
     <string name="settings_notif_product_news">Actualités produit</string>
     <string name="settings_notif_footnote">Vous pouvez aussi désactiver les notifications dans les réglages de votre téléphone.</string>
+
+    <!-- Backfilled missing strings -->
+    <string name="drawer_unread_count">%1$d non lus</string>
+    <string name="settings_pref_explanations">Explications</string>
+    <string name="settings_pref_explanations_app_value">%1$s (App)</string>
+    <string name="settings_pref_explanations_immersion_value">%1$s (Immersion)</string>
+    <string name="settings_explanations_intro">Choisissez la langue utilisée par Zuno pour expliquer la grammaire, le vocabulaire et les corrections pendant que vous pratiquez le %1$s.</string>
+    <string name="settings_explanations_match_app">Identique à la langue de l’app</string>
+    <string name="settings_explanations_match_app_sub">Actuellement : %1$s</string>
+    <string name="settings_explanations_immersion">%1$s (Immersion)</string>
+    <string name="settings_explanations_immersion_sub">Toutes les explications en %1$s</string>
+    <string name="settings_lang_match_device">Identique à la langue de l’appareil</string>
+    <string name="settings_lang_using_device">Langue utilisée : %1$s</string>
 </resources>

@@ -11,6 +11,8 @@ import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import com.zuno.ai.BuildConfig
+import com.zuno.ai.R
+import com.zuno.ai.data.AppLanguagePrefs
 
 /** Thrown when the user dismisses the Google account picker. */
 class GoogleSignInCancelledException : Exception()
@@ -25,8 +27,9 @@ suspend fun requestGoogleIdToken(
     activityContext: Context,
     serverClientId: String = BuildConfig.GOOGLE_WEB_CLIENT_ID,
 ): String {
+    val loc = AppLanguagePrefs.localizedContext(activityContext)
     if (serverClientId.isBlank()) {
-        throw AuthException("Google sign-in isn't configured yet (missing zuno.googleWebClientId).")
+        throw AuthException(loc.getString(R.string.auth_error_google_not_configured))
     }
 
     val request = GetCredentialRequest.Builder()
@@ -38,17 +41,17 @@ suspend fun requestGoogleIdToken(
     } catch (_: GetCredentialCancellationException) {
         throw GoogleSignInCancelledException()
     } catch (_: NoCredentialException) {
-        throw AuthException("No Google account found on this device.")
+        throw AuthException(loc.getString(R.string.auth_error_google_no_account))
     } catch (e: GetCredentialException) {
-        throw AuthException("Google sign-in failed. Please try again.")
+        throw AuthException(loc.getString(R.string.auth_error_google_failed))
     }
 
     if (credential !is CustomCredential || credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-        throw AuthException("Google sign-in returned an unexpected credential.")
+        throw AuthException(loc.getString(R.string.auth_error_google_unexpected_credential))
     }
     return try {
         GoogleIdTokenCredential.createFrom(credential.data).idToken
     } catch (_: GoogleIdTokenParsingException) {
-        throw AuthException("Google sign-in returned an invalid token.")
+        throw AuthException(loc.getString(R.string.auth_error_google_invalid_token))
     }
 }

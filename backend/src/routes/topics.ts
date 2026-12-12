@@ -34,6 +34,7 @@ import {
   serializeTopicSummary,
   topicShareUrlOf,
 } from "../lib/serializers.js";
+import { resolveRequestLang } from "../lib/ui-copy.js";
 import {
   analyzeMaterial,
   generateLessonCurriculum,
@@ -467,26 +468,28 @@ export const topicRoutes = new Hono<AuthEnv>()
       });
     }
 
-    return c.json({ topic: serializeTopicDetail(row, row.lessons) }, 201);
+    const lang = resolveRequestLang(c, profile.nativeLanguage);
+    return c.json({ topic: serializeTopicDetail(row, row.lessons, [], lang) }, 201);
   })
   /** Saves / forks a Zuno Official or Community topic into the user's personal library (`+ Add to my Topics`). */
   .post("/:id/save", aiLimit, async (c) => {
     const userId = c.get("user").id;
     const sourceId = c.req.param("id");
     const profile = await getProfile(userId);
+    const lang = resolveRequestLang(c, profile.nativeLanguage);
 
     // Idempotent if already owned or saved
     const alreadyOwned = await db.query.topic.findFirst({
       where: and(eq(topic.id, sourceId), eq(topic.userId, userId)),
       with: { lessons: true },
     });
-    if (alreadyOwned) return c.json({ topic: serializeTopicDetail(alreadyOwned, alreadyOwned.lessons) });
+    if (alreadyOwned) return c.json({ topic: serializeTopicDetail(alreadyOwned, alreadyOwned.lessons, [], lang) });
 
     const alreadySaved = await db.query.topic.findFirst({
       where: and(eq(topic.userId, userId), eq(topic.sourceTopicId, sourceId)),
       with: { lessons: true },
     });
-    if (alreadySaved) return c.json({ topic: serializeTopicDetail(alreadySaved, alreadySaved.lessons) });
+    if (alreadySaved) return c.json({ topic: serializeTopicDetail(alreadySaved, alreadySaved.lessons, [], lang) });
 
     const seed = findSeedTopic(sourceId);
     if (seed) {
@@ -499,7 +502,7 @@ export const topicRoutes = new Hono<AuthEnv>()
         sourceTopicId: seed.id,
         authorHandle: seed.authorHandle,
       });
-      return c.json({ topic: serializeTopicDetail(saved, saved.lessons) }, 201);
+      return c.json({ topic: serializeTopicDetail(saved, saved.lessons, [], lang) }, 201);
     }
 
     const source = await db.query.topic.findFirst({
@@ -557,21 +560,23 @@ export const topicRoutes = new Hono<AuthEnv>()
       return { ...created, lessons };
     });
 
-    return c.json({ topic: serializeTopicDetail(cloned, cloned.lessons) }, 201);
+    return c.json({ topic: serializeTopicDetail(cloned, cloned.lessons, [], lang) }, 201);
   })
   .get("/:id", async (c) => {
     const userId = c.get("user").id;
-    const row = await loadTopic(userId, c.req.param("id"));
+    const [row, profile] = await Promise.all([loadTopic(userId, c.req.param("id")), getProfile(userId)]);
+    const lang = resolveRequestLang(c, profile.nativeLanguage);
     const checkpoints = await db
       .select()
       .from(lessonSessionCheckpoint)
       .where(and(eq(lessonSessionCheckpoint.userId, userId), eq(lessonSessionCheckpoint.topicId, row.id)));
-    return c.json({ topic: serializeTopicDetail(row, row.lessons, checkpoints) });
+    return c.json({ topic: serializeTopicDetail(row, row.lessons, checkpoints, lang) });
   })
   /** Pin / unpin, rename, or update category. */
   .patch("/:id", async (c) => {
     const userId = c.get("user").id;
-    const row = await loadTopic(userId, c.req.param("id"));
+    const [row, profile] = await Promise.all([loadTopic(userId, c.req.param("id")), getProfile(userId)]);
+    const lang = resolveRequestLang(c, profile.nativeLanguage);
     const body = await parseBody(c, updateTopicSchema);
     const [updated] = await db
       .update(topic)
@@ -586,12 +591,13 @@ export const topicRoutes = new Hono<AuthEnv>()
       .select()
       .from(lessonSessionCheckpoint)
       .where(and(eq(lessonSessionCheckpoint.userId, userId), eq(lessonSessionCheckpoint.topicId, row.id)));
-    return c.json({ topic: serializeTopicDetail(updated, row.lessons, checkpoints) });
+    return c.json({ topic: serializeTopicDetail(updated, row.lessons, checkpoints, lang) });
   })
   /** Topic settings (`10c` / `11`): Only me vs Public to community. */
   .put("/:id/share", async (c) => {
     const currentUser = c.get("user");
-    const row = await loadTopic(currentUser.id, c.req.param("id"));
+    const [row, profile] = await Promise.all([loadTopic(currentUser.id, c.req.param("id")), getProfile(currentUser.id)]);
+    const lang = resolveRequestLang(c, profile.nativeLanguage);
     if (row.sourceKind !== "user") {
       throw new HTTPException(403, { message: "Only topics you created can change visibility." });
     }
@@ -614,7 +620,7 @@ export const topicRoutes = new Hono<AuthEnv>()
       visibility: updated.visibility,
       shareUrl: topicShareUrlOf(updated),
       learnersCount: updated.learnersCount,
-      topic: serializeTopicDetail(updated, row.lessons, checkpoints),
+      topic: serializeTopicDetail(updated, row.lessons, checkpoints, lang),
     });
   })
   /** Report a saved or discovered community topic (`14`). */
@@ -670,8 +676,9 @@ export const topicRoutes = new Hono<AuthEnv>()
       await tx.delete(conversation).where(eq(conversation.topicId, row.id));
     });
     await removeFiles();
-    const fresh = await loadTopic(row.userId, row.id);
-    return c.json({ topic: serializeTopicDetail(fresh, fresh.lessons) });
+    const [fresh, profile] = await Promise.all([loadTopic(row.userId, row.id), getProfile(row.userId)]);
+    const lang = resolveRequestLang(c, profile.nativeLanguage);
+    return c.json({ topic: serializeTopicDetail(fresh, fresh.lessons, [], lang) });
   })
   /** Opens the lesson's conversation, creating it (with the tutor's opening line) on first visit. */
   .post("/:id/lessons/:lessonId/start", aiLimit, async (c) => {
@@ -705,6 +712,7 @@ export const topicRoutes = new Hono<AuthEnv>()
       .where(and(eq(topicLesson.id, lessonId), eq(topicLesson.topicId, row.id), isNull(topicLesson.completedAt)));
     await db.update(topic).set({ updatedAt: new Date() }).where(eq(topic.id, row.id));
     await checkTopicCompleted(row.id);
-    const fresh = await loadTopic(row.userId, row.id);
-    return c.json({ topic: serializeTopicDetail(fresh, fresh.lessons) });
+    const [fresh, profile] = await Promise.all([loadTopic(row.userId, row.id), getProfile(row.userId)]);
+    const lang = resolveRequestLang(c, profile.nativeLanguage);
+    return c.json({ topic: serializeTopicDetail(fresh, fresh.lessons, [], lang) });
   });

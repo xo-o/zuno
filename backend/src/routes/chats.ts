@@ -25,6 +25,7 @@ import {
 import { MAX_ATTACHMENTS_PER_MESSAGE } from "../lib/attachments.js";
 import { resolveTutor, TUTOR_IDS } from "../lib/voices.js";
 import { getProfile, resolveExplanationLanguage } from "../lib/profile.js";
+import { resolveRequestLang } from "../lib/ui-copy.js";
 
 const openToSpeakSchema = z.object({
   openToSpeak: z.boolean(),
@@ -84,7 +85,10 @@ const messageLimit = rateLimit({ windowMs: 60_000, max: 60 });
 export const chatRoutes = new Hono<AuthEnv>()
   .use(requireAuth)
   .get("/overview", async (c) => {
-    const overview = await getChatsOverview(c.get("user").id);
+    const userId = c.get("user").id;
+    const profile = await getProfile(userId);
+    const lang = resolveRequestLang(c, profile.nativeLanguage);
+    const overview = await getChatsOverview(userId, lang);
     return c.json(overview);
   })
   .patch("/open-to-speak", async (c) => {
@@ -104,13 +108,18 @@ export const chatRoutes = new Hono<AuthEnv>()
     const userId = c.get("user").id;
     const partnerId = c.req.param("partnerId");
     if (partnerId === userId) throw new HTTPException(400, { message: "Cannot start a chat with yourself" });
+    const profile = await getProfile(userId);
+    const lang = resolveRequestLang(c, profile.nativeLanguage);
     const conv = await findOrCreatePeerConversation(userId, partnerId);
-    const detail = await getPeerConversationDetail(userId, conv.id);
+    const detail = await getPeerConversationDetail(userId, conv.id, lang);
     if (!detail) throw new HTTPException(404, { message: "Conversation not found" });
     return c.json(detail);
   })
   .get("/people/:conversationId", async (c) => {
-    const detail = await getPeerConversationDetail(c.get("user").id, c.req.param("conversationId"));
+    const userId = c.get("user").id;
+    const profile = await getProfile(userId);
+    const lang = resolveRequestLang(c, profile.nativeLanguage);
+    const detail = await getPeerConversationDetail(userId, c.req.param("conversationId"), lang);
     if (!detail) throw new HTTPException(404, { message: "Conversation not found" });
     return c.json(detail);
   })

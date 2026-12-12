@@ -1,6 +1,10 @@
 package com.zuno.ai.auth
 
+import android.content.Context
+import androidx.annotation.StringRes
 import com.zuno.ai.BuildConfig
+import com.zuno.ai.R
+import com.zuno.ai.data.AppLanguagePrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -39,8 +43,18 @@ class AuthException(message: String) : Exception(message)
 class AuthApi(
     baseUrl: String = BuildConfig.AUTH_BASE_URL,
     private val client: OkHttpClient = defaultClient,
+    private val appContext: Context? = null,
 ) {
     private val authUrl = "${baseUrl.trimEnd('/')}/api/auth"
+
+    private fun str(@StringRes id: Int, fallback: String, vararg args: Any): String =
+        appContext?.let { AppLanguagePrefs.localizedContext(it).getString(id, *args) } ?: fallback
+
+    private fun Request.Builder.withAcceptLanguage(): Request.Builder {
+        val tag = appContext?.let { AppLanguagePrefs.activeLanguageTag(it) }
+            ?: java.util.Locale.getDefault().toLanguageTag()
+        return header("Accept-Language", tag)
+    }
 
     /** Emails a magic link to [email]. Unknown emails get an account on first sign-in. */
     suspend fun sendMagicLink(email: String, flowId: String? = null) {
@@ -56,7 +70,7 @@ class AuthApi(
         val url = "$authUrl/magic-link/poll".toHttpUrl().newBuilder()
             .addQueryParameter("flowId", flowId)
             .build()
-        val request = Request.Builder().url(url).get().build()
+        val request = Request.Builder().url(url).withAcceptLanguage().get().build()
         try {
             client.newCall(request).execute().use { response ->
                 if (response.code == 404) return@withContext MagicLinkPollResult.Expired
@@ -97,7 +111,7 @@ class AuthApi(
         val url = "$authUrl/magic-link/verify".toHttpUrl().newBuilder()
             .addQueryParameter("token", token)
             .build()
-        return execute(Request.Builder().url(url).get().build(), ::readSession)
+        return execute(Request.Builder().url(url).withAcceptLanguage().get().build(), ::readSession)
     }
 
     /** Exchanges a Google ID token from Credential Manager for a session. */
@@ -108,7 +122,7 @@ class AuthApi(
 
     /** Returns the current user, or null if the token is no longer valid. */
     suspend fun getSession(token: String): AuthUser? {
-        val request = Request.Builder().url("$authUrl/get-session").bearer(token).get().build()
+        val request = Request.Builder().url("$authUrl/get-session").bearer(token).withAcceptLanguage().get().build()
         return execute(request) { response ->
             val raw = response.body?.string().orEmpty()
             if (raw.isBlank() || raw == "null") null else JSONObject(raw).optJSONObject("user")?.toUser()
@@ -128,15 +142,16 @@ class AuthApi(
 
     private fun readSession(response: Response): AuthSession {
         val token = response.header(SET_AUTH_TOKEN_HEADER)
-            ?: throw AuthException("Sign-in succeeded but no session token was returned.")
+            ?: throw AuthException(str(R.string.auth_error_no_session_token, "Sign-in succeeded but no session token was returned."))
         val user = JSONObject(response.body?.string().orEmpty()).optJSONObject("user")?.toUser()
-            ?: throw AuthException("Sign-in succeeded but no user was returned.")
+            ?: throw AuthException(str(R.string.auth_error_no_user, "Sign-in succeeded but no user was returned."))
         return AuthSession(token, user)
     }
 
     private fun post(path: String, body: JSONObject): Request =
         Request.Builder()
             .url("$authUrl$path")
+            .withAcceptLanguage()
             .post(body.toString().toRequestBody(JSON))
             .build()
 
@@ -145,7 +160,7 @@ class AuthApi(
             val response = try {
                 client.newCall(request).execute()
             } catch (e: IOException) {
-                throw AuthException("Can't reach the server. Check your connection and try again.")
+                throw AuthException(str(R.string.auth_error_connection, "Can't reach the server. Check your connection and try again."))
             }
             response.use {
                 when {
@@ -160,15 +175,15 @@ class AuthApi(
     private fun errorForRedirect(location: String?): String {
         val code = location?.let { runCatching { it.toHttpUrl().queryParameter("error") }.getOrNull() }
         return when (code) {
-            "INVALID_TOKEN", "EXPIRED_TOKEN" -> "This sign-in link has expired or was already used. Request a new one."
-            else -> "We couldn't sign you in with that link. Request a new one."
+            "INVALID_TOKEN", "EXPIRED_TOKEN" -> str(R.string.auth_error_link_expired, "This sign-in link has expired or was already used. Request a new one.")
+            else -> str(R.string.auth_error_link_failed, "We couldn't sign you in with that link. Request a new one.")
         }
     }
 
     private fun errorMessage(response: Response): String {
-        if (response.code == 429) return "Too many attempts. Please wait a minute and try again."
+        if (response.code == 429) return str(R.string.auth_error_too_many_attempts, "Too many attempts. Please wait a minute and try again.")
         val message = runCatching { JSONObject(response.body?.string().orEmpty()).optString("message") }.getOrNull()
-        return message?.takeIf { it.isNotBlank() } ?: "Something went wrong (${response.code}). Please try again."
+        return message?.takeIf { it.isNotBlank() } ?: str(R.string.auth_error_generic_code, "Something went wrong (${response.code}). Please try again.", response.code)
     }
 
     private fun Request.Builder.bearer(token: String) = header("Authorization", "Bearer $token")

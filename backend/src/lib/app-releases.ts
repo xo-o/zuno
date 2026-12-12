@@ -1,3 +1,6 @@
+import { RELEASE_TRANSLATIONS } from "./app-releases-i18n.js";
+import { resolveUiLocale, type UiLocale } from "./ui-copy.js";
+
 export type ReleaseHighlightCategory = "new" | "improved" | "fixed";
 
 export interface AppReleaseHighlight {
@@ -16,6 +19,53 @@ export interface AppReleaseEntry {
 
 export const ANDROID_STORE_URL =
   "https://play.google.com/store/apps/details?id=com.zuno.ai";
+
+const RELEASE_DATES_ISO: Record<string, string> = {
+  "1.0.17": "2026-12-11",
+  "1.0.16": "2026-12-11",
+  "1.0.15": "2026-12-11",
+  "1.0.14": "2026-12-11",
+  "1.0.13": "2026-12-10",
+};
+
+export function formatReleaseDateLabel(isoDate: string | undefined, fallbackLabel: string, lang: UiLocale): string {
+  if (!isoDate) return fallbackLabel;
+  if (lang === "en") return fallbackLabel;
+  const parsed = new Date(`${isoDate}T12:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return fallbackLabel;
+  try {
+    return new Intl.DateTimeFormat(lang, {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(parsed);
+  } catch {
+    return fallbackLabel;
+  }
+}
+
+export function localizeReleaseEntry(entry: AppReleaseEntry, lang?: string | null): AppReleaseEntry {
+  const locale = resolveUiLocale(lang);
+  const dateLabel = formatReleaseDateLabel(RELEASE_DATES_ISO[entry.version], entry.dateLabel, locale);
+  if (locale === "en") {
+    return { ...entry, dateLabel, highlights: entry.highlights.map((h) => ({ ...h })) };
+  }
+  const translated = RELEASE_TRANSLATIONS[entry.version]?.[locale];
+  if (!translated) {
+    return { ...entry, dateLabel, highlights: entry.highlights.map((h) => ({ ...h })) };
+  }
+  return {
+    ...entry,
+    dateLabel,
+    summary: translated.summary,
+    highlights: entry.highlights.map((h, idx) => ({
+      category: h.category,
+      title: translated.highlights[idx]?.title ?? h.title,
+      description: translated.highlights[idx]?.description ?? h.description,
+    })),
+  };
+}
 
 /**
  * Ordered newest-first. Prepend a new entry here whenever publishing a new Android release
@@ -170,19 +220,22 @@ export function resolveAndroidVersionPayload(options: {
   currentVersionCode?: number;
   availableVersionCode?: number;
   minSupportedVersionCode?: number;
+  lang?: string | null;
 }): AndroidVersionResponse {
+  const locale = resolveUiLocale(options.lang);
   const minSupported =
     options.minSupportedVersionCode ??
     Math.max(1, Number.parseInt(process.env.ANDROID_MIN_SUPPORTED_VERSION_CODE ?? "1", 10) || 1);
 
-  const latestCatalog = ANDROID_RELEASES[0];
+  const localizedReleases = ANDROID_RELEASES.map((entry) => localizeReleaseEntry(entry, locale));
+  const latestCatalog = localizedReleases[0];
   const requestedCode =
     options.availableVersionCode && options.availableVersionCode > 0
       ? options.availableVersionCode
       : undefined;
 
   const matched = requestedCode
-    ? ANDROID_RELEASES.find((entry) => entry.versionCode === requestedCode)
+    ? localizedReleases.find((entry) => entry.versionCode === requestedCode)
     : undefined;
 
   const target = matched ?? latestCatalog;
@@ -204,6 +257,6 @@ export function resolveAndroidVersionPayload(options: {
     releasedAtLabel: target.dateLabel,
     highlights: target.highlights,
     storeUrl: ANDROID_STORE_URL,
-    releases: [...ANDROID_RELEASES],
+    releases: localizedReleases,
   };
 }

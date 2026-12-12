@@ -1,7 +1,6 @@
 package com.zuno.ai.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.zuno.ai.R
@@ -40,16 +38,13 @@ import com.zuno.ai.ui.components.ZunoButton
 import com.zuno.ai.ui.components.ZunoButtonSize
 import com.zuno.ai.ui.components.ZunoButtonVariant
 import com.zuno.ai.ui.components.ZunoChip
-import com.zuno.ai.ui.components.ZunoCompactTitleTopBar
 import com.zuno.ai.ui.components.ZunoDialog
-import com.zuno.ai.ui.components.ZunoIconButton
 import com.zuno.ai.ui.components.ZunoIconButtonSize
 import com.zuno.ai.ui.components.ZunoLessonRow
 import com.zuno.ai.ui.components.ZunoListGroup
 import com.zuno.ai.ui.components.ZunoLoadState
 import com.zuno.ai.ui.components.ZunoMenuAction
 import com.zuno.ai.ui.components.ZunoOverflowMenu
-import com.zuno.ai.ui.components.ZunoSectionHeader
 import com.zuno.ai.ui.components.ZunoTopicUpNextCard
 import com.zuno.ai.ui.theme.ZunoColors
 import com.zuno.ai.ui.theme.ZunoRadius
@@ -85,7 +80,7 @@ fun TopicScreen(
             .statusBarsPadding(),
     ) {
         ZunoBackTitleTopBar(
-            title = "Topic",
+            title = stringResource(R.string.schedule_kind_topic),
             onBack = onBack,
             trailing = if (topic != null && menu.isNotEmpty()) {
                 { ZunoOverflowMenu(actions = menu, size = ZunoIconButtonSize.Large) }
@@ -102,85 +97,97 @@ fun TopicScreen(
 
         val upNextLesson = topic.nextLesson ?: topic.lessons.firstOrNull()
         val summary = topic.summary
-        val remainingLessons = if (summary.status != TopicStatus.Completed && upNextLesson != null) {
-            topic.lessons.filterNot { it.id == upNextLesson.id }
-        } else {
-            topic.lessons
-        }
 
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
                 .padding(start = zunoLayout.screenPaddingH, end = zunoLayout.screenPaddingH, top = ZunoSpace.s8, bottom = ZunoSpace.s24),
             verticalArrangement = Arrangement.spacedBy(ZunoSpace.s24),
         ) {
             TopicHero(topic = topic)
 
-            Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s16)) {
-                if (upNextLesson != null) {
-                    val cp = upNextLesson.checkpoint
-                    val eyebrow = when {
-                        cp != null && upNextLesson.state == LessonState.Paused ->
-                            "Paused · Lesson ${upNextLesson.position} · ${cp.stageNumber}/${cp.totalStages} stages"
-                        summary.status == TopicStatus.Completed -> stringResource(R.string.topics_review_eyebrow)
-                        summary.status == TopicStatus.NotStarted -> stringResource(R.string.topics_start_eyebrow, upNextLesson.position)
-                        else -> stringResource(R.string.topics_up_next_eyebrow, upNextLesson.position)
-                    }
-                    val actionLabel = when {
-                        cp != null && upNextLesson.state == LessonState.Paused -> "Resume Stage ${cp.stageNumber}"
-                        summary.status == TopicStatus.Completed -> "Review"
-                        summary.status == TopicStatus.NotStarted -> "Start"
-                        else -> "Continue"
-                    }
-                    ZunoTopicUpNextCard(
-                        eyebrow = eyebrow,
-                        title = upNextLesson.title,
-                        actionLabel = actionLabel,
-                        busy = busy,
-                        onAction = { if (!busy) onStartLesson(upNextLesson) },
+            if (topic.lessons.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8)) {
+                    Text(
+                        text = stringResource(
+                            R.string.topic_ui_lessons_done_header,
+                            summary.completedLessons,
+                            summary.totalLessons,
+                        ),
+                        style = ZunoType.LabelSmall,
+                        color = ZunoColors.TextTertiary,
                     )
-                }
-
-                if (remainingLessons.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6)) {
-                        Text(
-                            text = stringResource(R.string.topics_all_lessons_header),
-                            style = ZunoType.LabelSmall,
-                            color = ZunoColors.TextTertiary,
-                        )
-                        ZunoListGroup {
-                            remainingLessons.forEachIndexed { index, lesson ->
-                                ZunoLessonRow(
-                                    number = lesson.position,
-                                    title = lesson.title,
-                                    status = when (lesson.state) {
-                                        LessonState.Done -> LessonStatus.Done
-                                        LessonState.Paused, LessonState.Current -> LessonStatus.Current
-                                        LessonState.Upcoming -> LessonStatus.Upcoming
-                                    },
-                                    meta = when (lesson.state) {
-                                        LessonState.Done -> "Done · Speak & Write"
-                                        LessonState.Paused -> "Paused · ${lesson.checkpoint?.progressPct ?: 25}%"
-                                        LessonState.Current -> stringResource(R.string.topics_lesson_est_min)
-                                        LessonState.Upcoming -> stringResource(R.string.topics_lesson_est_min)
-                                    },
-                                    showDivider = index > 0,
-                                    onClick = {
-                                        if (!busy) {
-                                            when (lesson.state) {
-                                                LessonState.Paused, LessonState.Current -> onStartLesson(lesson)
-                                                LessonState.Done -> onOpenEvaluation(lesson)
-                                                LessonState.Upcoming -> jumpAheadLesson = lesson
-                                            }
-                                        }
-                                    },
-                                )
+                    ZunoListGroup {
+                        topic.lessons.forEachIndexed { index, lesson ->
+                            val isUpNext = summary.status != TopicStatus.Completed && lesson.id == upNextLesson?.id
+                            val rowStatus = when {
+                                lesson.state == LessonState.Done -> LessonStatus.Done
+                                isUpNext || lesson.state == LessonState.Paused || lesson.state == LessonState.Current -> LessonStatus.Current
+                                else -> LessonStatus.Upcoming
                             }
+                            val rowMeta = when {
+                                lesson.state == LessonState.Done -> stringResource(R.string.lesson_eval_stage_done)
+                                isUpNext -> stringResource(R.string.topic_ui_up_next_min, 5)
+                                else -> stringResource(R.string.topics_lesson_est_min)
+                            }
+                            ZunoLessonRow(
+                                number = lesson.position,
+                                title = lesson.title,
+                                status = rowStatus,
+                                meta = rowMeta,
+                                showDivider = index > 0,
+                                onClick = {
+                                    if (!busy) {
+                                        when (lesson.state) {
+                                            LessonState.Paused, LessonState.Current -> onStartLesson(lesson)
+                                            LessonState.Done -> onOpenEvaluation(lesson)
+                                            LessonState.Upcoming -> if (isUpNext) onStartLesson(lesson) else jumpAheadLesson = lesson
+                                        }
+                                    }
+                                },
+                            )
                         }
                     }
+                }
+            }
+        }
+
+        if (upNextLesson != null) {
+            val ctaLabel = when {
+                summary.status == TopicStatus.Completed ->
+                    stringResource(R.string.topic_ui_review_lesson_n, upNextLesson.position)
+                summary.status == TopicStatus.NotStarted ->
+                    stringResource(R.string.topic_ui_start_lesson_n, upNextLesson.position)
+                else ->
+                    stringResource(R.string.topic_ui_continue_lesson_n, upNextLesson.position)
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ZunoColors.BgCanvas)
+                    .navigationBarsPadding(),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(ZunoColors.BorderSubtle),
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s12),
+                ) {
+                    ZunoButton(
+                        label = ctaLabel,
+                        onClick = { if (!busy) onStartLesson(upNextLesson) },
+                        variant = ZunoButtonVariant.Primary,
+                        size = ZunoButtonSize.Large,
+                        loading = busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }
@@ -188,9 +195,9 @@ fun TopicScreen(
 
     jumpAheadLesson?.let { target ->
         ZunoDialog(
-            title = "Jump ahead to Lesson ${target.position}?",
-            body = "“${target.title}” builds on earlier lessons. You can practice it now or finish the current lesson first.",
-            confirmLabel = "Start lesson",
+            title = stringResource(R.string.topic_ui_jump_ahead_title, target.position),
+            body = stringResource(R.string.topic_ui_jump_ahead_body, target.title),
+            confirmLabel = stringResource(R.string.topic_ui_start_lesson),
             onConfirm = {
                 jumpAheadLesson = null
                 onStartLesson(target)
@@ -204,8 +211,8 @@ fun TopicScreen(
 private fun TopicHero(topic: TopicDetail) {
     val summary = topic.summary
     val baseMeta = when (summary.status) {
-        TopicStatus.Completed -> "Completed · ${summary.totalLessons} lessons · ${topic.modeSummary}"
-        else -> "${summary.completedLessons} of ${summary.totalLessons} lessons · ${summary.estimatedMinutesLeft} min left · ${topic.modeSummary}"
+        TopicStatus.Completed -> stringResource(R.string.topic_ui_completed_meta, summary.totalLessons, topic.modeSummary)
+        else -> stringResource(R.string.topic_ui_progress_meta, summary.completedLessons, summary.totalLessons, summary.estimatedMinutesLeft, topic.modeSummary)
     }
     val metaText = if (summary.isPublic) {
         "$baseMeta · ${stringResource(R.string.topics_public_badge)}"
@@ -260,7 +267,7 @@ fun CommunityTopicPreviewScreen(
             .navigationBarsPadding(),
     ) {
         ZunoBackTitleTopBar(
-            title = stringResource(R.string.topics_preview_title),
+            title = stringResource(R.string.schedule_kind_topic),
             onBack = onBack,
             trailing = if (item != null) {
                 {
@@ -343,36 +350,20 @@ fun CommunityTopicPreviewScreen(
                 Text(attribution, style = ZunoType.BodySmall, color = ZunoColors.TextTertiary)
             }
 
-            ZunoTopicUpNextCard(
-                eyebrow = if (item.alreadySaved) {
-                    stringResource(R.string.topics_preview_saved_eyebrow, 1)
-                } else {
-                    stringResource(R.string.topics_preview_card_eyebrow)
-                },
-                title = if (item.alreadySaved) {
-                    item.lessons.firstOrNull()?.title ?: item.title
-                } else {
-                    stringResource(R.string.topics_preview_card_title)
-                },
-                actionLabel = stringResource(
-                    if (item.alreadySaved) R.string.topics_preview_start_button else R.string.topics_preview_add_button,
-                ),
-                busy = busy,
-                onAction = { onAddOrOpen(item) },
-            )
-
             Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8)) {
-                Box(Modifier.padding(bottom = ZunoSpace.s4)) {
-                    ZunoSectionHeader(title = stringResource(R.string.topics_preview_syllabus, item.lessons.size))
-                }
+                Text(
+                    text = stringResource(R.string.topics_lessons_label),
+                    style = ZunoType.LabelSmall,
+                    color = ZunoColors.TextTertiary,
+                )
                 ZunoListGroup {
                     val previewBadge = stringResource(R.string.topics_preview_row_badge)
                     item.lessons.forEachIndexed { index, lesson ->
                         val isSavedFirst = item.alreadySaved && index == 0
                         val rowStatus = if (isSavedFirst) LessonStatus.Current else LessonStatus.Upcoming
                         val rowMeta = when {
-                            isSavedFirst -> "Up next · ~${lesson.estimatedMinutes} min"
-                            item.alreadySaved -> "~${lesson.estimatedMinutes} min"
+                            isSavedFirst -> stringResource(R.string.topic_ui_up_next_min, lesson.estimatedMinutes)
+                            item.alreadySaved -> stringResource(R.string.topic_ui_est_min, lesson.estimatedMinutes)
                             else -> previewBadge
                         }
                         ZunoLessonRow(
@@ -385,6 +376,35 @@ fun CommunityTopicPreviewScreen(
                         )
                     }
                 }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(ZunoColors.BgCanvas),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(ZunoColors.BorderSubtle),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = zunoLayout.screenPaddingH, vertical = ZunoSpace.s12),
+            ) {
+                ZunoButton(
+                    label = stringResource(
+                        if (item.alreadySaved) R.string.topics_preview_start_button else R.string.topics_preview_add_button,
+                    ),
+                    onClick = { if (!busy) onAddOrOpen(item) },
+                    variant = ZunoButtonVariant.Primary,
+                    size = ZunoButtonSize.Large,
+                    loading = busy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }

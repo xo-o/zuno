@@ -26,6 +26,7 @@ import {
   serializeTopicDetail,
 } from "../lib/serializers.js";
 import { generateLessonCurriculum, variety } from "../lib/tutor.js";
+import { resolveRequestLang } from "../lib/ui-copy.js";
 import { resolveTutor } from "../lib/voices.js";
 import { checkTopicCompleted } from "./conversations.js";
 
@@ -201,6 +202,7 @@ async function persistLessonCompletion(
   userId: string,
   lessonId: string,
   body: z.infer<typeof completeEvaluationSchema>,
+  uiLang?: string | null,
 ) {
   const { lesson, parent, sortedLessons } = await loadLessonWithTopic(userId, lessonId);
 
@@ -217,7 +219,7 @@ async function persistLessonCompletion(
       const nextLessonId = computeNextLessonId(sortedLessons, lesson.id);
       return {
         evaluation: serializeLessonEvaluation(existing, lesson, sortedLessons.length, nextLessonId),
-        topic: serializeTopicDetail(parent, sortedLessons, checkpoints),
+        topic: serializeTopicDetail(parent, sortedLessons, checkpoints, uiLang),
         nextLessonId,
       };
     }
@@ -302,7 +304,7 @@ async function persistLessonCompletion(
 
   return {
     evaluation: serializeLessonEvaluation(evalRow, lesson, freshSorted.length, nextLessonId),
-    topic: freshParent ? serializeTopicDetail(freshParent, freshSorted, checkpoints) : null,
+    topic: freshParent ? serializeTopicDetail(freshParent, freshSorted, checkpoints, uiLang) : null,
     nextLessonId,
   };
 }
@@ -418,27 +420,22 @@ export const lessonRoutes = new Hono<AuthEnv>()
       );
     }
 
-    // Load or clear checkpoint depending on resume/startFresh.
-    let activeCheckpoint = await db.query.lessonSessionCheckpoint.findFirst({
+    // Lessons are atomic: clear any stale non-completed checkpoint so unfinished lessons start fresh.
+    const activeCheckpoint = await db.query.lessonSessionCheckpoint.findFirst({
       where: and(eq(lessonSessionCheckpoint.userId, user.id), eq(lessonSessionCheckpoint.lessonId, lesson.id)),
     });
-    if (opts.startFresh && activeCheckpoint) {
+    if (activeCheckpoint && activeCheckpoint.status !== "completed") {
       await db
         .delete(lessonSessionCheckpoint)
         .where(and(eq(lessonSessionCheckpoint.userId, user.id), eq(lessonSessionCheckpoint.lessonId, lesson.id)));
-      activeCheckpoint = undefined;
     }
-
-    const resumableCheckpoint =
-      opts.resume && !opts.startFresh && activeCheckpoint && activeCheckpoint.status !== "completed"
-        ? serializeLessonCheckpoint(activeCheckpoint)
-        : null;
+    const resumableCheckpoint = null;
 
     const sessionId = randomUUID();
     const room = `zuno-les-${randomUUID().slice(0, 8)}`;
     const tutor = resolveTutor(effectiveProfile.tutorId, effectiveProfile.tutorVoice);
     const voice = tutor.voiceId;
-    const effectiveQuietMode = opts.quietMode || (resumableCheckpoint?.quietMode ?? false);
+    const effectiveQuietMode = opts.quietMode;
 
     const token = new AccessToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, {
       identity: user.id,
@@ -452,7 +449,7 @@ export const lessonRoutes = new Hono<AuthEnv>()
         provider: "elevenlabs",
         voice,
         tutorId: tutor.id,
-        tutorName: tutor.name,
+        tutorName: "ZunoAI",
         tutorVoice: tutor.voicePreset,
         speakingPace: tutor.pace,
         lessonId: lesson.id,
@@ -515,7 +512,11 @@ export const lessonRoutes = new Hono<AuthEnv>()
   /** Saves a mid-lesson pause/resume checkpoint (UC-13) from the client. */
   .put("/:lessonId/checkpoint", async (c) => {
     const user = c.get("user");
-    const { lesson, parent, sortedLessons } = await loadLessonWithTopic(user.id, c.req.param("lessonId"));
+    const [{ lesson, parent, sortedLessons }, profile] = await Promise.all([
+      loadLessonWithTopic(user.id, c.req.param("lessonId")),
+      getProfile(user.id),
+    ]);
+    const lang = resolveRequestLang(c, profile.nativeLanguage);
     const body = await parseBody(c, checkpointSchema);
     const saved = await upsertLessonCheckpoint(user.id, lesson.id, parent.id, body);
     const checkpoints = await db
@@ -524,14 +525,15 @@ export const lessonRoutes = new Hono<AuthEnv>()
       .where(and(eq(lessonSessionCheckpoint.userId, user.id), eq(lessonSessionCheckpoint.topicId, parent.id)));
     return c.json({
       checkpoint: serializeLessonCheckpoint(saved),
-      topic: serializeTopicDetail(parent, sortedLessons, checkpoints),
+      topic: serializeTopicDetail(parent, sortedLessons, checkpoints, lang),
     });
   })
   /** Persists 04 · Evaluation results (full or partial), updates topic/checkpoint, and returns nextLessonId. */
   .post("/:lessonId/complete", async (c) => {
     const user = c.get("user");
-    const body = await parseBody(c, completeEvaluationSchema);
-    const result = await persistLessonCompletion(user.id, c.req.param("lessonId"), body);
+    const [profile, body] = await Promise.all([getProfile(user.id), parseBody(c, completeEvaluationSchema)]);
+    const lang = resolveRequestLang(c, profile.nativeLanguage);
+    const result = await persistLessonCompletion(user.id, c.req.param("lessonId"), body, lang);
     return c.json(result);
   })
   /** Loads the latest saved 04 · Evaluation for a lesson. */

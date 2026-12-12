@@ -43,12 +43,14 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.zuno.ai.R
 import com.zuno.ai.ui.theme.ZunoColors
 import kotlin.math.PI
 import kotlin.math.ceil
@@ -465,12 +467,13 @@ private val TutorGreen = ZunoColors.Emerald400
 private val TutorTeal = ZunoColors.Teal400
 private val TutorBlue = ZunoColors.StatusListening
 
+@Composable
 private fun liveLabel(state: AgentGlowState): String = when (state) {
-    AgentGlowState.Speaking -> "Zuno is speaking"
-    AgentGlowState.Listening -> "Listening"
-    AgentGlowState.Connecting -> "Connecting"
-    AgentGlowState.Thinking -> "Thinking"
-    AgentGlowState.Idle, AgentGlowState.Cancelling, AgentGlowState.Disabled -> "Microphone off"
+    AgentGlowState.Speaking -> stringResource(R.string.cd_zuno_speaking)
+    AgentGlowState.Listening -> stringResource(R.string.voice_status_listening)
+    AgentGlowState.Connecting -> stringResource(R.string.voice_status_connecting)
+    AgentGlowState.Thinking -> stringResource(R.string.voice_status_thinking)
+    AgentGlowState.Idle, AgentGlowState.Cancelling, AgentGlowState.Disabled -> stringResource(R.string.cd_mic_off)
 }
 
 /**
@@ -491,6 +494,7 @@ fun ZunoLiveIndicator(
         tween(durationMillis = 600),
         label = "liveColorful",
     )
+    val liveCd = liveLabel(state)
 
     Spacer(
         modifier
@@ -509,7 +513,7 @@ fun ZunoLiveIndicator(
                 }
             }
             .border(1.dp, ZunoColors.BorderDefault, CircleShape)
-            .semantics { contentDescription = liveLabel(state) }
+            .semantics { contentDescription = liveCd }
     )
 }
 

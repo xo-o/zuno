@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,7 +83,6 @@ import com.zuno.ai.ui.components.ZunoSheet
 import com.zuno.ai.ui.components.ZunoTextField
 import com.zuno.ai.ui.components.ZunoTurnPillRow
 import com.zuno.ai.ui.components.ZunoUserBubble
-import com.zuno.ai.ui.components.ZunoVoiceWaveform
 import com.zuno.ai.ui.components.rememberTurnPillState
 import com.zuno.ai.ui.theme.ZunoColors
 import com.zuno.ai.ui.theme.ZunoGlassHairline
@@ -90,7 +90,6 @@ import com.zuno.ai.ui.theme.ZunoRadius
 import com.zuno.ai.ui.theme.ZunoSpace
 import com.zuno.ai.ui.theme.ZunoType
 import com.zuno.ai.ui.theme.zunoCanvasBackground
-import com.zuno.ai.ui.theme.zunoGlassElevated
 import com.zuno.ai.ui.theme.zunoGlassMediaPill
 import com.zuno.ai.ui.theme.zunoGlassSubtle
 import com.zuno.ai.ui.theme.zunoLayout
@@ -236,7 +235,7 @@ fun LiveRoomsScreen(
                                         text = if (featuredRoom.members.isNotEmpty()) {
                                             stringResource(R.string.live_rooms_seats_live, featuredRoom.members.size, featuredRoom.maxMembers)
                                         } else {
-                                            "${featuredRoom.members.size}/${featuredRoom.maxMembers} · Open"
+                                            stringResource(R.string.liveroom_ui_seats_open, featuredRoom.members.size, featuredRoom.maxMembers)
                                         },
                                         style = ZunoType.FootnoteStrong,
                                         color = ZunoColors.TextPrimary,
@@ -288,7 +287,7 @@ fun LiveRoomsScreen(
                                 }
                             } else {
                                 Text(
-                                    text = "Room is open — be the first to start speaking",
+                                    text = stringResource(R.string.liveroom_ui_open_empty_hint),
                                     style = ZunoType.FootnoteRegular,
                                     color = ZunoColors.TextTertiary,
                                 )
@@ -342,12 +341,12 @@ fun LiveRoomsScreen(
                             verticalArrangement = Arrangement.spacedBy(ZunoSpace.s10),
                         ) {
                             Text(
-                                text = if (selectedTab == 2) "No public rooms open yet" else "No matching rooms",
+                                text = stringResource(if (selectedTab == 2) R.string.liveroom_ui_no_public_rooms else R.string.liveroom_ui_no_matching_rooms),
                                 style = ZunoType.BodyMediumStrong,
                                 color = ZunoColors.TextPrimary,
                             )
                             Text(
-                                text = "Start a room and invite partners or let other $languageName learners join.",
+                                text = stringResource(R.string.liveroom_ui_empty_sub, languageName),
                                 style = ZunoType.FootnoteRegular,
                                 color = ZunoColors.TextTertiary,
                             )
@@ -368,11 +367,11 @@ fun LiveRoomsScreen(
                                 if (idx > 0) ZunoGlassHairline()
                                 val sub = when {
                                     room.isLive && room.members.isNotEmpty() ->
-                                        "${room.hostName} · ${room.level} · ${room.members.size}/${room.maxMembers} live"
+                                        stringResource(R.string.liveroom_ui_row_live, room.hostName, room.level, room.members.size, room.maxMembers)
                                     room.isLive ->
-                                        "${room.hostName} · ${room.level} · ${room.members.size}/${room.maxMembers} open"
+                                        stringResource(R.string.liveroom_ui_row_open, room.hostName, room.level, room.members.size, room.maxMembers)
                                     else ->
-                                        "${room.hostName} · ${room.level} · Waiting ${room.members.size}/${room.maxMembers}"
+                                        stringResource(R.string.liveroom_ui_row_waiting, room.hostName, room.level, room.members.size, room.maxMembers)
                                 }
                                 Row(
                                     modifier = Modifier
@@ -468,7 +467,7 @@ fun LiveRoomsScreen(
                     size = ZunoButtonSize.Large,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                ZunoDivider(label = "or")
+                ZunoDivider(label = stringResource(R.string.liveroom_ui_or))
                 ZunoButton(
                     label = stringResource(R.string.live_rooms_create_private_btn),
                     onClick = {
@@ -538,11 +537,13 @@ fun CreateLiveRoomScreen(
                 placeholder = stringResource(R.string.live_rooms_topic_placeholder),
             )
 
+            val ctx = LocalContext.current
+            val selectedLangName = selectedLang.displayName(ctx)
             ZunoSettingsGroup {
                 ZunoSettingsRow(
                     title = stringResource(R.string.settings_learn_language),
                     icon = R.drawable.zuno_ic_t_globe,
-                    value = selectedLang.englishName,
+                    value = selectedLangName,
                     showChevron = true,
                     onClick = { picker = "language" },
                 )
@@ -570,7 +571,7 @@ fun CreateLiveRoomScreen(
                 ZunoSettingsGroup {
                     VisibilityChoiceRow(
                         title = stringResource(R.string.topics_public_badge),
-                        subtitle = stringResource(R.string.live_rooms_visibility_public_sub, selectedLang.englishName),
+                        subtitle = stringResource(R.string.live_rooms_visibility_public_sub, selectedLangName),
                         icon = R.drawable.zuno_ic_t_globe,
                         selected = visibility == "public",
                         onClick = { visibility = "public" },
@@ -604,14 +605,17 @@ fun CreateLiveRoomScreen(
     }
 
     when (picker) {
-        "language" -> ZunoOptionSheet(
-            title = stringResource(R.string.settings_learn_language),
-            options = languages.take(12).map { it.code },
-            selected = selectedLangCode,
-            label = { code -> LearningLanguages.find(code, languages).englishName },
-            onSelect = { selectedLangCode = it; picker = null },
-            onDismiss = { picker = null },
-        )
+        "language" -> {
+            val ctx = LocalContext.current
+            ZunoOptionSheet(
+                title = stringResource(R.string.settings_learn_language),
+                options = languages.take(12).map { it.code },
+                selected = selectedLangCode,
+                label = { code -> LearningLanguages.find(code, languages).displayName(ctx) },
+                onSelect = { selectedLangCode = it; picker = null },
+                onDismiss = { picker = null },
+            )
+        }
         "level" -> ZunoOptionSheet(
             title = stringResource(R.string.live_rooms_language_level),
             options = Levels,
@@ -894,7 +898,7 @@ fun SystemRoomDetailScreen(
                 ) {
                     ZunoIcon(R.drawable.zuno_ic_t_sparkles, 12.dp, tint = ZunoColors.IconPrimary)
                     Text(
-                        text = "SYSTEM PROGRAMMED · ${languageName.uppercase()} · ${room.level}",
+                        text = stringResource(R.string.liveroom_ui_system_programmed, languageName.uppercase(), room.level),
                         style = ZunoType.Micro,
                         color = ZunoColors.TextPrimary,
                     )
@@ -911,8 +915,8 @@ fun SystemRoomDetailScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s10),
             ) {
-                RoomMetricCard("10 min", stringResource(R.string.live_rooms_stat_duration), Modifier.weight(1f))
-                RoomMetricCard("${room.maxMembers} max", stringResource(R.string.live_rooms_stat_members), Modifier.weight(1f))
+                RoomMetricCard(stringResource(R.string.liveroom_ui_duration_10_min), stringResource(R.string.live_rooms_stat_duration), Modifier.weight(1f))
+                RoomMetricCard(stringResource(R.string.liveroom_ui_members_max, room.maxMembers), stringResource(R.string.live_rooms_stat_members), Modifier.weight(1f))
                 RoomMetricCard(
                     stringResource(if (room.isPublic) R.string.topics_public_badge else R.string.topics_private_badge),
                     stringResource(R.string.live_rooms_stat_access),
@@ -922,9 +926,9 @@ fun SystemRoomDetailScreen(
 
             val prompts = room.discussionPrompts.ifEmpty {
                 listOf(
-                    "Your go-to morning coffee order and routine",
-                    "Favorite neighborhood cafés in your city",
-                    "Comparing café culture across cities",
+                    stringResource(R.string.liveroom_ui_default_prompt_1),
+                    stringResource(R.string.liveroom_ui_default_prompt_2),
+                    stringResource(R.string.liveroom_ui_default_prompt_3),
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8)) {
@@ -1233,15 +1237,18 @@ fun ActiveLiveRoomScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "Round ${roomData.currentRound} · ${roomData.title}",
+                            text = stringResource(R.string.liveroom_ui_round_title, roomData.currentRound, roomData.title),
                             style = ZunoType.LabelSmall,
                             color = ZunoColors.TextSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f).padding(end = ZunoSpace.s8),
                         )
+                        val visibilityLabel = stringResource(
+                            if (roomData.isPublic) R.string.topics_public_badge else R.string.topics_private_badge,
+                        )
                         Text(
-                            text = "${displayMembers.size}/${roomData.maxMembers} ${roomData.visibility} · Live",
+                            text = stringResource(R.string.liveroom_ui_seats_visibility_live, displayMembers.size, roomData.maxMembers, visibilityLabel),
                             style = ZunoType.FootnoteRegular,
                             color = ZunoColors.TextTertiary,
                             maxLines = 1,
@@ -1351,7 +1358,7 @@ private fun LiveRoomGridTile(
                             .zunoGlassMediaPill(CircleShape)
                             .padding(horizontal = ZunoSpace.s8, vertical = 3.dp),
                     ) {
-                        Text("Host", style = ZunoType.Micro, color = ZunoColors.TextPrimary)
+                        Text(stringResource(R.string.live_rooms_badge_host), style = ZunoType.Micro, color = ZunoColors.TextPrimary)
                     }
                 }
                 Box(
@@ -1376,7 +1383,7 @@ private fun LiveRoomGridTile(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = if (isMuted) "Muted · $level" else if (member.isYou) "Speaking · $level" else level,
+                    text = if (isMuted) stringResource(R.string.liveroom_ui_muted_level, level) else if (member.isYou) stringResource(R.string.call_speaking_with, level) else level,
                     style = ZunoType.FootnoteRegular,
                     color = ZunoColors.TextSecondary,
                     maxLines = 1,
@@ -1454,22 +1461,3 @@ private fun VisibilityChoiceRow(
     }
 }
 
-@Composable
-private fun SmallRoomAvatar(initial: String, inverse: Boolean, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .size(28.dp)
-            .then(
-                if (inverse) Modifier.clip(CircleShape).background(ZunoColors.SurfaceInverse)
-                else Modifier.zunoGlassElevated(CircleShape),
-            )
-            .border(1.5.dp, ZunoColors.BgCanvas, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = initial,
-            style = ZunoType.Micro,
-            color = if (inverse) ZunoColors.TextOnInverse else ZunoColors.TextPrimary,
-        )
-    }
-}

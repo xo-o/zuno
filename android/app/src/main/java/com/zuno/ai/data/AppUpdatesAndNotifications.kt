@@ -1,6 +1,8 @@
 package com.zuno.ai.data
 
+import android.content.Context
 import com.zuno.ai.BuildConfig
+import com.zuno.ai.R
 import org.json.JSONObject
 
 // ── App Version, Release Notes & Update Catalog ──────────────────────────────
@@ -346,15 +348,28 @@ data class SystemNotificationItem(
     val releaseVersion: String? = null,
 )
 
-fun formatRelativeNotificationTime(timestampMillis: Long, nowMillis: Long = System.currentTimeMillis()): String {
-    if (timestampMillis <= 0L) return "Recently"
+fun formatRelativeNotificationTime(
+    timestampMillis: Long,
+    nowMillis: Long = System.currentTimeMillis(),
+    context: Context? = null,
+): String {
+    if (timestampMillis <= 0L) return context?.getString(R.string.notif_time_recently) ?: "Recently"
     val diffSec = ((nowMillis - timestampMillis) / 1000L).coerceAtLeast(0L)
     return when {
-        diffSec < 60L -> "Just now"
-        diffSec < 3600L -> "${diffSec / 60L}m ago"
-        diffSec < 86_400L -> "${diffSec / 3600L}h ago"
-        diffSec < 7 * 86_400L -> "${diffSec / 86_400L}d ago"
-        else -> "Earlier"
+        diffSec < 60L -> context?.getString(R.string.notif_time_just_now) ?: "Just now"
+        diffSec < 3600L -> {
+            val mins = diffSec / 60L
+            context?.getString(R.string.notif_time_minutes_ago, mins) ?: "${mins}m ago"
+        }
+        diffSec < 86_400L -> {
+            val hours = diffSec / 3600L
+            context?.getString(R.string.notif_time_hours_ago, hours) ?: "${hours}h ago"
+        }
+        diffSec < 7 * 86_400L -> {
+            val days = diffSec / 86_400L
+            context?.getString(R.string.notif_time_days_ago, days) ?: "${days}d ago"
+        }
+        else -> context?.getString(R.string.notif_time_earlier) ?: "Earlier"
     }
 }
 
@@ -367,9 +382,13 @@ fun buildSystemNotificationItems(
     pushNotifications: List<SystemNotificationItem>,
     readIds: Set<String>,
     nowMillis: Long = System.currentTimeMillis(),
+    context: Context? = null,
 ): List<SystemNotificationItem> {
     val items = mutableListOf<SystemNotificationItem>()
     val seenIds = mutableSetOf<String>()
+
+    fun s(resId: Int, fallback: String, vararg args: Any): String =
+        context?.getString(resId, *args) ?: fallback
 
     fun addItem(item: SystemNotificationItem) {
         if (seenIds.add(item.id)) {
@@ -379,21 +398,23 @@ fun buildSystemNotificationItems(
 
     // 1. App update hero item (when newer version is available)
     if (appUpdateInfo != null && appUpdateInfo.hasUpdate) {
+        val ver = appUpdateInfo.latestVersion
+        val todayLabel = s(R.string.notif_time_today, "Today")
         addItem(
             SystemNotificationItem(
                 id = "app_update:${appUpdateInfo.latestVersionCode}",
                 kind = SystemNotificationKind.AppUpdate,
                 filter = NotificationFilter.Updates,
-                title = "ZunoAI ${appUpdateInfo.latestVersion} is ready to update.",
+                title = s(R.string.notif_app_update_title, "ZunoAI $ver is ready to update.", ver),
                 preview = appUpdateInfo.summary,
-                meta = "App update · v${appUpdateInfo.latestVersion} · Today",
+                meta = s(R.string.notif_app_update_meta, "App update · v$ver · $todayLabel", ver, todayLabel),
                 isToday = true,
                 unread = true,
                 timestampMillis = nowMillis,
-                badgeText = "ZunoAI ${appUpdateInfo.latestVersion}",
-                pillText = "What's new in v${appUpdateInfo.latestVersion}",
-                actionLabel = "Update",
-                releaseVersion = appUpdateInfo.latestVersion,
+                badgeText = s(R.string.notif_app_update_badge, "ZunoAI $ver", ver),
+                pillText = s(R.string.notif_app_update_whats_new, "What's new in v$ver", ver),
+                actionLabel = s(R.string.notif_app_update_action, "Update"),
+                releaseVersion = ver,
             ),
         )
     }
@@ -407,16 +428,16 @@ fun buildSystemNotificationItems(
         ?.sortedByDescending { it.updatedAtMillis }
         ?.take(6)
         ?.forEach { chat ->
-            val rel = formatRelativeNotificationTime(chat.updatedAtMillis, nowMillis)
+            val rel = formatRelativeNotificationTime(chat.updatedAtMillis, nowMillis, context)
             val ageMs = (nowMillis - chat.updatedAtMillis).coerceAtLeast(0L)
             addItem(
                 SystemNotificationItem(
                     id = "peer_msg:${chat.peerConversationId ?: chat.id}",
                     kind = SystemNotificationKind.UserMessage,
                     filter = NotificationFilter.Messages,
-                    title = "${chat.title} sent you a message",
-                    preview = chat.snippet.ifBlank { "Tap to reply in 1:1 chat" },
-                    meta = "Message · $rel",
+                    title = s(R.string.notif_peer_msg_title, "${chat.title} sent you a message", chat.title),
+                    preview = chat.snippet.ifBlank { s(R.string.notif_peer_msg_fallback, "Tap to reply in 1:1 chat") },
+                    meta = s(R.string.notif_peer_msg_meta, "Message · $rel", rel),
                     isToday = ageMs < 86_400_000L,
                     unread = chat.unread,
                     timestampMillis = chat.updatedAtMillis,
@@ -443,9 +464,9 @@ fun buildSystemNotificationItems(
                 id = "live_room:${room.id}",
                 kind = SystemNotificationKind.LiveRoomInvite,
                 filter = NotificationFilter.Messages,
-                title = "$host invited you to a room",
-                preview = "${room.title} · $activeCount active",
-                meta = "Live room · Active now",
+                title = s(R.string.notif_live_room_title, "$host invited you to a room", host),
+                preview = s(R.string.notif_live_room_preview, "${room.title} · $activeCount active", room.title, activeCount),
+                meta = s(R.string.notif_live_room_meta, "Live room · Active now"),
                 isToday = true,
                 unread = true,
                 timestampMillis = nowMillis - 15 * 60_000L,
@@ -465,9 +486,9 @@ fun buildSystemNotificationItems(
                     id = "schedule:${next.id}",
                     kind = SystemNotificationKind.ScheduledSession,
                     filter = NotificationFilter.Updates,
-                    title = "Scheduled · ${next.title}",
-                    preview = next.meta.ifBlank { "Practice session reminder" },
-                    meta = "Scheduled · ${next.timeOfDay}",
+                    title = s(R.string.notif_scheduled_title, "Scheduled · ${next.title}", next.title),
+                    preview = next.meta.ifBlank { s(R.string.notif_scheduled_fallback, "Practice session reminder") },
+                    meta = s(R.string.notif_scheduled_meta, "Scheduled · ${next.timeOfDay}", next.timeOfDay),
                     isToday = true,
                     unread = false,
                     timestampMillis = nowMillis - 2 * 3_600_000L,
@@ -482,9 +503,9 @@ fun buildSystemNotificationItems(
             id = "announcement:zuno_2_0",
             kind = SystemNotificationKind.Announcement,
             filter = NotificationFilter.Announcements,
-            title = "Meet Zuno 2.0 natural voice",
-            preview = "Richer accents & real-time pronunciation feedback across 35 languages.",
-            meta = "Announcement · v${BuildConfig.VERSION_NAME}",
+            title = s(R.string.notif_announcement_zuno2_title, "Meet Zuno 2.0 natural voice"),
+            preview = s(R.string.notif_announcement_zuno2_preview, "Richer accents & real-time pronunciation feedback across 35 languages."),
+            meta = s(R.string.notif_announcement_meta, "Announcement · v${BuildConfig.VERSION_NAME}", BuildConfig.VERSION_NAME),
             isToday = false,
             unread = false,
             badgeText = "Zuno 2.0",
@@ -494,16 +515,17 @@ fun buildSystemNotificationItems(
     // 7. Streak milestone in Earlier
     val streak = profile?.stats?.streakDays ?: 0
     if (streak > 0) {
-        val langName = profile?.language?.englishName ?: "Spanish"
+        val lang = profile?.language ?: LearningLanguages.Spanish
+        val langName = if (context != null) lang.displayName(context) else lang.englishName
         val lvl = profile?.level ?: "B1"
         addItem(
             SystemNotificationItem(
                 id = "milestone:streak_$streak",
                 kind = SystemNotificationKind.StreakMilestone,
                 filter = NotificationFilter.Updates,
-                title = "$streak-day streak milestone",
-                preview = "Keep your $langName $lvl streak going tonight.",
-                meta = "Progress · Active streak",
+                title = s(R.string.notif_streak_title, "$streak-day streak milestone", streak),
+                preview = s(R.string.notif_streak_preview, "Keep your $langName $lvl streak going tonight.", langName, lvl),
+                meta = s(R.string.notif_streak_meta, "Progress · Active streak"),
                 isToday = false,
                 unread = false,
             ),

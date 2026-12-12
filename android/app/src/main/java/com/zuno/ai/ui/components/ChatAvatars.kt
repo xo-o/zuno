@@ -46,7 +46,6 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.zuno.ai.R
 import com.zuno.ai.avatar.catalog.LocalActiveTutor
-import com.zuno.ai.avatar.catalog.TutorAvatarCatalog
 import com.zuno.ai.avatar.model.TutorAvatarProfile
 import com.zuno.ai.avatar.ui.TutorStaticAvatar
 import com.zuno.ai.data.CoachPromptItem
@@ -545,7 +544,7 @@ fun ZunoOngoingCallBanner(
             )
             OngoingBannerActionPill(
                 icon = R.drawable.zuno_ic_t_volume,
-                label = "Speaker",
+                label = stringResource(R.string.ongoing_call_speaker),
                 active = isSpeakerOn,
                 danger = false,
                 onClick = onToggleSpeaker,
@@ -553,7 +552,7 @@ fun ZunoOngoingCallBanner(
             )
             OngoingBannerActionPill(
                 icon = R.drawable.zuno_ic_t_phone,
-                label = "End",
+                label = stringResource(R.string.ongoing_call_end),
                 active = false,
                 danger = true,
                 onClick = onEndCall,
