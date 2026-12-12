@@ -183,7 +183,7 @@ describe("AI Friend Chat Learning UX contracts", () => {
       onboardingCompleted: true,
       onboardingCompletedAt: null,
       keyboardTipDismissed: false,
-      recommendedTopics: [],
+      recommendedCourses: [],
       plan: "free" as const,
       planExpiresAt: null,
     };
@@ -197,11 +197,11 @@ describe("AI Friend Chat Learning UX contracts", () => {
     const bridge = sanitizePracticeBridge([
       { kind: "roleplay", label: "Start Café Roleplay", seedPrompt: "Order breakfast at a café in Madrid." },
       { kind: "roleplay", label: "Duplicate Roleplay", seedPrompt: "Ignored duplicate kind." },
-      { kind: "topic", label: "Turn into Topic", seedPrompt: "Ordering food & dietary preferences in Spain." },
+      { kind: "course", label: "Turn into Course", seedPrompt: "Ordering food & dietary preferences in Spain." },
     ]);
     assert.equal(bridge.length, 2);
     assert.equal(bridge[0].kind, "roleplay");
-    assert.equal(bridge[1].kind, "topic");
+    assert.equal(bridge[1].kind, "course");
   });
 
   it("preserves null speakingScore on Quiet Mode lesson evaluations (UC-15)", () => {
@@ -228,7 +228,7 @@ describe("AI Friend Chat Learning UX contracts", () => {
       },
       {
         id: "lesson-1",
-        topicId: "topic-1",
+        courseId: "course-1",
         position: 3,
         title: "Elige el autobús adecuado",
         translation: "Choose the right bus",

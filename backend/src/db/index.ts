@@ -11,7 +11,45 @@ export const db = drizzle(pool, { schema: { ...authSchema, ...appSchema } });
 export async function ensureRuntimeSchema(): Promise<void> {
   if (!process.env.DATABASE_URL) return;
   try {
-    await pool.query(`ALTER TABLE "topic" ADD COLUMN IF NOT EXISTS "level" text NOT NULL DEFAULT 'B1';`);
+    await pool.query(`
+      DO $$
+      BEGIN
+        IF to_regclass('public.topic') IS NOT NULL AND to_regclass('public.course') IS NULL THEN
+          ALTER TABLE "topic" RENAME TO "course";
+        END IF;
+        IF to_regclass('public.topic_lesson') IS NOT NULL AND to_regclass('public.course_lesson') IS NULL THEN
+          ALTER TABLE "topic_lesson" RENAME TO "course_lesson";
+        END IF;
+        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='course' AND column_name='source_topic_id') THEN
+          ALTER TABLE "course" RENAME COLUMN "source_topic_id" TO "source_course_id";
+        END IF;
+        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='course_lesson' AND column_name='topic_id') THEN
+          ALTER TABLE "course_lesson" RENAME COLUMN "topic_id" TO "course_id";
+        END IF;
+        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='user_profile' AND column_name='recommended_topics') THEN
+          ALTER TABLE "user_profile" RENAME COLUMN "recommended_topics" TO "recommended_courses";
+        END IF;
+        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='conversation' AND column_name='topic_id') THEN
+          ALTER TABLE "conversation" RENAME COLUMN "topic_id" TO "course_id";
+        END IF;
+        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='schedule' AND column_name='topic_id') THEN
+          ALTER TABLE "schedule" RENAME COLUMN "topic_id" TO "course_id";
+        END IF;
+        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='attachment' AND column_name='topic_id') THEN
+          ALTER TABLE "attachment" RENAME COLUMN "topic_id" TO "course_id";
+        END IF;
+        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='lesson_session_checkpoint' AND column_name='topic_id') THEN
+          ALTER TABLE "lesson_session_checkpoint" RENAME COLUMN "topic_id" TO "course_id";
+        END IF;
+        IF to_regclass('public.schedule') IS NOT NULL THEN
+          UPDATE "schedule" SET "target_kind" = 'course' WHERE "target_kind" = 'topic';
+        END IF;
+        IF to_regclass('public.community_report') IS NOT NULL THEN
+          UPDATE "community_report" SET "target_kind" = 'course' WHERE "target_kind" = 'topic';
+        END IF;
+      END $$;
+    `);
+    await pool.query(`ALTER TABLE "course" ADD COLUMN IF NOT EXISTS "level" text NOT NULL DEFAULT 'B1';`);
     await pool.query(`ALTER TABLE "roleplay" ADD COLUMN IF NOT EXISTS "level" text NOT NULL DEFAULT 'B1';`);
     await pool.query(`ALTER TABLE "roleplay" ADD COLUMN IF NOT EXISTS "goals" jsonb;`);
     await pool.query(`ALTER TABLE "user_profile" ADD COLUMN IF NOT EXISTS "tutor_id" text NOT NULL DEFAULT 'sofia';`);
@@ -19,7 +57,7 @@ export async function ensureRuntimeSchema(): Promise<void> {
     await pool.query(`ALTER TABLE "user_profile" ADD COLUMN IF NOT EXISTS "who_can_message" text NOT NULL DEFAULT 'partners';`);
     await pool.query(`ALTER TABLE "user_profile" ADD COLUMN IF NOT EXISTS "explanation_language" text;`);
     await pool.query(`ALTER TABLE "user_language_progress" ADD COLUMN IF NOT EXISTS "explanation_language" text;`);
-    await pool.query(`ALTER TABLE "topic_lesson" ADD COLUMN IF NOT EXISTS "curriculum_language" text;`);
+    await pool.query(`ALTER TABLE "course_lesson" ADD COLUMN IF NOT EXISTS "curriculum_language" text;`);
     await pool.query(`
       CREATE TABLE IF NOT EXISTS "blocked_learner" (
         "user_id" text NOT NULL REFERENCES "user"("id") ON DELETE CASCADE,
@@ -147,8 +185,8 @@ export async function ensureRuntimeSchema(): Promise<void> {
       CREATE TABLE IF NOT EXISTS "lesson_session_checkpoint" (
         "id" text PRIMARY KEY,
         "user_id" text NOT NULL REFERENCES "user"("id") ON DELETE CASCADE,
-        "lesson_id" text NOT NULL REFERENCES "topic_lesson"("id") ON DELETE CASCADE,
-        "topic_id" text NOT NULL REFERENCES "topic"("id") ON DELETE CASCADE,
+        "lesson_id" text NOT NULL REFERENCES "course_lesson"("id") ON DELETE CASCADE,
+        "course_id" text NOT NULL REFERENCES "course"("id") ON DELETE CASCADE,
         "conversation_id" text REFERENCES "conversation"("id") ON DELETE SET NULL,
         "status" text NOT NULL DEFAULT 'active',
         "stage" text NOT NULL DEFAULT 'teach_model',
@@ -169,8 +207,8 @@ export async function ensureRuntimeSchema(): Promise<void> {
       ON "lesson_session_checkpoint" ("user_id", "lesson_id");
     `);
     await pool.query(`
-      CREATE INDEX IF NOT EXISTS "lesson_session_checkpoint_topic_idx"
-      ON "lesson_session_checkpoint" ("user_id", "topic_id", "status");
+      CREATE INDEX IF NOT EXISTS "lesson_session_checkpoint_course_idx"
+      ON "lesson_session_checkpoint" ("user_id", "course_id", "status");
     `);
     await pool.query(`ALTER TABLE "message" ADD COLUMN IF NOT EXISTS "explanation_data" jsonb;`);
 
@@ -221,8 +259,8 @@ export async function ensureRuntimeSchema(): Promise<void> {
             COUNT(*)::int AS lessons_completed,
             COALESCE(SUM(GREATEST(0, le.duration_sec)), 0)::int AS spoken_sec
           FROM "lesson_evaluation" le
-          INNER JOIN "topic_lesson" tl ON tl.id = le.lesson_id
-          INNER JOIN "topic" t ON t.id = tl.topic_id
+          INNER JOIN "course_lesson" tl ON tl.id = le.lesson_id
+          INNER JOIN "course" t ON t.id = tl.course_id
           WHERE le.user_id NOT LIKE 'seed:%'
           GROUP BY le.user_id, (le.created_at AT TIME ZONE 'UTC')::date, t.language
         ),

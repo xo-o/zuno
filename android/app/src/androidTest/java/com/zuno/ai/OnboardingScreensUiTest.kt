@@ -27,11 +27,11 @@ import com.zuno.ai.data.LessonState
 import com.zuno.ai.data.OnboardingCompleteResult
 import com.zuno.ai.data.OnboardingTurnResult
 import com.zuno.ai.data.Profile
-import com.zuno.ai.data.RecommendedTopic
-import com.zuno.ai.data.TopicDetail
-import com.zuno.ai.data.TopicLesson
-import com.zuno.ai.data.TopicStatus
-import com.zuno.ai.data.TopicSummary
+import com.zuno.ai.data.RecommendedCourse
+import com.zuno.ai.data.CourseDetail
+import com.zuno.ai.data.CourseLesson
+import com.zuno.ai.data.CourseStatus
+import com.zuno.ai.data.CourseSummary
 import com.zuno.ai.ui.screens.AuthMode
 import com.zuno.ai.ui.screens.AuthScreen
 import com.zuno.ai.ui.screens.OnboardingFlowScreen
@@ -228,8 +228,8 @@ class OnboardingScreensUiTest {
                                             targetLanguage = "es",
                                             level = "B1",
                                         ),
-                                        starterTopic = TopicDetail(
-                                            summary = TopicSummary(
+                                        starterCourse = CourseDetail(
+                                            summary = CourseSummary(
                                                 id = "t1",
                                                 title = "Mi perfil y herramientas técnicas",
                                                 translation = "My profile and technical tools",
@@ -237,10 +237,10 @@ class OnboardingScreensUiTest {
                                                 completedLessons = 0,
                                                 estimatedMinutesLeft = 25,
                                                 progress = 0,
-                                                status = TopicStatus.NotStarted,
+                                                status = CourseStatus.NotStarted,
                                             ),
                                             lessons = listOf(
-                                                TopicLesson(
+                                                CourseLesson(
                                                     id = "l1",
                                                     position = 1,
                                                     title = "Mi perfil y herramientas técnicas",
@@ -248,7 +248,7 @@ class OnboardingScreensUiTest {
                                                     objective = "Introduce your backend stack and role in Mexican Spanish.",
                                                     state = LessonState.Current,
                                                 ),
-                                                TopicLesson(
+                                                CourseLesson(
                                                     id = "l2",
                                                     position = 2,
                                                     title = "Explicar mi stack de backend",
@@ -256,7 +256,7 @@ class OnboardingScreensUiTest {
                                                     objective = "Describe services, databases, and APIs.",
                                                     state = LessonState.Upcoming,
                                                 ),
-                                                TopicLesson(
+                                                CourseLesson(
                                                     id = "l3",
                                                     position = 3,
                                                     title = "Pedir café y comida en CDMX",
@@ -264,7 +264,7 @@ class OnboardingScreensUiTest {
                                                     objective = "Order naturally at cafés and street stalls.",
                                                     state = LessonState.Upcoming,
                                                 ),
-                                                TopicLesson(
+                                                CourseLesson(
                                                     id = "l4",
                                                     position = 4,
                                                     title = "Moverse por la ciudad",
@@ -272,7 +272,7 @@ class OnboardingScreensUiTest {
                                                     objective = "Ask for directions and take transit.",
                                                     state = LessonState.Upcoming,
                                                 ),
-                                                TopicLesson(
+                                                CourseLesson(
                                                     id = "l5",
                                                     position = 5,
                                                     title = "Conversaciones diarias en el trabajo",
@@ -282,15 +282,15 @@ class OnboardingScreensUiTest {
                                                 ),
                                             ),
                                         ),
-                                        recommendedTopics = listOf(
-                                            RecommendedTopic(
+                                        recommendedCourses = listOf(
+                                            RecommendedCourse(
                                                 id = "r1",
                                                 title = "Entrevista técnica en startup",
                                                 translation = "Technical interview at a startup",
                                                 reason = "Technical interview",
                                                 prompt = "",
                                             ),
-                                            RecommendedTopic(
+                                            RecommendedCourse(
                                                 id = "r2",
                                                 title = "Pedir café de especialidad en México",
                                                 translation = "Order specialty coffee in Mexico",

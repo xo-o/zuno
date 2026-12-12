@@ -120,18 +120,18 @@ class OnboardingFlowAndroidTest {
         composeRule.onAllNodesWithText("Spanish · B1")[0].assertIsDisplayed()
         saveScreenshot("08_home_integrated")
 
-        // Open drawer -> Topics -> verify Starter Topic & Recommended Next appear in TopicsScreen!
+        // Open drawer -> Topics -> verify Starter Topic & Recommended Next appear in CoursesScreen!
         composeRule.onNodeWithContentDescription("Menu").performClick()
         composeRule.mainClock.advanceTimeBy(600)
         Thread.sleep(250)
-        composeRule.onAllNodesWithText("Topics")[0].performClick()
+        composeRule.onAllNodesWithText("Courses")[0].performClick()
         advanceUntilText("Recommended next", timeoutMs = 10_000L)
         composeRule.onNodeWithText("0 of 5 lessons", substring = true).assertIsDisplayed()
         saveScreenshot("09_topics_integrated")
 
         // Open the generated Starter Topic -> verify 5-lesson Topic detail screen!
         composeRule.onNodeWithText("0 of 5 lessons", substring = true).performClick()
-        advanceUntilText("Start topic", timeoutMs = 10_000L)
+        advanceUntilText("Start course", timeoutMs = 10_000L)
         saveScreenshot("10_starter_topic_detail")
     }
 }

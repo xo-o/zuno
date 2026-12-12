@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { and, count, eq, gt, lt, or, sql } from "drizzle-orm";
-import { attachment, conversation, roleplay, topic } from "../db/app-schema.js";
+import { attachment, conversation, roleplay, course } from "../db/app-schema.js";
 import { user, verification } from "../db/auth-schema.js";
 import { db } from "../db/index.js";
 import { getProfile } from "./profile.js";
@@ -84,10 +84,10 @@ export async function consumeDeletionToken(token: string) {
 }
 
 export async function accountCounts(userId: string) {
-  const [[chats], [topics], [roleplays]] = await Promise.all([
+  const [[chats], [courses], [roleplays]] = await Promise.all([
     db.select({ n: count() }).from(conversation).where(eq(conversation.userId, userId)),
-    db.select({ n: count() }).from(topic).where(eq(topic.userId, userId)),
+    db.select({ n: count() }).from(course).where(eq(course.userId, userId)),
     db.select({ n: count() }).from(roleplay).where(eq(roleplay.userId, userId)),
   ]);
-  return { chats: chats?.n ?? 0, topics: topics?.n ?? 0, roleplays: roleplays?.n ?? 0 };
+  return { chats: chats?.n ?? 0, courses: courses?.n ?? 0, roleplays: roleplays?.n ?? 0 };
 }

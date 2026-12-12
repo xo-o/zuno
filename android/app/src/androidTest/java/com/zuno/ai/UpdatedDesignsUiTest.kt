@@ -261,7 +261,7 @@ class UpdatedDesignsUiTest {
                                 onStreakClick = {},
                                 onAvatarClick = {},
                                 onDailyGoalContinue = {},
-                                onOpenTopics = {},
+                                onOpenCourses = {},
                                 onOpenChats = {},
                                 onOpenRoleplays = {},
                                 onOpenScheduled = {},
@@ -494,7 +494,7 @@ class UpdatedDesignsUiTest {
             // 3. Create Live Room
             stage = "03_live_rooms_create"
             waitForText("New live room")
-            waitForText("Topic")
+            waitForText("Course")
             waitForText("Max members")
             saveScreenshot("03_live_rooms_create")
 

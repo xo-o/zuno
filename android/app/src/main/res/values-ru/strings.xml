@@ -12,13 +12,13 @@
 
     <!-- Drawer -->
     <string name="drawer_free_talk">Свободный разговор</string>
-    <string name="drawer_topics">Темы</string>
+    <string name="drawer_courses">Курсы</string>
     <string name="drawer_roleplays">Ролевые игры</string>
     <string name="drawer_progress">Прогресс</string>
     <string name="drawer_vocabulary">Словарь</string>
     <string name="drawer_unread_count">Непрочитано: %1$d</string>
     <string name="drawer_recent_sessions">Недавние сессии</string>
-    <string name="drawer_recent_empty">Здесь появятся ваши разговоры, темы и ролевые игры.</string>
+    <string name="drawer_recent_empty">Здесь появятся ваши разговоры, курсы и ролевые игры.</string>
     <string name="drawer_upgrade_banner">Больше возможностей с Zuno Pro</string>
     <string name="drawer_upgrade_action">Улучшить</string>
     <string name="drawer_settings">Настройки</string>
@@ -142,7 +142,7 @@
     <string name="settings_notif_scheduled_sub">За 10 минут до начала сессии</string>
     <string name="settings_notif_updates">Обновления</string>
     <string name="settings_notif_progress">Прогресс и достижения</string>
-    <string name="settings_notif_new_topics">Новые темы и ролевые игры</string>
+    <string name="settings_notif_new_courses">Новые курсы и ролевые игры</string>
     <string name="settings_notif_email">Эл. почта</string>
     <string name="settings_notif_weekly_summary">Еженедельная сводка</string>
     <string name="settings_notif_weekly_summary_sub">Ваши слова, время и прогресс</string>

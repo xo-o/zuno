@@ -78,7 +78,7 @@
                 <data
                     android:scheme="https"
                     android:host="api.heyzuno.app"
-                    android:pathPrefix="/t/" />
+                    android:pathPrefix="/c/" />
                 <data
                     android:scheme="https"
                     android:host="api.heyzuno.app"
@@ -86,7 +86,7 @@
                 <data
                     android:scheme="https"
                     android:host="heyzuno.app"
-                    android:pathPrefix="/t/" />
+                    android:pathPrefix="/c/" />
                 <data
                     android:scheme="https"
                     android:host="heyzuno.app"
@@ -98,7 +98,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="zuno"
-                    android:host="topic-preview" />
+                    android:host="course-preview" />
                 <data
                     android:scheme="zuno"
                     android:host="roleplay-preview" />

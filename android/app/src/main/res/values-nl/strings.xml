@@ -12,12 +12,12 @@
 
     <!-- Drawer -->
     <string name="drawer_free_talk">Vrij spreken</string>
-    <string name="drawer_topics">Onderwerpen</string>
+    <string name="drawer_courses">Cursussen</string>
     <string name="drawer_roleplays">Rollenspellen</string>
     <string name="drawer_progress">Voortgang</string>
     <string name="drawer_vocabulary">Woordenschat</string>
     <string name="drawer_recent_sessions">Recente sessies</string>
-    <string name="drawer_recent_empty">Je gesprekken, onderwerpen en rollenspellen verschijnen hier.</string>
+    <string name="drawer_recent_empty">Je gesprekken, cursussen en rollenspellen verschijnen hier.</string>
     <string name="drawer_upgrade_banner">Haal meer uit Zuno Pro</string>
     <string name="drawer_upgrade_action">Upgraden</string>
     <string name="drawer_settings">Instellingen</string>
@@ -131,7 +131,7 @@
     <string name="settings_notif_scheduled_sub">10 minuten voor aanvang van een sessie</string>
     <string name="settings_notif_updates">Updates</string>
     <string name="settings_notif_progress">Voortgang &amp; mijlpalen</string>
-    <string name="settings_notif_new_topics">Nieuwe onderwerpen &amp; rollenspellen</string>
+    <string name="settings_notif_new_courses">Nieuwe cursussen &amp; rollenspellen</string>
     <string name="settings_notif_email">E-mail</string>
     <string name="settings_notif_weekly_summary">Wekelijks overzicht</string>
     <string name="settings_notif_weekly_summary_sub">Je woorden, tijd en voortgang</string>

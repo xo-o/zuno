@@ -6,7 +6,7 @@
 - `backend/` — Node.js + TypeScript + Hono + Better Auth + Drizzle ORM API server.
 - `voice-agent/` — Python LiveKit Agents real-time voice worker.
 - `web/` — Next.js web app (see `web/AGENTS.md`).
-- `docs/` — End-to-end feature flow specifications (`ONBOARDING_AND_AUTH_FLOW_SPEC.md`, `PEER_CHAT_AND_NOTIFICATIONS_FLOW.md`, `VOICE_LESSON_FLOW_SPEC.md`, `FREE_TALK_FLOW_SPEC.md`, `TOPICS_AND_ROLEPLAYS_FLOW_SPEC.md`, `ROLEPLAY_VOICE_FLOW_SPEC.md`, `VOCABULARY_SRS_FLOW_SPEC.md`).
+- `docs/` — End-to-end feature flow specifications (`ONBOARDING_AND_AUTH_FLOW_SPEC.md`, `PEER_CHAT_AND_NOTIFICATIONS_FLOW.md`, `VOICE_LESSON_FLOW_SPEC.md`, `FREE_TALK_FLOW_SPEC.md`, `COURSES_AND_ROLEPLAYS_FLOW_SPEC.md`, `ROLEPLAY_VOICE_FLOW_SPEC.md`, `VOCABULARY_SRS_FLOW_SPEC.md`).
 
 ## Figma Design Source of Truth
 

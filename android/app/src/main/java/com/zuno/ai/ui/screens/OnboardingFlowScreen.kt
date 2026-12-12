@@ -70,8 +70,8 @@ import com.zuno.ai.data.LearningLanguages
 import com.zuno.ai.data.LessonState
 import com.zuno.ai.data.OnboardingCompleteResult
 import com.zuno.ai.data.OnboardingTurnResult
-import com.zuno.ai.data.TopicDetail
-import com.zuno.ai.data.TopicLesson
+import com.zuno.ai.data.CourseDetail
+import com.zuno.ai.data.CourseLesson
 import com.zuno.ai.ui.components.LessonStatus
 import com.zuno.ai.ui.components.ZunoAssistantBubble
 import com.zuno.ai.ui.components.ZunoButton
@@ -130,7 +130,7 @@ fun OnboardingFlowScreen(
         interests: List<String>,
         goalNote: String?,
     ) -> OnboardingCompleteResult,
-    onStartLesson: (TopicDetail, TopicLesson?) -> Unit,
+    onStartLesson: (CourseDetail, CourseLesson?) -> Unit,
     onGoHome: () -> Unit,
     onExitOnboarding: () -> Unit,
     onError: (String) -> Unit = {},
@@ -305,7 +305,7 @@ fun OnboardingFlowScreen(
                             appLanguage = appLanguage,
                             result = result,
                             busy = busy,
-                            onStartLesson = { lesson -> onStartLesson(result.starterTopic, lesson) },
+                            onStartLesson = { lesson -> onStartLesson(result.starterCourse, lesson) },
                             onGoHome = onGoHome,
                         )
                     } else {
@@ -1105,10 +1105,10 @@ private fun StartingPathReadyStep(
     appLanguage: AppLanguage,
     result: OnboardingCompleteResult,
     busy: Boolean,
-    onStartLesson: (TopicLesson?) -> Unit,
+    onStartLesson: (CourseLesson?) -> Unit,
     onGoHome: () -> Unit,
 ) {
-    val starter = result.starterTopic
+    val starter = result.starterCourse
     val firstLesson = starter.nextLesson ?: starter.lessons.firstOrNull()
     val totalLessons = starter.summary.totalLessons.coerceAtLeast(starter.lessons.size).coerceAtLeast(1)
 
@@ -1224,9 +1224,9 @@ private fun StartingPathReadyStep(
                                     else -> LessonStatus.Upcoming
                                 },
                                 meta = when {
-                                    lesson.state == LessonState.Done -> stringResource(R.string.topics_lesson_done_meta)
+                                    lesson.state == LessonState.Done -> stringResource(R.string.courses_lesson_done_meta)
                                     isCurrent -> stringResource(R.string.onboarding_lesson_up_next)
-                                    else -> stringResource(R.string.topics_lesson_est_min)
+                                    else -> stringResource(R.string.courses_lesson_est_min)
                                 },
                                 showDivider = index > 0,
                                 onClick = { if (!busy) onStartLesson(lesson) },

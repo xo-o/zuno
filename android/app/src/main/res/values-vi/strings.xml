@@ -12,13 +12,13 @@
 
     <!-- Drawer -->
     <string name="drawer_free_talk">Trò chuyện tự do</string>
-    <string name="drawer_topics">Chủ đề</string>
+    <string name="drawer_courses">Khóa học</string>
     <string name="drawer_roleplays">Nhập vai</string>
     <string name="drawer_progress">Tiến độ</string>
     <string name="drawer_vocabulary">Từ vựng</string>
     <string name="drawer_unread_count">%1$d chưa đọc</string>
     <string name="drawer_recent_sessions">Phiên gần đây</string>
-    <string name="drawer_recent_empty">Các cuộc trò chuyện, chủ đề và bài nhập vai của bạn sẽ xuất hiện ở đây.</string>
+    <string name="drawer_recent_empty">Các cuộc trò chuyện, khóa học và bài nhập vai của bạn sẽ xuất hiện ở đây.</string>
     <string name="drawer_upgrade_banner">Mở khóa thêm với Zuno Pro</string>
     <string name="drawer_upgrade_action">Nâng cấp</string>
     <string name="drawer_settings">Cài đặt</string>
@@ -142,7 +142,7 @@
     <string name="settings_notif_scheduled_sub">10 phút trước khi phiên bắt đầu</string>
     <string name="settings_notif_updates">Cập nhật</string>
     <string name="settings_notif_progress">Tiến độ &amp; cột mốc</string>
-    <string name="settings_notif_new_topics">Chủ đề &amp; nhập vai mới</string>
+    <string name="settings_notif_new_courses">Khóa học &amp; nhập vai mới</string>
     <string name="settings_notif_email">Email</string>
     <string name="settings_notif_weekly_summary">Tóm tắt hằng tuần</string>
     <string name="settings_notif_weekly_summary_sub">Từ vựng, thời gian và tiến độ của bạn</string>

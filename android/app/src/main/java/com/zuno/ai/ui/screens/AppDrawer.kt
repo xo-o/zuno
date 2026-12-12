@@ -52,7 +52,7 @@ import com.zuno.ai.ui.theme.zunoGlassSubtle
 
 enum class DrawerDestination(@param:StringRes val labelRes: Int, val label: String, val icon: Int) {
     FreeTalk(R.string.drawer_free_talk, "Free Talk", R.drawable.zuno_ic_t_audio_lines),
-    Topics(R.string.drawer_topics, "Topics", R.drawable.zuno_ic_t_book_open),
+    Courses(R.string.drawer_courses, "Courses", R.drawable.zuno_ic_t_book_open),
     Roleplays(R.string.drawer_roleplays, "Roleplays", R.drawable.zuno_ic_t_sparkles),
     Vocabulary(R.string.drawer_vocabulary, "Vocabulary", R.drawable.zuno_ic_bookmark),
     Scheduled(R.string.drawer_scheduled, "Scheduled", R.drawable.zuno_ic_t_calendar),
@@ -165,10 +165,10 @@ fun AppDrawer(
                 onClick = { onDestination(DrawerDestination.FreeTalk) },
             )
             ZunoMenuItem(
-                label = stringResource(DrawerDestination.Topics.labelRes),
-                icon = DrawerDestination.Topics.icon,
-                active = activeDestination == DrawerDestination.Topics,
-                onClick = { onDestination(DrawerDestination.Topics) },
+                label = stringResource(DrawerDestination.Courses.labelRes),
+                icon = DrawerDestination.Courses.icon,
+                active = activeDestination == DrawerDestination.Courses,
+                onClick = { onDestination(DrawerDestination.Courses) },
             )
             ZunoMenuItem(
                 label = stringResource(DrawerDestination.Roleplays.labelRes),

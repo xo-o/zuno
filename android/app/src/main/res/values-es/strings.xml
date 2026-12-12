@@ -12,12 +12,12 @@
 
     <!-- Drawer -->
     <string name="drawer_free_talk">Charla libre</string>
-    <string name="drawer_topics">Temas</string>
+    <string name="drawer_courses">Cursos</string>
     <string name="drawer_roleplays">Roleplays</string>
     <string name="drawer_progress">Progreso</string>
     <string name="drawer_vocabulary">Vocabulario</string>
     <string name="drawer_recent_sessions">Sesiones recientes</string>
-    <string name="drawer_recent_empty">Tus conversaciones, temas y roleplays aparecerán aquí.</string>
+    <string name="drawer_recent_empty">Tus conversaciones, cursos y roleplays aparecerán aquí.</string>
     <string name="drawer_upgrade_banner">Consigue más con Zuno Pro</string>
     <string name="drawer_upgrade_action">Mejorar</string>
     <string name="drawer_settings">Ajustes</string>
@@ -131,7 +131,7 @@
     <string name="settings_notif_scheduled_sub">10 minutos antes de que empiece una sesión</string>
     <string name="settings_notif_updates">Novedades</string>
     <string name="settings_notif_progress">Progreso y logros</string>
-    <string name="settings_notif_new_topics">Nuevos temas y roleplays</string>
+    <string name="settings_notif_new_courses">Nuevos cursos y roleplays</string>
     <string name="settings_notif_email">Correo electrónico</string>
     <string name="settings_notif_weekly_summary">Resumen semanal</string>
     <string name="settings_notif_weekly_summary_sub">Tus palabras, tiempo y progreso</string>

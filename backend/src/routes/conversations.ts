@@ -3,7 +3,7 @@ import { and, desc, eq, exists, isNotNull, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
-import { chatReminder, chatReport, conversation, conversationDraft, message, roleplay, topic, vocabPhrase } from "../db/app-schema.js";
+import { chatReminder, chatReport, conversation, conversationDraft, message, roleplay, course, vocabPhrase } from "../db/app-schema.js";
 import { db } from "../db/index.js";
 import {
   appendTranscript,
@@ -20,9 +20,9 @@ import { recordPracticeActivity } from "../lib/activity.js";
 import { sendEmail } from "../lib/email.js";
 import { cancelJob, enqueue, pollSoon } from "../lib/jobs.js";
 import { parseBody, rateLimit, requireAuth, type AuthEnv } from "../lib/http.js";
-import { CHAT_REMINDER_JOB, onTopicCompleted } from "../lib/notifications.js";
+import { CHAT_REMINDER_JOB, onCourseCompleted } from "../lib/notifications.js";
 import { getProfile, getProfileForLanguage } from "../lib/profile.js";
-import { serializeConversation, serializeMessage, serializeMessages, shareUrlOf, topicProgressLabel } from "../lib/serializers.js";
+import { serializeConversation, serializeMessage, serializeMessages, shareUrlOf, courseProgressLabel } from "../lib/serializers.js";
 import { putObjectBytes } from "../lib/storage.js";
 import {
   evaluatePronunciationVoiceNote,
@@ -160,7 +160,7 @@ export const conversationRoutes = new Hono<AuthEnv>()
     const profile = await getProfile(userId);
     const { targetLanguage } = profile;
     const lang = resolveRequestLang(c, profile.nativeLanguage);
-    const [freeTalks, topics, roleplays, pinnedChildren] = await Promise.all([
+    const [freeTalks, courses, roleplays, pinnedChildren] = await Promise.all([
       db.query.conversation.findMany({
         // Home Free Talk threads only (tutorId IS NULL) that have at least 1 message.
         // AI Friend social threads live strictly in Chats (`GET /api/chats/overview`).
@@ -174,10 +174,10 @@ export const conversationRoutes = new Hono<AuthEnv>()
         orderBy: [desc(conversation.updatedAt)],
         limit: limit + 20,
       }),
-      db.query.topic.findMany({
-        where: and(eq(topic.userId, userId), eq(topic.language, targetLanguage)),
+      db.query.course.findMany({
+        where: and(eq(course.userId, userId), eq(course.language, targetLanguage)),
         with: { lessons: true },
-        orderBy: [desc(topic.updatedAt)],
+        orderBy: [desc(course.updatedAt)],
         limit: limit + 20,
       }),
       db.query.roleplay.findMany({
@@ -186,7 +186,7 @@ export const conversationRoutes = new Hono<AuthEnv>()
         limit: limit + 20,
       }),
       db
-        .select({ topicId: conversation.topicId, roleplayId: conversation.roleplayId, id: conversation.id, pinnedAt: conversation.pinnedAt })
+        .select({ courseId: conversation.courseId, roleplayId: conversation.roleplayId, id: conversation.id, pinnedAt: conversation.pinnedAt })
         .from(conversation)
         .where(and(eq(conversation.userId, userId), isNotNull(conversation.pinnedAt), sql`${conversation.kind} <> 'freetalk'`)),
     ]);
@@ -202,14 +202,14 @@ export const conversationRoutes = new Hono<AuthEnv>()
         at: row.updatedAt,
         pinnedAt: row.pinnedAt,
       })),
-      ...topics.map((row) => {
-        const pins = pinnedChildren.filter((child) => child.topicId === row.id);
+      ...courses.map((row) => {
+        const pins = pinnedChildren.filter((child) => child.courseId === row.id);
         return {
-          kind: "topic",
+          kind: "course",
           id: row.id,
           conversationId: pins[0]?.id ?? null,
           title: row.title,
-          meta: uiT(lang, "sessionTopicPrefix", { detail: topicProgressLabel(row.lessons, lang) }),
+          meta: uiT(lang, "sessionCoursePrefix", { detail: courseProgressLabel(row.lessons, lang) }),
           unread: false,
           at: row.updatedAt,
           pinnedAt: latestPin([...pins, { pinnedAt: row.pinnedAt }]),
@@ -442,8 +442,8 @@ export const conversationRoutes = new Hono<AuthEnv>()
       spokenSec: body.viaVoice ? 15 : 0,
       lessonsCompleted: result.lessonCompleted ? 1 : 0,
     }).catch((err) => console.warn("recordPracticeActivity(message) failed:", err));
-    if (result.lessonCompleted && row.topicId) {
-      void checkTopicCompleted(row.topicId).catch((err) => console.warn("checkTopicCompleted failed:", err));
+    if (result.lessonCompleted && row.courseId) {
+      void checkCourseCompleted(row.courseId).catch((err) => console.warn("checkCourseCompleted failed:", err));
     }
 
     return c.json({
@@ -632,7 +632,7 @@ export const conversationRoutes = new Hono<AuthEnv>()
     const tutorNameForNotes = aiFriend ? tutor.name : "Zuno";
     let coachingTips: Array<{ segments: Array<{ text: string; highlight: boolean }>; explanation: string }> = [];
     let phrases: Array<{ phrase: string; translation: string }> = [];
-    let practiceBridge: Array<{ kind: "roleplay" | "topic"; label: string; seedPrompt: string }> = [];
+    let practiceBridge: Array<{ kind: "roleplay" | "course"; label: string; seedPrompt: string }> = [];
     let updatedTitle: string | null = null;
     let followUpReply = "";
     let followUpTranslation = "";
@@ -754,9 +754,9 @@ export const conversationRoutes = new Hono<AuthEnv>()
   });
 
 /** Queues the "Topic complete" milestone once every lesson is done. */
-export async function checkTopicCompleted(topicId: string) {
-  const row = await db.query.topic.findFirst({ where: eq(topic.id, topicId), with: { lessons: true } });
-  if (row && row.lessons.length > 0 && row.lessons.every((lesson) => lesson.completedAt)) await onTopicCompleted(row.id);
+export async function checkCourseCompleted(courseId: string) {
+  const row = await db.query.course.findFirst({ where: eq(course.id, courseId), with: { lessons: true } });
+  if (row && row.lessons.length > 0 && row.lessons.every((lesson) => lesson.completedAt)) await onCourseCompleted(row.id);
 }
 
 export const reminderRoutes = new Hono<AuthEnv>()

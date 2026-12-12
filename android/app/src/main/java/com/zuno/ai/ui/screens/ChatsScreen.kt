@@ -436,7 +436,7 @@ fun ChatsScreen(
             isPreviewingVoice = isPreviewingVoice,
             onDismiss = { selectedAiFriend = null },
             onPreviewVoice = onPreviewAiFriendVoice?.let { preview -> { preview(friend.id) } },
-            onSelectTopic = { topicLabel ->
+            onSelectCourse = { topicLabel ->
                 selectedAiFriend = null
                 if (onStartAiFriendChatWithTopic != null) {
                     onStartAiFriendChatWithTopic(friend.id, topicLabel)
@@ -1223,7 +1223,7 @@ private fun AiFriendProfileSheet(
     isPreviewingVoice: Boolean,
     onDismiss: () -> Unit,
     onPreviewVoice: (() -> Unit)?,
-    onSelectTopic: (String) -> Unit,
+    onSelectCourse: (String) -> Unit,
     onStartVoiceCall: () -> Unit,
     onMessage: () -> Unit,
     onStartVideoCall: () -> Unit,

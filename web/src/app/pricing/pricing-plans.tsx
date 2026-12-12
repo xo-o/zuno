@@ -16,14 +16,14 @@ type Billing = "monthly" | "yearly";
 const FREE_FEATURES = [
   "10 minutes of voice & video practice a day",
   "Unlimited typed Free Talk & AI Friends",
-  "3 Topics and 3 Roleplays",
+  "3 Courses and 3 Roleplays",
   "Vocabulary deck & 2-min Voice Sprints",
   "Scheduled practice & Live Rooms",
 ];
 
 const PRO_FEATURES = [
   "Unlimited AI tutor & AI Friend video calls",
-  "Unlimited Topics and Roleplays",
+  "Unlimited Courses and Roleplays",
   "Learn from photos, PDFs and links",
   "All 30+ languages and accents",
   "Detailed feedback and level checks",

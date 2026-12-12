@@ -1,5 +1,5 @@
 import { and, desc, eq } from "drizzle-orm";
-import { conversation, roleplay, schedule, topic, topicLesson } from "../db/app-schema.js";
+import { conversation, roleplay, schedule, course, courseLesson } from "../db/app-schema.js";
 import { user } from "../db/auth-schema.js";
 import { db } from "../db/index.js";
 import { t } from "./copy.js";
@@ -9,13 +9,13 @@ import { getNotificationPrefs, unsubscribeUrl } from "./notifications.js";
 import { getProfile } from "./profile.js";
 import { sendToUser } from "./push.js";
 import { computeNextRun, type ScheduleRule } from "./schedules.js";
-import { topicProgressLabel } from "./serializers.js";
+import { courseProgressLabel } from "./serializers.js";
 import { uiT } from "./ui-copy.js";
 
 export type ScheduleRow = typeof schedule.$inferSelect;
-type TopicWithLessons = typeof topic.$inferSelect & { lessons: (typeof topicLesson.$inferSelect)[] };
+type CourseWithLessons = typeof course.$inferSelect & { lessons: (typeof courseLesson.$inferSelect)[] };
 export type ScheduleWithTarget = ScheduleRow & {
-  topic: TopicWithLessons | null;
+  course: CourseWithLessons | null;
   roleplay: typeof roleplay.$inferSelect | null;
 };
 
@@ -65,11 +65,11 @@ export async function armSchedule(row: ScheduleRow, after = new Date()): Promise
 export async function loadSchedule(id: string) {
   return db.query.schedule.findFirst({
     where: eq(schedule.id, id),
-    with: { topic: { with: { lessons: true } }, roleplay: true },
+    with: { course: { with: { lessons: true } }, roleplay: true },
   }) as Promise<ScheduleWithTarget | undefined>;
 }
 
-function nextLesson(row: TopicWithLessons) {
+function nextLesson(row: CourseWithLessons) {
   const sorted = [...row.lessons].sort((a, b) => a.position - b.position);
   return sorted.find((lesson) => !lesson.completedAt) ?? sorted[0];
 }
@@ -84,16 +84,16 @@ export function describeTarget(row: ScheduleWithTarget, lang?: string | null) {
       aiRole: row.roleplay.aiRole,
     };
   }
-  if (row.topic) {
-    const lesson = nextLesson(row.topic);
-    const done = row.topic.lessons.length > 0 && row.topic.lessons.every((l) => l.completedAt);
+  if (row.course) {
+    const lesson = nextLesson(row.course);
+    const done = row.course.lessons.length > 0 && row.course.lessons.every((l) => l.completedAt);
     return {
-      title: row.topic.title,
+      title: row.course.title,
       meta: done
-        ? uiT(lang, "scheduleTopicReview")
-        : uiT(lang, "scheduleTopicLesson", { n: lesson?.position ?? 1 }),
-      lessonTitle: lesson?.title ?? row.topic.title,
-      progress: topicProgressLabel(row.topic.lessons, lang),
+        ? uiT(lang, "scheduleCourseReview")
+        : uiT(lang, "scheduleCourseLesson", { n: lesson?.position ?? 1 }),
+      lessonTitle: lesson?.title ?? row.course.title,
+      progress: courseProgressLabel(row.course.lessons, lang),
     };
   }
   return { title: uiT(lang, "scheduleFallbackTitle"), meta: "" };
@@ -110,12 +110,12 @@ registerJob(SCHEDULE_REMIND_JOB, async (payload) => {
   const minutesLeft = Math.round((nextRunAt.getTime() - Date.now()) / 60_000);
   const title =
     minutesLeft >= 1
-      ? t(lang, row.targetKind === "roleplay" ? "scheduleSoonRoleplay" : "scheduleSoonTopic", { min: minutesLeft, title: target.title })
+      ? t(lang, row.targetKind === "roleplay" ? "scheduleSoonRoleplay" : "scheduleSoonCourse", { min: minutesLeft, title: target.title })
       : t(lang, "scheduleNow", { title: target.title });
   const body =
     row.targetKind === "roleplay" && "userRole" in target
       ? t(lang, "scheduleBodyRoleplay", { user: target.userRole ?? "", ai: target.aiRole ?? "" })
-      : t(lang, "scheduleBodyTopic", { lesson: "lessonTitle" in target ? (target.lessonTitle ?? target.title) : target.title, min: row.durationMin });
+      : t(lang, "scheduleBodyCourse", { lesson: "lessonTitle" in target ? (target.lessonTitle ?? target.title) : target.title, min: row.durationMin });
 
   if (prefs.scheduledSessions) {
     await sendToUser(row.userId, {
@@ -124,7 +124,7 @@ registerJob(SCHEDULE_REMIND_JOB, async (payload) => {
       body,
       data: {
         scheduleId: row.id,
-        topicId: row.topicId ?? undefined,
+        courseId: row.courseId ?? undefined,
         roleplayId: row.roleplayId ?? undefined,
         startsAt: nextRunAt.toISOString(),
       },
@@ -175,9 +175,9 @@ export async function startScheduledSession(row: ScheduleWithTarget) {
       { withOpening: true },
     );
   }
-  if (row.topic) {
-    const lesson = nextLesson(row.topic);
-    if (!lesson) throw new Error("Topic has no lessons");
+  if (row.course) {
+    const lesson = nextLesson(row.course);
+    if (!lesson) throw new Error("Course has no lessons");
     const existing = await db.query.conversation.findFirst({
       where: and(eq(conversation.userId, row.userId), eq(conversation.lessonId, lesson.id)),
       orderBy: [desc(conversation.updatedAt)],
@@ -188,8 +188,8 @@ export async function startScheduledSession(row: ScheduleWithTarget) {
         userId: row.userId,
         kind: "lesson",
         title: lesson.title,
-        language: row.topic.language,
-        topicId: row.topic.id,
+        language: row.course.language,
+        courseId: row.course.id,
         lessonId: lesson.id,
       },
       profile,

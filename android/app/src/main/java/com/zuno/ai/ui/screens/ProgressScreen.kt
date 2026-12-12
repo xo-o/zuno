@@ -217,7 +217,7 @@ fun ProgressScreen(
                                 horizontalAlignment = Alignment.Start,
                             ) {
                                 SkillLabel(stringResource(R.string.progress_skill_word_stress), highlight = s.focusArea == "Word stress")
-                                SkillLabel(stringResource(R.string.topics_cat_grammar), highlight = s.focusArea == "Grammar")
+                                SkillLabel(stringResource(R.string.courses_cat_grammar), highlight = s.focusArea == "Grammar")
                             }
                             SkillRadarChart(
                                 values = listOf(
@@ -286,7 +286,7 @@ fun ProgressScreen(
                         val localizedFocus = when (data.skills.focusArea) {
                             "Pronunciation" -> stringResource(R.string.progress_skill_pronunciation)
                             "Word stress" -> stringResource(R.string.progress_skill_word_stress)
-                            "Grammar" -> stringResource(R.string.topics_cat_grammar)
+                            "Grammar" -> stringResource(R.string.courses_cat_grammar)
                             "Listening" -> stringResource(R.string.progress_skill_listening)
                             "Vocabulary" -> stringResource(R.string.drawer_vocabulary)
                             "Fluency" -> stringResource(R.string.progress_skill_fluency)

@@ -570,7 +570,7 @@ fun CreateLiveRoomScreen(
                 Text(stringResource(R.string.settings_visibility_section), style = ZunoType.LabelSmall, color = ZunoColors.TextSecondary)
                 ZunoSettingsGroup {
                     VisibilityChoiceRow(
-                        title = stringResource(R.string.topics_public_badge),
+                        title = stringResource(R.string.courses_public_badge),
                         subtitle = stringResource(R.string.live_rooms_visibility_public_sub, selectedLangName),
                         icon = R.drawable.zuno_ic_t_globe,
                         selected = visibility == "public",
@@ -578,7 +578,7 @@ fun CreateLiveRoomScreen(
                     )
                     ZunoGlassHairline()
                     VisibilityChoiceRow(
-                        title = stringResource(R.string.topics_private_badge),
+                        title = stringResource(R.string.courses_private_badge),
                         subtitle = stringResource(R.string.live_rooms_visibility_private_sub),
                         icon = R.drawable.zuno_ic_t_lock,
                         selected = visibility == "private",
@@ -686,7 +686,7 @@ fun LiveRoomLobbyScreen(
                         dotColor = ZunoColors.StatusListening,
                     )
                     LobbyStatusPill(
-                        text = stringResource(if (room.isPublic) R.string.topics_public_badge else R.string.topics_private_badge),
+                        text = stringResource(if (room.isPublic) R.string.courses_public_badge else R.string.courses_private_badge),
                         icon = if (room.isPublic) R.drawable.zuno_ic_t_globe else R.drawable.zuno_ic_t_lock,
                     )
                     LobbyStatusPill(text = "$languageName · ${room.level}")
@@ -918,7 +918,7 @@ fun SystemRoomDetailScreen(
                 RoomMetricCard(stringResource(R.string.liveroom_ui_duration_10_min), stringResource(R.string.live_rooms_stat_duration), Modifier.weight(1f))
                 RoomMetricCard(stringResource(R.string.liveroom_ui_members_max, room.maxMembers), stringResource(R.string.live_rooms_stat_members), Modifier.weight(1f))
                 RoomMetricCard(
-                    stringResource(if (room.isPublic) R.string.topics_public_badge else R.string.topics_private_badge),
+                    stringResource(if (room.isPublic) R.string.courses_public_badge else R.string.courses_private_badge),
                     stringResource(R.string.live_rooms_stat_access),
                     Modifier.weight(1f),
                 )
@@ -1245,7 +1245,7 @@ fun ActiveLiveRoomScreen(
                             modifier = Modifier.weight(1f).padding(end = ZunoSpace.s8),
                         )
                         val visibilityLabel = stringResource(
-                            if (roomData.isPublic) R.string.topics_public_badge else R.string.topics_private_badge,
+                            if (roomData.isPublic) R.string.courses_public_badge else R.string.courses_private_badge,
                         )
                         Text(
                             text = stringResource(R.string.liveroom_ui_seats_visibility_live, displayMembers.size, roomData.maxMembers, visibilityLabel),

@@ -4,27 +4,27 @@ import type {
   lessonSessionCheckpoint,
   message,
   roleplay,
-  topic,
-  topicLesson,
+  course,
+  courseLesson,
 } from "../db/app-schema.js";
 import { serializeAttachment, type AttachmentRow } from "./attachments.js";
 import { presignDownload } from "./storage.js";
 import { uiT } from "./ui-copy.js";
 
-type TopicRow = typeof topic.$inferSelect;
-type LessonRow = typeof topicLesson.$inferSelect;
+type CourseRow = typeof course.$inferSelect;
+type LessonRow = typeof courseLesson.$inferSelect;
 type LessonEvaluationRow = typeof lessonEvaluation.$inferSelect;
 type LessonCheckpointRow = typeof lessonSessionCheckpoint.$inferSelect;
 
 export const MINUTES_PER_LESSON = 5;
 
-export type TopicStatus = "not_started" | "in_progress" | "completed";
+export type CourseStatus = "not_started" | "in_progress" | "completed";
 export type LessonStatus = "done" | "paused" | "current" | "upcoming";
 
 function progressOf(lessons: LessonRow[]) {
   const total = lessons.length;
   const completed = lessons.filter((lesson) => lesson.completedAt).length;
-  const status: TopicStatus = completed === 0 ? "not_started" : completed >= total ? "completed" : "in_progress";
+  const status: CourseStatus = completed === 0 ? "not_started" : completed >= total ? "completed" : "in_progress";
   const remaining = Math.max(0, total - completed);
   return {
     total,
@@ -35,22 +35,22 @@ function progressOf(lessons: LessonRow[]) {
   };
 }
 
-export function topicProgressLabel(lessons: LessonRow[], lang?: string | null) {
+export function courseProgressLabel(lessons: LessonRow[], lang?: string | null) {
   const { status, completed, total } = progressOf(lessons);
   return status === "completed"
-    ? uiT(lang, "topicCompleted")
-    : uiT(lang, "topicLessonsProgress", { completed, total });
+    ? uiT(lang, "courseCompleted")
+    : uiT(lang, "courseLessonsProgress", { completed, total });
 }
 
-export function topicShareUrlOf(row: Pick<TopicRow, "visibility" | "shareToken">) {
-  return row.visibility === "public" && row.shareToken ? `${publicBaseUrl()}/t/${row.shareToken}` : null;
+export function courseShareUrlOf(row: Pick<CourseRow, "visibility" | "shareToken">) {
+  return row.visibility === "public" && row.shareToken ? `${publicBaseUrl()}/c/${row.shareToken}` : null;
 }
 
 export function roleplayShareUrlOf(row: Pick<typeof roleplay.$inferSelect, "visibility" | "shareToken">) {
   return row.visibility === "public" && row.shareToken ? `${publicBaseUrl()}/r/${row.shareToken}` : null;
 }
 
-export function serializeTopicSummary(row: TopicRow, lessons: LessonRow[]) {
+export function serializeCourseSummary(row: CourseRow, lessons: LessonRow[]) {
   const progress = progressOf(lessons);
   return {
     id: row.id,
@@ -61,8 +61,8 @@ export function serializeTopicSummary(row: TopicRow, lessons: LessonRow[]) {
     category: row.category ?? "daily_life",
     visibility: row.visibility ?? "private",
     sourceKind: row.sourceKind ?? "user",
-    shareUrl: topicShareUrlOf(row),
-    sourceTopicId: row.sourceTopicId ?? null,
+    shareUrl: courseShareUrlOf(row),
+    sourceCourseId: row.sourceCourseId ?? null,
     authorHandle: row.authorHandle ?? null,
     learnersCount: row.learnersCount ?? 0,
     pinned: row.pinnedAt !== null && row.pinnedAt !== undefined,
@@ -94,8 +94,8 @@ export function serializeLessonCheckpoint(cp: LessonCheckpointRow) {
   };
 }
 
-export function serializeTopicDetail(
-  row: TopicRow,
+export function serializeCourseDetail(
+  row: CourseRow,
   lessons: LessonRow[],
   checkpoints: LessonCheckpointRow[] = [],
   lang?: string | null,
@@ -110,7 +110,7 @@ export function serializeTopicDetail(
   const pausedLesson = sorted.find((l) => !l.completedAt && checkpointByLessonId.has(l.id));
   const currentId = pausedLesson?.id ?? sorted.find((lesson) => !lesson.completedAt)?.id;
   return {
-    ...serializeTopicSummary(row, sorted),
+    ...serializeCourseSummary(row, sorted),
     modeSummary: uiT(lang, "modeSpeakingAndWriting"),
     lessons: sorted.map((lesson) => {
       const cp = !lesson.completedAt ? checkpointByLessonId.get(lesson.id) : undefined;
@@ -148,7 +148,7 @@ export function serializeTopicDetail(
 
 export function serializeLessonEvaluation(
   row: LessonEvaluationRow,
-  lesson: Pick<LessonRow, "id" | "topicId" | "position" | "title" | "translation">,
+  lesson: Pick<LessonRow, "id" | "courseId" | "position" | "title" | "translation">,
   totalLessons: number,
   nextLessonId: string | null,
 ) {
@@ -166,7 +166,7 @@ export function serializeLessonEvaluation(
   return {
     id: row.id,
     lessonId: lesson.id,
-    topicId: lesson.topicId,
+    courseId: lesson.courseId,
     lessonPosition: lesson.position,
     totalLessons,
     lessonTitle: lesson.title,
@@ -229,7 +229,7 @@ export function serializeConversation(row: typeof conversation.$inferSelect) {
     language: row.language,
     tutorId: row.tutorId ?? null,
     roleplayId: row.roleplayId,
-    topicId: row.topicId,
+    courseId: row.courseId,
     lessonId: row.lessonId,
     pinned: row.pinnedAt !== null,
     pinnedAt: row.pinnedAt?.toISOString() ?? null,

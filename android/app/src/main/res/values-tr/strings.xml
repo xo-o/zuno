@@ -12,13 +12,13 @@
 
     <!-- Drawer -->
     <string name="drawer_free_talk">Serbest Konuşma</string>
-    <string name="drawer_topics">Konular</string>
+    <string name="drawer_courses">Kurslar</string>
     <string name="drawer_roleplays">Rol Yapma</string>
     <string name="drawer_progress">İlerleme</string>
     <string name="drawer_vocabulary">Kelime Hazinesi</string>
     <string name="drawer_unread_count">%1$d okunmamış</string>
     <string name="drawer_recent_sessions">Son oturumlar</string>
-    <string name="drawer_recent_empty">Konuşmaların, konuların ve rol yapma oturumların burada görünecek.</string>
+    <string name="drawer_recent_empty">Kursşmaların, kursların ve rol yapma oturumların burada görünecek.</string>
     <string name="drawer_upgrade_banner">Zuno Pro ile daha fazlasını aç</string>
     <string name="drawer_upgrade_action">Yükselt</string>
     <string name="drawer_settings">Ayarlar</string>
@@ -142,7 +142,7 @@
     <string name="settings_notif_scheduled_sub">Oturum başlamadan 10 dakika önce</string>
     <string name="settings_notif_updates">Güncellemeler</string>
     <string name="settings_notif_progress">İlerleme &amp; dönüm noktaları</string>
-    <string name="settings_notif_new_topics">Yeni konular &amp; rol yapmalar</string>
+    <string name="settings_notif_new_courses">Yeni kurslar &amp; rol yapmalar</string>
     <string name="settings_notif_email">E-posta</string>
     <string name="settings_notif_weekly_summary">Haftalık özet</string>
     <string name="settings_notif_weekly_summary_sub">Kelimelerin, süren ve ilerlemen</string>

@@ -8,46 +8,46 @@ import {
   conversation,
   lessonEvaluation,
   lessonSessionCheckpoint,
-  topic,
-  topicLesson,
+  course,
+  courseLesson,
 } from "../db/app-schema.js";
 import { db } from "../db/index.js";
 import {
   bindMaterial,
   collectConversationFiles,
-  collectTopicFiles,
-  materialForTopic,
+  collectCourseFiles,
+  materialForCourse,
   materialNotes,
-  MAX_TOPIC_MATERIAL,
+  MAX_COURSE_MATERIAL,
 } from "../lib/attachments.js";
-import { findSeedTopic, seedTopicsForLanguage } from "../lib/community-seeds.js";
+import { findSeedCourse, seedCoursesForLanguage } from "../lib/community-seeds.js";
 import { conversationIdsWhere, createConversation, listMessages } from "../lib/conversations.js";
 import { sendEmail } from "../lib/email.js";
 import { parseBody, rateLimit, requireAuth, type AuthEnv } from "../lib/http.js";
-import { checkTopicCompleted } from "./conversations.js";
+import { checkCourseCompleted } from "./conversations.js";
 import { getProfile, resolveExplanationLanguage, updateProfile, type LearnerProfile } from "../lib/profile.js";
 import {
   publicBaseUrl,
   serializeConversation,
   serializeMessages,
-  serializeTopicDetail,
-  serializeTopicSummary,
-  topicShareUrlOf,
+  serializeCourseDetail,
+  serializeCourseSummary,
+  courseShareUrlOf,
 } from "../lib/serializers.js";
 import { resolveRequestLang } from "../lib/ui-copy.js";
 import {
   analyzeMaterial,
   generateLessonCurriculum,
-  generateTopic,
-  generateTopicBuilderTurn,
-  MAX_LESSONS_PER_TOPIC,
-  MIN_LESSONS_PER_TOPIC,
-  type GeneratedTopic,
+  generateCourse,
+  generateCourseBuilderTurn,
+  MAX_LESSONS_PER_COURSE,
+  MIN_LESSONS_PER_COURSE,
+  type GeneratedCourse,
 } from "../lib/tutor.js";
 
-const attachmentIds = z.array(z.string().min(1).max(64)).max(MAX_TOPIC_MATERIAL);
+const attachmentIds = z.array(z.string().min(1).max(64)).max(MAX_COURSE_MATERIAL);
 
-const topicCategoryEnum = z.enum(["travel", "food", "work", "daily_life", "grammar", "culture"]);
+const courseCategoryEnum = z.enum(["travel", "food", "work", "daily_life", "grammar", "culture"]);
 
 const draftLessonSchema = z.object({
   title: z.string().trim().min(1).max(60),
@@ -55,12 +55,12 @@ const draftLessonSchema = z.object({
   objective: z.string().trim().min(1).max(240),
 });
 
-const draftTopicSchema = z.object({
+const draftCourseSchema = z.object({
   title: z.string().trim().min(1).max(80),
   translation: z.string().trim().min(1).max(80),
-  category: topicCategoryEnum.default("daily_life"),
+  category: courseCategoryEnum.default("daily_life"),
   prompt: z.string().trim().min(2).max(200),
-  lessons: z.array(draftLessonSchema).min(MIN_LESSONS_PER_TOPIC).max(MAX_LESSONS_PER_TOPIC),
+  lessons: z.array(draftLessonSchema).min(MIN_LESSONS_PER_COURSE).max(MAX_LESSONS_PER_COURSE),
 });
 
 const createSchema = z.object({
@@ -70,7 +70,7 @@ const createSchema = z.object({
   /** Sub-topics from /analyze the learner kept selected. */
   parts: z.array(z.string().trim().min(1).max(40)).max(10).default([]),
   /** Optional pre-built draft from the interactive chat builder (`10b`). */
-  draft: draftTopicSchema.optional(),
+  draft: draftCourseSchema.optional(),
 });
 
 const builderTurnSchema = z.object({
@@ -86,9 +86,9 @@ const builderTurnSchema = z.object({
   attachmentIds: attachmentIds.default([]),
 });
 
-const updateTopicSchema = z.object({
+const updateCourseSchema = z.object({
   pinned: z.boolean().optional(),
-  category: topicCategoryEnum.optional(),
+  category: courseCategoryEnum.optional(),
   title: z.string().trim().min(1).max(80).optional(),
 });
 
@@ -110,23 +110,23 @@ export function authorHandleFor(name?: string | null, email?: string | null) {
   return `@${base || "learner"}`;
 }
 
-export async function persistAndWarmTopic(options: {
+export async function persistAndWarmCourse(options: {
   userId: string;
   prompt: string;
-  generated: GeneratedTopic;
+  generated: GeneratedCourse;
   profile: LearnerProfile;
   trimmedMaterial?: string | null;
   sourceKind?: "user" | "system" | "community";
-  sourceTopicId?: string | null;
+  sourceCourseId?: string | null;
   authorHandle?: string | null;
 }) {
-  const topicId = randomUUID();
+  const courseId = randomUUID();
   const trimmedMaterial = options.trimmedMaterial ?? null;
   const row = await db.transaction(async (tx) => {
     const [created] = await tx
-      .insert(topic)
+      .insert(course)
       .values({
-        id: topicId,
+        id: courseId,
         userId: options.userId,
         prompt: options.prompt,
         title: options.generated.title,
@@ -135,17 +135,17 @@ export async function persistAndWarmTopic(options: {
         level: options.profile.level,
         category: options.generated.category ?? "daily_life",
         sourceKind: options.sourceKind ?? "user",
-        sourceTopicId: options.sourceTopicId ?? null,
+        sourceCourseId: options.sourceCourseId ?? null,
         authorHandle: options.authorHandle ?? null,
         material: trimmedMaterial,
       })
       .returning();
     const lessons = await tx
-      .insert(topicLesson)
+      .insert(courseLesson)
       .values(
         options.generated.lessons.map((lesson, index) => ({
           id: randomUUID(),
-          topicId,
+          courseId,
           position: index + 1,
           title: lesson.title,
           translation: lesson.translation,
@@ -165,7 +165,7 @@ export async function persistAndWarmTopic(options: {
       try {
         const curriculum = await generateLessonCurriculum(
           {
-            topicTitle: row.title,
+            courseTitle: row.title,
             lessonTitle: lesson.title,
             lessonTranslation: lesson.translation,
             objective: lesson.objective,
@@ -176,9 +176,9 @@ export async function persistAndWarmTopic(options: {
           options.profile,
         );
         await db
-          .update(topicLesson)
+          .update(courseLesson)
           .set({ curriculum, curriculumLanguage: explainCode })
-          .where(eq(topicLesson.id, lesson.id));
+          .where(eq(courseLesson.id, lesson.id));
       } catch (err) {
         console.warn(`Background curriculum pre-warm skipped for lesson ${lesson.id}:`, err);
       }
@@ -193,12 +193,12 @@ const analyzeSchema = z.object({
   attachmentIds: attachmentIds.min(1),
 });
 
-async function loadTopic(userId: string, id: string) {
-  const row = await db.query.topic.findFirst({
-    where: and(eq(topic.id, id), eq(topic.userId, userId)),
+async function loadCourse(userId: string, id: string) {
+  const row = await db.query.course.findFirst({
+    where: and(eq(course.id, id), eq(course.userId, userId)),
     with: { lessons: true },
   });
-  if (!row) throw new HTTPException(404, { message: "Topic not found" });
+  if (!row) throw new HTTPException(404, { message: "Course not found" });
   return row;
 }
 
@@ -213,16 +213,16 @@ function normalizeSearch(s: string) {
 const aiLimit = rateLimit({ windowMs: 60_000, max: 15 });
 const reportLimit = rateLimit({ windowMs: 3600_000, max: 10 });
 
-export const topicRoutes = new Hono<AuthEnv>()
+export const courseRoutes = new Hono<AuthEnv>()
   .use(requireAuth)
   /** Personal library: returns only the user's own + saved topics, pinned first. */
   .get("/", async (c) => {
     const userId = c.get("user").id;
     const { targetLanguage } = await getProfile(userId);
-    const rows = await db.query.topic.findMany({
-      where: and(eq(topic.userId, userId), eq(topic.language, targetLanguage)),
+    const rows = await db.query.course.findMany({
+      where: and(eq(course.userId, userId), eq(course.language, targetLanguage)),
       with: { lessons: true },
-      orderBy: [desc(topic.updatedAt)],
+      orderBy: [desc(course.updatedAt)],
     });
     const sorted = [...rows].sort((a, b) => {
       if (a.pinnedAt && b.pinnedAt) return b.pinnedAt.getTime() - a.pinnedAt.getTime();
@@ -230,7 +230,7 @@ export const topicRoutes = new Hono<AuthEnv>()
       if (b.pinnedAt) return 1;
       return b.updatedAt.getTime() - a.updatedAt.getTime();
     });
-    return c.json({ topics: sorted.map((row) => serializeTopicSummary(row, row.lessons)) });
+    return c.json({ courses: sorted.map((row) => serializeCourseSummary(row, row.lessons)) });
   })
   /** Dedicated Explore view (`08` / `12`): Zuno Official + Public Community topics by category & search query. */
   .get("/discover", async (c) => {
@@ -242,22 +242,22 @@ export const topicRoutes = new Hono<AuthEnv>()
     const q = normalizeSearch(rawQ);
 
     const [publicRows, myRows] = await Promise.all([
-      db.query.topic.findMany({
-        where: and(eq(topic.language, targetLanguage), eq(topic.visibility, "public")),
+      db.query.course.findMany({
+        where: and(eq(course.language, targetLanguage), eq(course.visibility, "public")),
         with: { lessons: true },
-        orderBy: [desc(topic.learnersCount), desc(topic.publishedAt), desc(topic.updatedAt)],
+        orderBy: [desc(course.learnersCount), desc(course.publishedAt), desc(course.updatedAt)],
         limit: 50,
       }),
-      db.query.topic.findMany({
-        where: and(eq(topic.userId, userId), eq(topic.language, targetLanguage)),
-        columns: { id: true, sourceTopicId: true },
+      db.query.course.findMany({
+        where: and(eq(course.userId, userId), eq(course.language, targetLanguage)),
+        columns: { id: true, sourceCourseId: true },
       }),
     ]);
 
-    const savedSourceIds = new Set(myRows.map((r) => r.sourceTopicId).filter(Boolean) as string[]);
-    const myTopicIds = new Set(myRows.map((r) => r.id));
+    const savedSourceIds = new Set(myRows.map((r) => r.sourceCourseId).filter(Boolean) as string[]);
+    const myCourseIds = new Set(myRows.map((r) => r.id));
 
-    const seeds = seedTopicsForLanguage(targetLanguage).map((seed) => ({
+    const seeds = seedCoursesForLanguage(targetLanguage).map((seed) => ({
       id: seed.id,
       title: seed.generated.title,
       translation: seed.generated.translation,
@@ -268,7 +268,7 @@ export const topicRoutes = new Hono<AuthEnv>()
       level: seed.level,
       learnersCount: seed.learnersCount,
       totalLessons: seed.generated.lessons.length,
-      shareUrl: `${publicBaseUrl()}/t/${seed.id}`,
+      shareUrl: `${publicBaseUrl()}/c/${seed.id}`,
       alreadySaved: savedSourceIds.has(seed.id),
       lessons: seed.generated.lessons.map((l, idx) => ({
         position: idx + 1,
@@ -291,8 +291,8 @@ export const topicRoutes = new Hono<AuthEnv>()
         level: row.level || level,
         learnersCount: row.learnersCount ?? 0,
         totalLessons: ordered.length,
-        shareUrl: topicShareUrlOf(row),
-        alreadySaved: myTopicIds.has(row.id) || savedSourceIds.has(row.id),
+        shareUrl: courseShareUrlOf(row),
+        alreadySaved: myCourseIds.has(row.id) || savedSourceIds.has(row.id),
         lessons: ordered.map((l, idx) => ({
           position: l.position,
           title: l.title,
@@ -324,13 +324,13 @@ export const topicRoutes = new Hono<AuthEnv>()
     const idOrToken = c.req.param("idOrToken");
     const { level } = await getProfile(userId);
 
-    const seed = findSeedTopic(idOrToken);
+    const seed = findSeedCourse(idOrToken);
     if (seed) {
-      const existing = await db.query.topic.findFirst({
-        where: and(eq(topic.userId, userId), eq(topic.sourceTopicId, seed.id)),
+      const existing = await db.query.course.findFirst({
+        where: and(eq(course.userId, userId), eq(course.sourceCourseId, seed.id)),
       });
       return c.json({
-        topic: {
+        course: {
           id: seed.id,
           title: seed.generated.title,
           translation: seed.generated.translation,
@@ -341,9 +341,9 @@ export const topicRoutes = new Hono<AuthEnv>()
           level: seed.level,
           learnersCount: seed.learnersCount,
           totalLessons: seed.generated.lessons.length,
-          shareUrl: `${publicBaseUrl()}/t/${seed.id}`,
+          shareUrl: `${publicBaseUrl()}/c/${seed.id}`,
           alreadySaved: Boolean(existing),
-          savedTopicId: existing?.id ?? null,
+          savedCourseId: existing?.id ?? null,
           lessons: seed.generated.lessons.map((l, idx) => ({
             position: idx + 1,
             title: l.title,
@@ -356,25 +356,25 @@ export const topicRoutes = new Hono<AuthEnv>()
     }
 
     const row =
-      (await db.query.topic.findFirst({
-        where: and(eq(topic.id, idOrToken), eq(topic.visibility, "public")),
+      (await db.query.course.findFirst({
+        where: and(eq(course.id, idOrToken), eq(course.visibility, "public")),
         with: { lessons: true },
       })) ??
-      (await db.query.topic.findFirst({
-        where: and(eq(topic.shareToken, idOrToken), eq(topic.visibility, "public")),
+      (await db.query.course.findFirst({
+        where: and(eq(course.shareToken, idOrToken), eq(course.visibility, "public")),
         with: { lessons: true },
       }));
 
-    if (!row) throw new HTTPException(404, { message: "Topic not found or private" });
+    if (!row) throw new HTTPException(404, { message: "Course not found or private" });
     const existing =
       row.userId === userId
         ? row
-        : await db.query.topic.findFirst({
-            where: and(eq(topic.userId, userId), eq(topic.sourceTopicId, row.id)),
+        : await db.query.course.findFirst({
+            where: and(eq(course.userId, userId), eq(course.sourceCourseId, row.id)),
           });
     const ordered = [...row.lessons].sort((a, b) => a.position - b.position);
     return c.json({
-      topic: {
+      course: {
         id: row.id,
         title: row.title,
         translation: row.translation,
@@ -385,9 +385,9 @@ export const topicRoutes = new Hono<AuthEnv>()
         level: row.level || level,
         learnersCount: row.learnersCount ?? 0,
         totalLessons: ordered.length,
-        shareUrl: topicShareUrlOf(row),
+        shareUrl: courseShareUrlOf(row),
         alreadySaved: Boolean(existing),
-        savedTopicId: existing?.id ?? null,
+        savedCourseId: existing?.id ?? null,
         lessons: ordered.map((l, idx) => ({
           position: l.position,
           title: l.title,
@@ -403,20 +403,20 @@ export const topicRoutes = new Hono<AuthEnv>()
     const userId = c.get("user").id;
     const body = await parseBody(c, builderTurnSchema);
     const profile = await getProfile(userId);
-    const material = await materialForTopic(userId, body.attachmentIds);
+    const material = await materialForCourse(userId, body.attachmentIds);
     const notes = material.length ? materialNotes(material, 16_000) : null;
     const contextNote =
       material.length > 0
         ? `Read ${material[material.length - 1].fileName} · ${Math.max(2, material[material.length - 1].digest?.items.length || 3)} themes found`
         : null;
-    const result = await generateTopicBuilderTurn({ turns: body.turns, materialNotes: notes }, profile);
+    const result = await generateCourseBuilderTurn({ turns: body.turns, materialNotes: notes }, profile);
     return c.json({ ...result, contextNote });
   })
   /** "Found in your material": sub-topics the learner can include or skip before creating the topic. */
   .post("/analyze", aiLimit, async (c) => {
     const userId = c.get("user").id;
     const body = await parseBody(c, analyzeSchema);
-    const material = await materialForTopic(userId, body.attachmentIds);
+    const material = await materialForCourse(userId, body.attachmentIds);
     const parts = await analyzeMaterial(materialNotes(material), body.prompt, await getProfile(userId));
     return c.json({ parts });
   })
@@ -426,12 +426,12 @@ export const topicRoutes = new Hono<AuthEnv>()
     const { prompt, recommendationId, attachmentIds, parts, draft } = await parseBody(c, createSchema);
     const profile = await getProfile(userId);
     const matchedRec = recommendationId
-      ? profile.recommendedTopics.find((r) => r.id === recommendationId)
+      ? profile.recommendedCourses.find((r) => r.id === recommendationId)
       : undefined;
-    const material = await materialForTopic(userId, attachmentIds);
+    const material = await materialForCourse(userId, attachmentIds);
     const notes = material.length ? materialNotes(material) : null;
 
-    let generated: GeneratedTopic;
+    let generated: GeneratedCourse;
     if (draft) {
       generated = {
         title: draft.title,
@@ -440,7 +440,7 @@ export const topicRoutes = new Hono<AuthEnv>()
         lessons: draft.lessons,
       };
     } else {
-      const rawGenerated = await generateTopic(
+      const rawGenerated = await generateCourse(
         matchedRec ? `${matchedRec.title} (${matchedRec.translation}): ${matchedRec.prompt}` : prompt,
         profile,
         notes ? { notes, focus: parts } : undefined,
@@ -451,7 +451,7 @@ export const topicRoutes = new Hono<AuthEnv>()
     }
 
     const trimmedMaterial = notes ? materialNotes(material, 12_000) : null;
-    const row = await persistAndWarmTopic({
+    const row = await persistAndWarmCourse({
       userId,
       prompt: matchedRec?.prompt ?? draft?.prompt ?? prompt,
       generated,
@@ -464,12 +464,12 @@ export const topicRoutes = new Hono<AuthEnv>()
 
     if (matchedRec) {
       await updateProfile(userId, {
-        recommendedTopics: profile.recommendedTopics.filter((r) => r.id !== matchedRec.id),
+        recommendedCourses: profile.recommendedCourses.filter((r) => r.id !== matchedRec.id),
       });
     }
 
     const lang = resolveRequestLang(c, profile.nativeLanguage);
-    return c.json({ topic: serializeTopicDetail(row, row.lessons, [], lang) }, 201);
+    return c.json({ course: serializeCourseDetail(row, row.lessons, [], lang) }, 201);
   })
   /** Saves / forks a Zuno Official or Community topic into the user's personal library (`+ Add to my Topics`). */
   .post("/:id/save", aiLimit, async (c) => {
@@ -479,45 +479,45 @@ export const topicRoutes = new Hono<AuthEnv>()
     const lang = resolveRequestLang(c, profile.nativeLanguage);
 
     // Idempotent if already owned or saved
-    const alreadyOwned = await db.query.topic.findFirst({
-      where: and(eq(topic.id, sourceId), eq(topic.userId, userId)),
+    const alreadyOwned = await db.query.course.findFirst({
+      where: and(eq(course.id, sourceId), eq(course.userId, userId)),
       with: { lessons: true },
     });
-    if (alreadyOwned) return c.json({ topic: serializeTopicDetail(alreadyOwned, alreadyOwned.lessons, [], lang) });
+    if (alreadyOwned) return c.json({ course: serializeCourseDetail(alreadyOwned, alreadyOwned.lessons, [], lang) });
 
-    const alreadySaved = await db.query.topic.findFirst({
-      where: and(eq(topic.userId, userId), eq(topic.sourceTopicId, sourceId)),
+    const alreadySaved = await db.query.course.findFirst({
+      where: and(eq(course.userId, userId), eq(course.sourceCourseId, sourceId)),
       with: { lessons: true },
     });
-    if (alreadySaved) return c.json({ topic: serializeTopicDetail(alreadySaved, alreadySaved.lessons, [], lang) });
+    if (alreadySaved) return c.json({ course: serializeCourseDetail(alreadySaved, alreadySaved.lessons, [], lang) });
 
-    const seed = findSeedTopic(sourceId);
+    const seed = findSeedCourse(sourceId);
     if (seed) {
-      const saved = await persistAndWarmTopic({
+      const saved = await persistAndWarmCourse({
         userId,
         prompt: seed.prompt,
         generated: seed.generated,
         profile: { ...profile, targetLanguage: seed.language as LearnerProfile["targetLanguage"] },
         sourceKind: seed.sourceKind,
-        sourceTopicId: seed.id,
+        sourceCourseId: seed.id,
         authorHandle: seed.authorHandle,
       });
-      return c.json({ topic: serializeTopicDetail(saved, saved.lessons, [], lang) }, 201);
+      return c.json({ course: serializeCourseDetail(saved, saved.lessons, [], lang) }, 201);
     }
 
-    const source = await db.query.topic.findFirst({
-      where: and(eq(topic.id, sourceId), eq(topic.visibility, "public")),
+    const source = await db.query.course.findFirst({
+      where: and(eq(course.id, sourceId), eq(course.visibility, "public")),
       with: { lessons: true },
     });
-    if (!source) throw new HTTPException(404, { message: "Topic is no longer available" });
+    if (!source) throw new HTTPException(404, { message: "Course is no longer available" });
 
     const ordered = [...source.lessons].sort((a, b) => a.position - b.position);
-    const topicId = randomUUID();
+    const courseId = randomUUID();
     const cloned = await db.transaction(async (tx) => {
       const [created] = await tx
-        .insert(topic)
+        .insert(course)
         .values({
-          id: topicId,
+          id: courseId,
           userId,
           prompt: source.prompt,
           title: source.title,
@@ -527,7 +527,7 @@ export const topicRoutes = new Hono<AuthEnv>()
           category: source.category,
           visibility: "private",
           sourceKind: source.sourceKind === "system" ? "system" : "community",
-          sourceTopicId: source.id,
+          sourceCourseId: source.id,
           authorHandle: source.authorHandle ?? "@learner",
           // Never copy private raw material attachments — only generated lesson curriculum
           material: null,
@@ -536,13 +536,13 @@ export const topicRoutes = new Hono<AuthEnv>()
       const sameLevel = (source.level || "B1") === profile.level;
       const explainCode = resolveExplanationLanguage(profile);
       const lessons = await tx
-        .insert(topicLesson)
+        .insert(courseLesson)
         .values(
           ordered.map((l) => {
             const canReuseCurriculum = sameLevel && l.curriculum && l.curriculumLanguage === explainCode;
             return {
               id: randomUUID(),
-              topicId,
+              courseId,
               position: l.position,
               title: l.title,
               translation: l.translation,
@@ -554,73 +554,73 @@ export const topicRoutes = new Hono<AuthEnv>()
         )
         .returning();
       await tx
-        .update(topic)
-        .set({ learnersCount: sql`${topic.learnersCount} + 1` })
-        .where(eq(topic.id, source.id));
+        .update(course)
+        .set({ learnersCount: sql`${course.learnersCount} + 1` })
+        .where(eq(course.id, source.id));
       return { ...created, lessons };
     });
 
-    return c.json({ topic: serializeTopicDetail(cloned, cloned.lessons, [], lang) }, 201);
+    return c.json({ course: serializeCourseDetail(cloned, cloned.lessons, [], lang) }, 201);
   })
   .get("/:id", async (c) => {
     const userId = c.get("user").id;
-    const [row, profile] = await Promise.all([loadTopic(userId, c.req.param("id")), getProfile(userId)]);
+    const [row, profile] = await Promise.all([loadCourse(userId, c.req.param("id")), getProfile(userId)]);
     const lang = resolveRequestLang(c, profile.nativeLanguage);
     const checkpoints = await db
       .select()
       .from(lessonSessionCheckpoint)
-      .where(and(eq(lessonSessionCheckpoint.userId, userId), eq(lessonSessionCheckpoint.topicId, row.id)));
-    return c.json({ topic: serializeTopicDetail(row, row.lessons, checkpoints, lang) });
+      .where(and(eq(lessonSessionCheckpoint.userId, userId), eq(lessonSessionCheckpoint.courseId, row.id)));
+    return c.json({ course: serializeCourseDetail(row, row.lessons, checkpoints, lang) });
   })
   /** Pin / unpin, rename, or update category. */
   .patch("/:id", async (c) => {
     const userId = c.get("user").id;
-    const [row, profile] = await Promise.all([loadTopic(userId, c.req.param("id")), getProfile(userId)]);
+    const [row, profile] = await Promise.all([loadCourse(userId, c.req.param("id")), getProfile(userId)]);
     const lang = resolveRequestLang(c, profile.nativeLanguage);
-    const body = await parseBody(c, updateTopicSchema);
+    const body = await parseBody(c, updateCourseSchema);
     const [updated] = await db
-      .update(topic)
+      .update(course)
       .set({
         ...(body.pinned !== undefined && { pinnedAt: body.pinned ? new Date() : null }),
         ...(body.category !== undefined && { category: body.category }),
         ...(body.title !== undefined && { title: body.title }),
       })
-      .where(eq(topic.id, row.id))
+      .where(eq(course.id, row.id))
       .returning();
     const checkpoints = await db
       .select()
       .from(lessonSessionCheckpoint)
-      .where(and(eq(lessonSessionCheckpoint.userId, userId), eq(lessonSessionCheckpoint.topicId, row.id)));
-    return c.json({ topic: serializeTopicDetail(updated, row.lessons, checkpoints, lang) });
+      .where(and(eq(lessonSessionCheckpoint.userId, userId), eq(lessonSessionCheckpoint.courseId, row.id)));
+    return c.json({ course: serializeCourseDetail(updated, row.lessons, checkpoints, lang) });
   })
   /** Topic settings (`10c` / `11`): Only me vs Public to community. */
   .put("/:id/share", async (c) => {
     const currentUser = c.get("user");
-    const [row, profile] = await Promise.all([loadTopic(currentUser.id, c.req.param("id")), getProfile(currentUser.id)]);
+    const [row, profile] = await Promise.all([loadCourse(currentUser.id, c.req.param("id")), getProfile(currentUser.id)]);
     const lang = resolveRequestLang(c, profile.nativeLanguage);
     if (row.sourceKind !== "user") {
-      throw new HTTPException(403, { message: "Only topics you created can change visibility." });
+      throw new HTTPException(403, { message: "Only courses you created can change visibility." });
     }
     const { visibility } = await parseBody(c, shareSchema);
     const [updated] = await db
-      .update(topic)
+      .update(course)
       .set({
         visibility,
         ...(visibility === "public" && !row.shareToken && { shareToken: randomBytes(12).toString("base64url") }),
         ...(visibility === "public" && !row.publishedAt && { publishedAt: new Date() }),
         ...(!row.authorHandle && { authorHandle: authorHandleFor(currentUser.name, currentUser.email) }),
       })
-      .where(eq(topic.id, row.id))
+      .where(eq(course.id, row.id))
       .returning();
     const checkpoints = await db
       .select()
       .from(lessonSessionCheckpoint)
-      .where(and(eq(lessonSessionCheckpoint.userId, currentUser.id), eq(lessonSessionCheckpoint.topicId, row.id)));
+      .where(and(eq(lessonSessionCheckpoint.userId, currentUser.id), eq(lessonSessionCheckpoint.courseId, row.id)));
     return c.json({
       visibility: updated.visibility,
-      shareUrl: topicShareUrlOf(updated),
+      shareUrl: courseShareUrlOf(updated),
       learnersCount: updated.learnersCount,
-      topic: serializeTopicDetail(updated, row.lessons, checkpoints, lang),
+      course: serializeCourseDetail(updated, row.lessons, checkpoints, lang),
     });
   })
   /** Report a saved or discovered community topic (`14`). */
@@ -632,7 +632,7 @@ export const topicRoutes = new Hono<AuthEnv>()
     await db.insert(communityReport).values({
       id,
       userId: current.id,
-      targetKind: "topic",
+      targetKind: "course",
       targetId,
       reason: body.reason,
       details: body.details || null,
@@ -641,8 +641,8 @@ export const topicRoutes = new Hono<AuthEnv>()
     if (to) {
       sendEmail({
         to,
-        subject: `Community topic report: ${body.reason}`,
-        heading: `Report on topic ${targetId}`,
+        subject: `Community course report: ${body.reason}`,
+        heading: `Report on course ${targetId}`,
         paragraphs: [
           `Reason: ${body.reason}`,
           `Details: ${body.details || "(none)"}`,
@@ -654,36 +654,36 @@ export const topicRoutes = new Hono<AuthEnv>()
     return c.json({ id }, 201);
   })
   .delete("/:id", async (c) => {
-    const row = await loadTopic(c.get("user").id, c.req.param("id"));
-    const removeFiles = await collectConversationFiles(await conversationIdsWhere(eq(conversation.topicId, row.id)));
-    const removeMaterial = await collectTopicFiles(row.id);
-    await db.delete(topic).where(eq(topic.id, row.id));
+    const row = await loadCourse(c.get("user").id, c.req.param("id"));
+    const removeFiles = await collectConversationFiles(await conversationIdsWhere(eq(conversation.courseId, row.id)));
+    const removeMaterial = await collectCourseFiles(row.id);
+    await db.delete(course).where(eq(course.id, row.id));
     await Promise.all([removeFiles(), removeMaterial()]);
     return c.body(null, 204);
   })
   .post("/:id/reset", async (c) => {
-    const row = await loadTopic(c.get("user").id, c.req.param("id"));
-    const removeFiles = await collectConversationFiles(await conversationIdsWhere(eq(conversation.topicId, row.id)));
+    const row = await loadCourse(c.get("user").id, c.req.param("id"));
+    const removeFiles = await collectConversationFiles(await conversationIdsWhere(eq(conversation.courseId, row.id)));
     const lessonIds = row.lessons.map((l) => l.id);
     await db.transaction(async (tx) => {
-      await tx.update(topicLesson).set({ completedAt: null }).where(eq(topicLesson.topicId, row.id));
+      await tx.update(courseLesson).set({ completedAt: null }).where(eq(courseLesson.courseId, row.id));
       if (lessonIds.length > 0) {
         for (const lid of lessonIds) {
           await tx.delete(lessonEvaluation).where(eq(lessonEvaluation.lessonId, lid));
           await tx.delete(lessonSessionCheckpoint).where(eq(lessonSessionCheckpoint.lessonId, lid));
         }
       }
-      await tx.delete(conversation).where(eq(conversation.topicId, row.id));
+      await tx.delete(conversation).where(eq(conversation.courseId, row.id));
     });
     await removeFiles();
-    const [fresh, profile] = await Promise.all([loadTopic(row.userId, row.id), getProfile(row.userId)]);
+    const [fresh, profile] = await Promise.all([loadCourse(row.userId, row.id), getProfile(row.userId)]);
     const lang = resolveRequestLang(c, profile.nativeLanguage);
-    return c.json({ topic: serializeTopicDetail(fresh, fresh.lessons, [], lang) });
+    return c.json({ course: serializeCourseDetail(fresh, fresh.lessons, [], lang) });
   })
   /** Opens the lesson's conversation, creating it (with the tutor's opening line) on first visit. */
   .post("/:id/lessons/:lessonId/start", aiLimit, async (c) => {
     const userId = c.get("user").id;
-    const row = await loadTopic(userId, c.req.param("id"));
+    const row = await loadCourse(userId, c.req.param("id"));
     const lesson = row.lessons.find((item) => item.id === c.req.param("lessonId"));
     if (!lesson) throw new HTTPException(404, { message: "Lesson not found" });
 
@@ -694,7 +694,7 @@ export const topicRoutes = new Hono<AuthEnv>()
     if (!thread) {
       const profile = await getProfile(userId);
       thread = await createConversation(
-        { userId, kind: "lesson", title: lesson.title, language: row.language, topicId: row.id, lessonId: lesson.id },
+        { userId, kind: "lesson", title: lesson.title, language: row.language, courseId: row.id, lessonId: lesson.id },
         profile,
         { withOpening: true },
       );
@@ -703,16 +703,16 @@ export const topicRoutes = new Hono<AuthEnv>()
     return c.json({ conversation: serializeConversation(thread), messages: await serializeMessages(messages) });
   })
   .post("/:id/lessons/:lessonId/complete", async (c) => {
-    const row = await loadTopic(c.get("user").id, c.req.param("id"));
+    const row = await loadCourse(c.get("user").id, c.req.param("id"));
     const lessonId = c.req.param("lessonId");
     if (!row.lessons.some((item) => item.id === lessonId)) throw new HTTPException(404, { message: "Lesson not found" });
     await db
-      .update(topicLesson)
+      .update(courseLesson)
       .set({ completedAt: new Date() })
-      .where(and(eq(topicLesson.id, lessonId), eq(topicLesson.topicId, row.id), isNull(topicLesson.completedAt)));
-    await db.update(topic).set({ updatedAt: new Date() }).where(eq(topic.id, row.id));
-    await checkTopicCompleted(row.id);
-    const [fresh, profile] = await Promise.all([loadTopic(row.userId, row.id), getProfile(row.userId)]);
+      .where(and(eq(courseLesson.id, lessonId), eq(courseLesson.courseId, row.id), isNull(courseLesson.completedAt)));
+    await db.update(course).set({ updatedAt: new Date() }).where(eq(course.id, row.id));
+    await checkCourseCompleted(row.id);
+    const [fresh, profile] = await Promise.all([loadCourse(row.userId, row.id), getProfile(row.userId)]);
     const lang = resolveRequestLang(c, profile.nativeLanguage);
-    return c.json({ topic: serializeTopicDetail(fresh, fresh.lessons, [], lang) });
+    return c.json({ course: serializeCourseDetail(fresh, fresh.lessons, [], lang) });
   });

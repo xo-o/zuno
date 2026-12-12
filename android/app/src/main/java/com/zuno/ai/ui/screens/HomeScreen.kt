@@ -152,7 +152,7 @@ fun HomeScreen(
     onAvatarClick: () -> Unit,
     onNotificationsClick: () -> Unit = onAvatarClick,
     onDailyGoalContinue: () -> Unit,
-    onOpenTopics: () -> Unit,
+    onOpenCourses: () -> Unit,
     onOpenChats: () -> Unit,
     onOpenPartners: () -> Unit = onOpenChats,
     onOpenLiveRooms: () -> Unit = onOpenChats,
@@ -244,7 +244,7 @@ fun HomeScreen(
                     closeAndRun {
                         when (destination) {
                             DrawerDestination.FreeTalk -> Unit
-                            DrawerDestination.Topics -> onOpenTopics()
+                            DrawerDestination.Courses -> onOpenCourses()
                             DrawerDestination.Roleplays -> onOpenRoleplays()
                             DrawerDestination.Vocabulary -> onOpenVocabulary()
                             DrawerDestination.Scheduled -> onOpenScheduled()
@@ -461,7 +461,7 @@ private fun HomeScreenActivePreview() {
             onStreakClick = {},
             onAvatarClick = {},
             onDailyGoalContinue = {},
-            onOpenTopics = {},
+            onOpenCourses = {},
             onOpenChats = {},
             onOpenRoleplays = {},
             onOpenScheduled = {},

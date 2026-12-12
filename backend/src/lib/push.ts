@@ -12,7 +12,7 @@ export type PushMessage = {
   type: PushType;
   title: string;
   body: string;
-  /** Deep-link extras: conversationId, scheduleId, topicId, peerConversationId, partnerId, callId, messageId… */
+  /** Deep-link extras: conversationId, scheduleId, courseId, peerConversationId, partnerId, callId, messageId… */
   data?: Record<string, string | undefined>;
 };
 

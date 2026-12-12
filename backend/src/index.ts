@@ -11,9 +11,9 @@ import { makeSignature } from "better-auth/crypto";
 import { describeAttachment, startAttachmentJobs } from "./lib/attachments.js";
 import { auth } from "./lib/auth.js";
 import { and, eq } from "drizzle-orm";
-import { conversation, roleplay, topic } from "./db/app-schema.js";
+import { conversation, roleplay, course } from "./db/app-schema.js";
 import { db, ensureRuntimeSchema } from "./db/index.js";
-import { findSeedRoleplay, findSeedTopic } from "./lib/community-seeds.js";
+import { findSeedRoleplay, findSeedCourse } from "./lib/community-seeds.js";
 import { contextFor, findConversation, listMessages } from "./lib/conversations.js";
 import { GeminiError } from "./lib/gemini.js";
 import { startJobRunner } from "./lib/jobs.js";
@@ -26,7 +26,7 @@ import {
   renderNotFoundPage,
   renderRoleplaySharePage,
   renderSharePage,
-  renderTopicSharePage,
+  renderCourseSharePage,
 } from "./lib/share-page.js";
 import { completeFlow, consumeFlow, getFlow } from "./lib/magic-link-flows.js";
 import { renderVerifyLandingPage, renderVerifyResultPage } from "./lib/verify-page.js";
@@ -50,7 +50,7 @@ import { liveRoomRoutes } from "./routes/liveRooms.js";
 import { profileRoutes } from "./routes/profile.js";
 import { ensureRoleplayGoals, roleplayRoutes } from "./routes/roleplays.js";
 import { scheduleRoutes } from "./routes/schedules.js";
-import { topicRoutes } from "./routes/topics.js";
+import { courseRoutes } from "./routes/courses.js";
 import { ttsRoutes } from "./routes/tts.js";
 import { vocabularyRoutes } from "./routes/vocabulary.js";
 
@@ -128,7 +128,7 @@ app.all("/api/auth/*", (c) => {
 
 // 2. App API (protected by session / bearer token)
 app.route("/api/me", profileRoutes);
-app.route("/api/topics", topicRoutes);
+app.route("/api/courses", courseRoutes);
 app.route("/api/lessons", lessonRoutes);
 app.route("/api/internal/agent", internalAgentLessonRoutes);
 app.route("/api/tts", ttsRoutes);
@@ -191,36 +191,36 @@ app.get("/s/:token", async (c) => {
 });
 
 /** Public preview page for a shared or official Topic (`/t/:token`). */
-app.get("/t/:token", async (c) => {
+app.get("/c/:token", async (c) => {
   const token = c.req.param("token");
   c.header("Cache-Control", "no-store");
-  const seed = findSeedTopic(token);
+  const seed = findSeedCourse(token);
   if (seed) {
     return c.html(
-      renderTopicSharePage({
+      renderCourseSharePage({
         title: seed.generated.title,
         translation: seed.generated.translation,
         language: seed.language,
         authorHandle: seed.authorHandle,
         lessons: seed.generated.lessons.map((l, idx) => ({ position: idx + 1, ...l })),
-        url: `${publicBaseUrl()}/t/${seed.id}`,
-        appDeepLink: `zuno://topic-preview/${seed.id}`,
+        url: `${publicBaseUrl()}/c/${seed.id}`,
+        appDeepLink: `zuno://course-preview/${seed.id}`,
       }),
     );
   }
   const row =
-    (await db.query.topic.findFirst({
-      where: and(eq(topic.shareToken, token), eq(topic.visibility, "public")),
+    (await db.query.course.findFirst({
+      where: and(eq(course.shareToken, token), eq(course.visibility, "public")),
       with: { lessons: true },
     })) ??
-    (await db.query.topic.findFirst({
-      where: and(eq(topic.id, token), eq(topic.visibility, "public")),
+    (await db.query.course.findFirst({
+      where: and(eq(course.id, token), eq(course.visibility, "public")),
       with: { lessons: true },
     }));
   if (!row) return c.html(renderNotFoundPage(), 404);
   const ordered = [...row.lessons].sort((a, b) => a.position - b.position);
   return c.html(
-    renderTopicSharePage({
+    renderCourseSharePage({
       title: row.title,
       translation: row.translation,
       language: row.language,
@@ -231,8 +231,8 @@ app.get("/t/:token", async (c) => {
         translation: l.translation,
         objective: l.objective,
       })),
-      url: `${publicBaseUrl()}/t/${row.shareToken ?? row.id}`,
-      appDeepLink: `zuno://topic-preview/${row.shareToken ?? row.id}`,
+      url: `${publicBaseUrl()}/c/${row.shareToken ?? row.id}`,
+      appDeepLink: `zuno://course-preview/${row.shareToken ?? row.id}`,
     }),
   );
 });

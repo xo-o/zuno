@@ -98,7 +98,7 @@ export function renderMessagePage(heading: string, body: string) {
 <body><div><h1>${escapeHtml(heading)}</h1><p>${escapeHtml(body)}</p></div></body></html>`;
 }
 
-export function renderTopicSharePage(options: {
+export function renderCourseSharePage(options: {
   title: string;
   translation: string;
   language: string;
@@ -119,8 +119,8 @@ export function renderTopicSharePage(options: {
     .join("\n");
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} · Zuno Topic</title>
-<meta name="description" content="${translation} · ${options.lessons.length}-lesson ${lang} topic on Zuno">
+<title>${title} · Zuno Course</title>
+<meta name="description" content="${translation} · ${options.lessons.length}-lesson ${lang} course on Zuno">
 <meta property="og:title" content="${title}"><meta property="og:description" content="${translation}"><meta property="og:url" content="${escapeHtml(options.url)}">
 <style>
   *{box-sizing:border-box}body{margin:0;background:#121212;color:rgba(255,255,255,.92);font-family:-apple-system,BlinkMacSystemFont,sans-serif}

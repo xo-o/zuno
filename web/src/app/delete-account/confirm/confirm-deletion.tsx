@@ -146,7 +146,7 @@ function ConfirmForm({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const confirmed = typed.trim() === "DELETE";
-  const { chats, topics, roleplays } = preview.counts;
+  const { chats, courses, roleplays } = preview.counts;
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -185,7 +185,7 @@ function ConfirmForm({
           </h1>
           <p className="text-body break-words text-muted-foreground">
             This permanently deletes the Zuno account for {preview.email} —
-            including {plural(chats, "chat")}, {plural(topics, "topic")},{" "}
+            including {plural(chats, "chat")}, {plural(courses, "course")},{" "}
             {plural(roleplays, "roleplay")} and all uploaded files. This can’t
             be undone.
           </p>

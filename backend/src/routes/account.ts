@@ -84,7 +84,7 @@ export const accountDeletionRoutes = new Hono()
       subject: "Your Zuno account has been deleted",
       heading: "Your account has been deleted",
       paragraphs: [
-        "Your Zuno account and all of its data — chats, topics, roleplays, files and settings — have been deleted.",
+        "Your Zuno account and all of its data — chats, courses, roleplays, files and settings — have been deleted.",
         "Copies in our backups are cleared within 30 days.",
         "If you subscribed to Zuno Pro through Google Play, deleting your account doesn't cancel the subscription. Cancel it in Google Play under Payments & subscriptions.",
       ],

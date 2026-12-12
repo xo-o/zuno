@@ -4,8 +4,8 @@ import {
   lessonEvaluation,
   notificationPrefs,
   peerCallRoom,
-  topic,
-  topicLesson,
+  course,
+  courseLesson,
   userDailyActivity,
   vocabPhrase,
 } from "../db/app-schema.js";
@@ -432,7 +432,7 @@ export async function getProgressOverview(
   const lang = profile.targetLanguage;
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 86_400_000);
 
-  const [allActivity, vocabRows, evalRows, topicLessonRows] = await Promise.all([
+  const [allActivity, vocabRows, evalRows, courseLessonRows] = await Promise.all([
     db
       .select()
       .from(userDailyActivity)
@@ -451,16 +451,16 @@ export async function getProgressOverview(
         createdAt: lessonEvaluation.createdAt,
       })
       .from(lessonEvaluation)
-      .innerJoin(topicLesson, eq(lessonEvaluation.lessonId, topicLesson.id))
-      .innerJoin(topic, eq(topicLesson.topicId, topic.id))
-      .where(and(eq(lessonEvaluation.userId, userId), eq(topic.language, lang), gte(lessonEvaluation.createdAt, thirtyDaysAgo)))
+      .innerJoin(courseLesson, eq(lessonEvaluation.lessonId, courseLesson.id))
+      .innerJoin(course, eq(courseLesson.courseId, course.id))
+      .where(and(eq(lessonEvaluation.userId, userId), eq(course.language, lang), gte(lessonEvaluation.createdAt, thirtyDaysAgo)))
       .orderBy(desc(lessonEvaluation.createdAt))
       .limit(30),
     db
-      .select({ completedAt: topicLesson.completedAt })
-      .from(topicLesson)
-      .innerJoin(topic, eq(topicLesson.topicId, topic.id))
-      .where(and(eq(topic.userId, userId), eq(topic.language, lang))),
+      .select({ completedAt: courseLesson.completedAt })
+      .from(courseLesson)
+      .innerJoin(course, eq(courseLesson.courseId, course.id))
+      .where(and(eq(course.userId, userId), eq(course.language, lang))),
   ]);
 
   // Aggregate per localDate across all languages for streak/heatmap, and per targetLanguage for spoken minutes.
@@ -498,7 +498,7 @@ export async function getProgressOverview(
   const wordsCount = vocabRows.length;
 
   // CEFR progress toward next level: combines completed lessons + spoken minutes (capped at 99% until level check/change).
-  const completedLessonsCount = topicLessonRows.filter((r) => r.completedAt !== null).length;
+  const completedLessonsCount = courseLessonRows.filter((r) => r.completedAt !== null).length;
   const cefrProgressPercent = Math.min(99, Math.round(completedLessonsCount * 8 + totalSpokenMinutes * 0.4));
 
   // Today's real daily goals

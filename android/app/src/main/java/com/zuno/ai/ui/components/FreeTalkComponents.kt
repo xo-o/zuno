@@ -120,7 +120,7 @@ fun PracticeBridgeRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         actions.forEach { action ->
-            val icon = if (action.kind == "topic") R.drawable.zuno_ic_t_book_open else R.drawable.zuno_ic_t_sparkles
+            val icon = if (action.kind == "course") R.drawable.zuno_ic_t_book_open else R.drawable.zuno_ic_t_sparkles
             ZunoChip(
                 label = action.label,
                 leadingIcon = icon,

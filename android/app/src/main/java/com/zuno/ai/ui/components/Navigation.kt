@@ -123,7 +123,7 @@ data class CallAvatarItem(
 )
 
 /**
- * Topic Session & Evaluation Top Bar (`Header V1.7 Cluster` in `11178:1695` & `2677:27395`):
+ * Course Session & Evaluation Top Bar (`Header V1.7 Cluster` in `11178:1695` & `2677:27395`):
  * `←` + left-aligned `title · elapsed` + trailing stage capsule (`Learn 1/4`, `Build 2/4`, `Done 4/4`) + `⋮`.
  */
 @Composable
@@ -211,7 +211,7 @@ fun ZunoTopicSessionTopBar(
 /**
  * Top Bar · Call (`7352:15448`, `2847:15551`, `2704:12814`, `11336:2387`):
  * When [showAvatars] is true (AI Friend / Peer captions ON), shows a centered 24dp avatar stack + `sessionLabel · elapsed`.
- * When [showAvatars] is false (Home Free Talk, Topic Sessions, or captions OFF), shows clean centered `sessionLabel · elapsed`.
+ * When [showAvatars] is false (Home Free Talk, Course Sessions, or captions OFF), shows clean centered `sessionLabel · elapsed`.
  */
 @Composable
 fun ZunoCallTopBar(

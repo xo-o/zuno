@@ -7,7 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class TopicsModelsTest {
+class CoursesModelsTest {
 
     @Test
     fun parseLessonStage_readsActiveRecallBlanksAndRoleplayGoals() {
@@ -240,7 +240,7 @@ class TopicsModelsTest {
               ]
             }
             """.trimIndent(),
-        ).toTopicDetail()
+        ).toCourseDetail()
         assertEquals("Speaking & Writing", detail.modeSummary)
         assertEquals(LessonState.Paused, detail.lessons[0].state)
         assertEquals(3, detail.lessons[0].checkpoint?.stageNumber)

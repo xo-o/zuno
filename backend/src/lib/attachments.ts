@@ -35,7 +35,7 @@ const ORPHAN_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 const LINK_MIME = { video: "video/x-youtube", page: "text/html" } as const;
 
 /** Learning material for a new topic can hold more files than a single message. */
-export const MAX_TOPIC_MATERIAL = 8;
+export const MAX_COURSE_MATERIAL = 8;
 /** How many earlier images are resent as pixels (rather than just their digest) on each turn. */
 const RECENT_IMAGES_RESENT = 2;
 const HISTORY_TEXT_PER_ATTACHMENT = 1500;
@@ -230,7 +230,7 @@ export async function attachmentsForSend(userId: string, ids: string[]) {
         eq(attachment.userId, userId),
         inArray(attachment.id, unique),
         isNull(attachment.messageId),
-        isNull(attachment.topicId),
+        isNull(attachment.courseId),
       ),
     });
     if (rows.length !== unique.length) throw new HTTPException(400, { message: "Some attachments are no longer available." });
@@ -324,7 +324,7 @@ function storedKeys(rows: { key: string }[]) {
 }
 
 export async function deleteAttachment(row: AttachmentRow) {
-  if (row.messageId || row.topicId) throw new HTTPException(409, { message: "Sent attachments can't be removed." });
+  if (row.messageId || row.courseId) throw new HTTPException(409, { message: "Sent attachments can't be removed." });
   await db.delete(attachment).where(eq(attachment.id, row.id));
   await deleteObjects(storedKeys([{ key: row.storageKey }]));
 }
@@ -353,8 +353,8 @@ export async function collectConversationFiles(conversationIds: string[]) {
 }
 
 /** Call before deleting a topic; returns a function that removes its learning material from R2 afterwards. */
-export async function collectTopicFiles(topicId: string) {
-  const rows = await db.select({ key: attachment.storageKey }).from(attachment).where(eq(attachment.topicId, topicId));
+export async function collectCourseFiles(courseId: string) {
+  const rows = await db.select({ key: attachment.storageKey }).from(attachment).where(eq(attachment.courseId, courseId));
   return () => deleteObjects(storedKeys(rows));
 }
 
@@ -362,11 +362,11 @@ export async function collectTopicFiles(topicId: string) {
  * Resolves learning material for a topic: the learner's own attachments, ready to use. Unsent drafts
  * and files already shared in a chat ("Turn into a topic") are both allowed.
  */
-export async function materialForTopic(userId: string, ids: string[]) {
+export async function materialForCourse(userId: string, ids: string[]) {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return [];
-  if (unique.length > MAX_TOPIC_MATERIAL) {
-    throw new HTTPException(400, { message: `You can add up to ${MAX_TOPIC_MATERIAL} files.` });
+  if (unique.length > MAX_COURSE_MATERIAL) {
+    throw new HTTPException(400, { message: `You can add up to ${MAX_COURSE_MATERIAL} files.` });
   }
   const deadline = Date.now() + 20_000;
   for (;;) {
@@ -399,16 +399,16 @@ export function materialNotes(rows: AttachmentRow[], maxChars = 24_000) {
 }
 
 /** Keeps unsent material files with the topic, so they live (and are deleted) with it. */
-export async function bindMaterial(topicId: string, rows: AttachmentRow[]) {
-  const unsent = rows.filter((row) => !row.messageId && !row.topicId).map((row) => row.id);
-  if (unsent.length) await db.update(attachment).set({ topicId }).where(inArray(attachment.id, unsent));
+export async function bindMaterial(courseId: string, rows: AttachmentRow[]) {
+  const unsent = rows.filter((row) => !row.messageId && !row.courseId).map((row) => row.id);
+  if (unsent.length) await db.update(attachment).set({ courseId }).where(inArray(attachment.id, unsent));
 }
 
 async function sweepOrphans() {
   const cutoff = new Date(Date.now() - ORPHAN_TTL_MS);
   const rows = await db
     .delete(attachment)
-    .where(and(isNull(attachment.messageId), isNull(attachment.topicId), lt(attachment.createdAt, cutoff)))
+    .where(and(isNull(attachment.messageId), isNull(attachment.courseId), lt(attachment.createdAt, cutoff)))
     .returning({ key: attachment.storageKey });
   if (rows.length) {
     await deleteObjects(storedKeys(rows));

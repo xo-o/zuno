@@ -2075,7 +2075,7 @@ fun SettingsNotificationsScreen(
                     onClick = { onChange { it.copy(progressMilestones = !it.progressMilestones) } },
                 )
                 ZunoSettingsRow(
-                    title = stringResource(R.string.settings_notif_new_topics),
+                    title = stringResource(R.string.settings_notif_new_courses),
                     icon = R.drawable.zuno_ic_t_book_open,
                     checked = prefs.newContent,
                     showDivider = true,

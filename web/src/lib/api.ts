@@ -63,7 +63,7 @@ export function requestAccountDeletion(email: string) {
 
 export type DeletionPreview = {
   email: string;
-  counts: { chats: number; topics: number; roleplays: number };
+  counts: { chats: number; courses: number; roleplays: number };
 };
 
 export function getDeletionPreview(token: string) {

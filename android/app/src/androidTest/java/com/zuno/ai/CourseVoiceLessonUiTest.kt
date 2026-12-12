@@ -15,8 +15,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.zuno.ai.data.CoachNote
-import com.zuno.ai.data.DiscoverTopicLesson
-import com.zuno.ai.data.DiscoverTopic
+import com.zuno.ai.data.DiscoverCourseLesson
+import com.zuno.ai.data.DiscoverCourse
 import com.zuno.ai.data.LessonCardUi
 import com.zuno.ai.data.LessonEvaluation
 import com.zuno.ai.data.LessonPillUi
@@ -28,13 +28,13 @@ import com.zuno.ai.data.PhraseResult
 import com.zuno.ai.data.PronunciationEvalUi
 import com.zuno.ai.data.RecallPromptUi
 import com.zuno.ai.data.RoleplayGoalUi
-import com.zuno.ai.data.TopicDetail
-import com.zuno.ai.data.TopicLesson
-import com.zuno.ai.data.TopicStatus
-import com.zuno.ai.data.TopicSummary
-import com.zuno.ai.ui.screens.CommunityTopicPreviewScreen
+import com.zuno.ai.data.CourseDetail
+import com.zuno.ai.data.CourseLesson
+import com.zuno.ai.data.CourseStatus
+import com.zuno.ai.data.CourseSummary
+import com.zuno.ai.ui.screens.CommunityCoursePreviewScreen
 import com.zuno.ai.ui.screens.LessonEvaluationScreen
-import com.zuno.ai.ui.screens.TopicScreen
+import com.zuno.ai.ui.screens.CourseScreen
 import com.zuno.ai.ui.screens.VoiceCallStatus
 import com.zuno.ai.ui.screens.VoiceModeScreen
 import com.zuno.ai.ui.theme.ZunoTheme
@@ -49,7 +49,7 @@ import java.io.File
 import java.io.FileOutputStream
 
 @RunWith(AndroidJUnit4::class)
-class TopicVoiceLessonUiTest {
+class CourseVoiceLessonUiTest {
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
@@ -134,7 +134,7 @@ class TopicVoiceLessonUiTest {
 
         val evaluation = LessonEvaluation(
             lessonId = "les-3",
-            topicId = "t-bus",
+            courseId = "t-bus",
             lessonPosition = 3,
             totalLessons = 5,
             lessonTitle = "Elige el autobús adecuado",
@@ -191,7 +191,7 @@ class TopicVoiceLessonUiTest {
                                 onPlaySample = {},
                                 onNextLesson = {},
                                 onPracticeAgain = {},
-                                onBackToTopic = {},
+                                onBackToCourse = {},
                                 onRetryLoad = {},
                                 modifier = Modifier.fillMaxSize(),
                             )
@@ -401,9 +401,9 @@ class TopicVoiceLessonUiTest {
             val hint0 = findNodeByText(root0, hintLabel)
             assertNotNull("Expected 3-action bottom bar Hint button", hint0)
             assertFalse("Hint must be disabled on TeachModel", hint0!!.isEnabled)
-            assertNull("Camera button must be omitted from Topic Session", findNodeByText(root0, "Toggle camera"))
-            assertNull("Speaker button must be omitted from Topic Session", findNodeByText(root0, "Toggle speaker"))
-            assertNull("Manual Keyboard toggle must be omitted from Topic Session", findNodeByText(root0, "Show keyboard"))
+            assertNull("Camera button must be omitted from Course Session", findNodeByText(root0, "Toggle camera"))
+            assertNull("Speaker button must be omitted from Course Session", findNodeByText(root0, "Toggle speaker"))
+            assertNull("Manual Keyboard toggle must be omitted from Course Session", findNodeByText(root0, "Show keyboard"))
             saveScreenshot("03a_teach")
 
             step = "03b_shadow"
@@ -500,30 +500,30 @@ class TopicVoiceLessonUiTest {
     }
 
     @Test
-    fun verifyTopicDetailAndPreviewScreens() {
+    fun verifyCourseDetailAndPreviewScreens() {
         var screen by mutableStateOf("02_topic_detail")
         val lessons = listOf(
-            TopicLesson("l1", 1, "Vocabulario básico", "Basic vocabulary", "Learn core words", LessonState.Done, null),
-            TopicLesson("l2", 2, "Pedir ayuda a locales", "Ask locals for help", "Ask politely", LessonState.Done, null),
-            TopicLesson("l3", 3, "Elige el autobús adecuado", "Pick the right bus", "Confirm route", LessonState.Current, null),
-            TopicLesson("l4", 4, "Nombra tu destino exacto", "Name your destination", "State stop", LessonState.Upcoming, null),
-            TopicLesson("l5", 5, "Saber dónde bajarse", "Know where to get off", "Ask stops", LessonState.Upcoming, null),
+            CourseLesson("l1", 1, "Vocabulario básico", "Basic vocabulary", "Learn core words", LessonState.Done, null),
+            CourseLesson("l2", 2, "Pedir ayuda a locales", "Ask locals for help", "Ask politely", LessonState.Done, null),
+            CourseLesson("l3", 3, "Elige el autobús adecuado", "Pick the right bus", "Confirm route", LessonState.Current, null),
+            CourseLesson("l4", 4, "Nombra tu destino exacto", "Name your destination", "State stop", LessonState.Upcoming, null),
+            CourseLesson("l5", 5, "Saber dónde bajarse", "Know where to get off", "Ask stops", LessonState.Upcoming, null),
         )
-        val detail = TopicDetail(
-            summary = TopicSummary(
+        val detail = CourseDetail(
+            summary = CourseSummary(
                 id = "t1",
                 title = "Encuentra la parada de autobús",
                 translation = "Find the bus stop",
                 completedLessons = 2,
                 totalLessons = 5,
                 progress = 40,
-                status = TopicStatus.InProgress,
+                status = CourseStatus.InProgress,
                 estimatedMinutesLeft = 15,
             ),
             lessons = lessons,
             modeSummary = "Speaking & Writing",
         )
-        val preview = DiscoverTopic(
+        val preview = DiscoverCourse(
             id = "d1",
             title = "Café y tapas en Madrid",
             translation = "Ordering coffee & tapas naturally",
@@ -534,14 +534,14 @@ class TopicVoiceLessonUiTest {
             authorHandle = "@carlos.v",
             learnersCount = 142,
             totalLessons = 5,
-            shareUrl = "https://heyzuno.app/t/cafe-madrid",
+            shareUrl = "https://heyzuno.app/c/cafe-madrid",
             alreadySaved = false,
             lessons = listOf(
-                DiscoverTopicLesson(1, "Pedir un café con leche", "Order coffee", "Order coffee"),
-                DiscoverTopicLesson(2, "Elegir leche y tamaño", "Milk and size", "Milk and size"),
-                DiscoverTopicLesson(3, "Pedir tapas para compartir", "Order tapas", "Order tapas"),
-                DiscoverTopicLesson(4, "Preguntar por ingredientes", "Ask ingredients", "Ask ingredients"),
-                DiscoverTopicLesson(5, "Pedir la cuenta al camarero", "Ask for bill", "Ask for bill"),
+                DiscoverCourseLesson(1, "Pedir un café con leche", "Order coffee", "Order coffee"),
+                DiscoverCourseLesson(2, "Elegir leche y tamaño", "Milk and size", "Milk and size"),
+                DiscoverCourseLesson(3, "Pedir tapas para compartir", "Order tapas", "Order tapas"),
+                DiscoverCourseLesson(4, "Preguntar por ingredientes", "Ask ingredients", "Ask ingredients"),
+                DiscoverCourseLesson(5, "Pedir la cuenta al camarero", "Ask for bill", "Ask for bill"),
             ),
         )
 
@@ -555,8 +555,8 @@ class TopicVoiceLessonUiTest {
                 activity.setContent {
                     ZunoTheme {
                         if (screen == "02_topic_detail") {
-                            TopicScreen(
-                                topic = detail,
+                            CourseScreen(
+                                course = detail,
                                 busy = false,
                                 menu = emptyList(),
                                 onBack = {},
@@ -566,7 +566,7 @@ class TopicVoiceLessonUiTest {
                                 modifier = Modifier.fillMaxSize(),
                             )
                         } else {
-                            CommunityTopicPreviewScreen(
+                            CommunityCoursePreviewScreen(
                                 preview = Loadable(items = preview),
                                 busy = false,
                                 onBack = {},
@@ -587,7 +587,7 @@ class TopicVoiceLessonUiTest {
 
             screen = "09_topic_preview"
             waitForText("Café y tapas en Madrid")
-            waitForText("Add to Topics")
+            waitForText("Add to Courses")
             saveScreenshot("09_topic_preview")
         }
     }

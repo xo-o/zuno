@@ -8,7 +8,7 @@ const COLUMNS = [
     title: "Product",
     links: [
       { label: "Free Talk", href: "/#features" },
-      { label: "Topics", href: "/#features" },
+      { label: "Courses", href: "/#features" },
       { label: "Roleplays", href: "/#features" },
       { label: "Pricing", href: ROUTES.pricing },
     ],

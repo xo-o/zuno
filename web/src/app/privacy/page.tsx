@@ -55,7 +55,7 @@ const PROVIDERS: { name: string; purpose: string; data: string }[] = [
   {
     name: "Google (Gemini)",
     purpose:
-      "Generates tutor replies, corrections, translations and topic lessons",
+      "Generates tutor replies, corrections, translations and course lessons",
     data: "Messages, transcripts, file and link contents",
   },
   {
@@ -181,7 +181,7 @@ export default function PrivacyPage() {
               translations and saved vocabulary.
             </Bullet>
             <Bullet lead="Files and links">
-              photos, PDFs, documents and web links you add to a chat or topic.
+              photos, PDFs, documents and web links you add to a chat or course.
             </Bullet>
             <Bullet lead="Schedules and reminders">
               practice times, repeat rules and reminder settings you create.
@@ -241,7 +241,7 @@ export default function PrivacyPage() {
         >
           <BulletList>
             <Bullet lead="Provide the service">
-              run Free Talk, Topics, Roleplays and voice sessions, and give
+              run Free Talk, Courses, Roleplays and voice sessions, and give
               corrections and translations.
             </Bullet>
             <Bullet lead="Personalise practice">
@@ -314,7 +314,7 @@ export default function PrivacyPage() {
 
         <LegalSection id="data-retention" number={7} title="Data retention">
           <BulletList>
-            <Bullet lead="Account, chats, topics and files">
+            <Bullet lead="Account, chats, courses and files">
               kept while your account is active, or until you delete them.
             </Bullet>
             <Bullet lead="Deleted accounts">
@@ -378,7 +378,7 @@ export default function PrivacyPage() {
             </Bullet>
           </BulletList>
           <P>
-            Deletion removes your profile, chats, topics, roleplays, schedules,
+            Deletion removes your profile, chats, courses, roleplays, schedules,
             uploaded files and push tokens. It can’t be undone.
           </P>
         </LegalSection>

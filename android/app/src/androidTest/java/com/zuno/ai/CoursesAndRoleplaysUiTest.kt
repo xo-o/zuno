@@ -21,35 +21,35 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.zuno.ai.data.BuilderTurnMessage
 import com.zuno.ai.data.DiscoverRoleplay
 import com.zuno.ai.data.DiscoverRoleplaysResult
-import com.zuno.ai.data.DiscoverTopic
-import com.zuno.ai.data.DiscoverTopicLesson
-import com.zuno.ai.data.DiscoverTopicsResult
+import com.zuno.ai.data.DiscoverCourse
+import com.zuno.ai.data.DiscoverCourseLesson
+import com.zuno.ai.data.DiscoverCoursesResult
 import com.zuno.ai.data.LessonState
 import com.zuno.ai.data.Roleplay
 import com.zuno.ai.data.RoleplayDraft
-import com.zuno.ai.data.TopicDetail
-import com.zuno.ai.data.TopicDraft
-import com.zuno.ai.data.TopicDraftLesson
-import com.zuno.ai.data.TopicLesson
-import com.zuno.ai.data.TopicStatus
-import com.zuno.ai.data.TopicSummary
+import com.zuno.ai.data.CourseDetail
+import com.zuno.ai.data.CourseDraft
+import com.zuno.ai.data.CourseDraftLesson
+import com.zuno.ai.data.CourseLesson
+import com.zuno.ai.data.CourseStatus
+import com.zuno.ai.data.CourseSummary
 import com.zuno.ai.ui.components.ZunoMenuAction
 import com.zuno.ai.ui.components.ZunoShareSheet
 import com.zuno.ai.ui.screens.CommunityRoleplayPreviewScreen
-import com.zuno.ai.ui.screens.CommunityTopicPreviewScreen
+import com.zuno.ai.ui.screens.CommunityCoursePreviewScreen
 import com.zuno.ai.ui.screens.ExploreRoleplaysScreen
-import com.zuno.ai.ui.screens.ExploreTopicsScreen
+import com.zuno.ai.ui.screens.ExploreCoursesScreen
 import com.zuno.ai.ui.screens.NewRoleplayScreen
-import com.zuno.ai.ui.screens.NewTopicScreen
+import com.zuno.ai.ui.screens.NewCourseScreen
 import com.zuno.ai.ui.screens.RoleplaySettingsScreen
 import com.zuno.ai.ui.screens.RoleplaysScreen
-import com.zuno.ai.ui.screens.TopicScreen
-import com.zuno.ai.ui.screens.TopicSettingsScreen
-import com.zuno.ai.ui.screens.TopicsScreen
+import com.zuno.ai.ui.screens.CourseScreen
+import com.zuno.ai.ui.screens.CourseSettingsScreen
+import com.zuno.ai.ui.screens.CoursesScreen
 import com.zuno.ai.ui.theme.ZunoTheme
 import com.zuno.ai.viewmodel.Loadable
 import com.zuno.ai.viewmodel.RoleplayBuilderState
-import com.zuno.ai.viewmodel.TopicBuilderState
+import com.zuno.ai.viewmodel.CourseBuilderState
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -58,7 +58,7 @@ import java.io.File
 import java.io.FileOutputStream
 
 @RunWith(AndroidJUnit4::class)
-class TopicsAndRoleplaysUiTest {
+class CoursesAndRoleplaysUiTest {
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
@@ -131,8 +131,8 @@ class TopicsAndRoleplaysUiTest {
 
     @Test
     fun verifyTopicsAndRoleplaysFullFlows() {
-        val officialTopic = DiscoverTopic(
-            id = "seed-topic-es-cafe",
+        val officialTopic = DiscoverCourse(
+            id = "seed-course-es-cafe",
             title = "Pedir café de especialidad",
             translation = "Ordering specialty coffee",
             language = "es",
@@ -142,18 +142,18 @@ class TopicsAndRoleplaysUiTest {
             level = "B1",
             learnersCount = 312,
             totalLessons = 5,
-            shareUrl = "https://heyzuno.app/t/seed-topic-es-cafe",
+            shareUrl = "https://heyzuno.app/c/seed-course-es-cafe",
             alreadySaved = false,
             lessons = listOf(
-                DiscoverTopicLesson(1, "Saludar y pedir mesa", "Greeting & getting a table", "Greet barista"),
-                DiscoverTopicLesson(2, "Elegir café y tipo de leche", "Choosing coffee & milk", "Order milk"),
-                DiscoverTopicLesson(3, "Acompañar con algo dulce", "Adding pastries", "Order pastry"),
-                DiscoverTopicLesson(4, "Preguntar por ingredientes", "Asking ingredients", "Check allergens"),
-                DiscoverTopicLesson(5, "Pedir la cuenta y pagar", "Asking for the bill", "Pay"),
+                DiscoverCourseLesson(1, "Saludar y pedir mesa", "Greeting & getting a table", "Greet barista"),
+                DiscoverCourseLesson(2, "Elegir café y tipo de leche", "Choosing coffee & milk", "Order milk"),
+                DiscoverCourseLesson(3, "Acompañar con algo dulce", "Adding pastries", "Order pastry"),
+                DiscoverCourseLesson(4, "Preguntar por ingredientes", "Asking ingredients", "Check allergens"),
+                DiscoverCourseLesson(5, "Pedir la cuenta y pagar", "Asking for the bill", "Pay"),
             ),
         )
-        val communityTopic = DiscoverTopic(
-            id = "seed-topic-es-tapas",
+        val communityTopic = DiscoverCourse(
+            id = "seed-course-es-tapas",
             title = "Café y tapas en Madrid",
             translation = "Ordering coffee & tapas naturally",
             language = "es",
@@ -163,19 +163,19 @@ class TopicsAndRoleplaysUiTest {
             level = "B1",
             learnersCount = 142,
             totalLessons = 5,
-            shareUrl = "https://heyzuno.app/t/tapas-madrid",
+            shareUrl = "https://heyzuno.app/c/tapas-madrid",
             alreadySaved = false,
             lessons = listOf(
-                DiscoverTopicLesson(1, "Pedir un café con leche", "Ordering coffee", "Order coffee"),
-                DiscoverTopicLesson(2, "Elegir leche y tamaño", "Milk & size", "Choose milk"),
-                DiscoverTopicLesson(3, "Pedir tapas para compartir", "Tapas to share", "Order tapas"),
-                DiscoverTopicLesson(4, "Preguntar por ingredientes", "Ingredients", "Ingredients"),
-                DiscoverTopicLesson(5, "Pedir la cuenta al camarero", "Settling the bill", "Bill"),
+                DiscoverCourseLesson(1, "Pedir un café con leche", "Ordering coffee", "Order coffee"),
+                DiscoverCourseLesson(2, "Elegir leche y tamaño", "Milk & size", "Choose milk"),
+                DiscoverCourseLesson(3, "Pedir tapas para compartir", "Tapas to share", "Order tapas"),
+                DiscoverCourseLesson(4, "Preguntar por ingredientes", "Ingredients", "Ingredients"),
+                DiscoverCourseLesson(5, "Pedir la cuenta al camarero", "Settling the bill", "Bill"),
             ),
         )
 
         val userTopics = listOf(
-            TopicSummary(
+            CourseSummary(
                 id = "t1",
                 title = "Encuentra la parada de autobús",
                 translation = "Find the bus stop",
@@ -183,11 +183,11 @@ class TopicsAndRoleplaysUiTest {
                 completedLessons = 2,
                 estimatedMinutesLeft = 15,
                 progress = 40,
-                status = TopicStatus.InProgress,
+                status = CourseStatus.InProgress,
                 visibility = "private",
                 sourceKind = "user",
             ),
-            TopicSummary(
+            CourseSummary(
                 id = "t2",
                 title = "Job interview basics",
                 translation = "Conceptos básicos de entrevista",
@@ -195,13 +195,13 @@ class TopicsAndRoleplaysUiTest {
                 completedLessons = 3,
                 estimatedMinutesLeft = 10,
                 progress = 60,
-                status = TopicStatus.InProgress,
+                status = CourseStatus.InProgress,
                 visibility = "public",
                 sourceKind = "user",
-                shareUrl = "https://heyzuno.app/t/job-interview",
+                shareUrl = "https://heyzuno.app/c/job-interview",
                 learnersCount = 34,
             ),
-            TopicSummary(
+            CourseSummary(
                 id = "t3",
                 title = "Saludos y presentaciones",
                 translation = "Greetings & introductions",
@@ -209,30 +209,30 @@ class TopicsAndRoleplaysUiTest {
                 completedLessons = 5,
                 estimatedMinutesLeft = 0,
                 progress = 100,
-                status = TopicStatus.Completed,
+                status = CourseStatus.Completed,
                 visibility = "private",
                 sourceKind = "community",
-                sourceTopicId = "seed-topic-es-tapas",
+                sourceCourseId = "seed-course-es-tapas",
                 authorHandle = "@carlos.v",
             ),
         )
 
-        val sampleTopicDraft = TopicDraft(
+        val sampleCourseDraft = CourseDraft(
             title = "Madrid Trip Essentials",
             translation = "Esenciales para viajar a Madrid",
             category = "travel",
             prompt = "Madrid trip next week — work, cafés & hotel check-in",
             lessons = listOf(
-                TopicDraftLesson("Metro desde el aeropuerto", "Metro from the airport", "Take metro"),
-                TopicDraftLesson("Pedir café y desayuno", "Café & breakfast orders", "Order coffee"),
-                TopicDraftLesson("Check-in en el hotel", "Hotel check-in", "Check into hotel"),
-                TopicDraftLesson("Moverse por el centro", "Getting around downtown", "Directions"),
-                TopicDraftLesson("Cena de equipo", "Team dinner", "Order dinner"),
+                CourseDraftLesson("Metro desde el aeropuerto", "Metro from the airport", "Take metro"),
+                CourseDraftLesson("Pedir café y desayuno", "Café & breakfast orders", "Order coffee"),
+                CourseDraftLesson("Check-in en el hotel", "Hotel check-in", "Check into hotel"),
+                CourseDraftLesson("Moverse por el centro", "Getting around downtown", "Directions"),
+                CourseDraftLesson("Cena de equipo", "Team dinner", "Order dinner"),
             ),
         )
 
-        val createdTopicDetail = TopicDetail(
-            summary = TopicSummary(
+        val createdCourseDetail = CourseDetail(
+            summary = CourseSummary(
                 id = "t-madrid",
                 title = "Madrid Trip Essentials",
                 translation = "Esenciales para viajar a Madrid",
@@ -240,15 +240,15 @@ class TopicsAndRoleplaysUiTest {
                 completedLessons = 0,
                 estimatedMinutesLeft = 25,
                 progress = 0,
-                status = TopicStatus.NotStarted,
+                status = CourseStatus.NotStarted,
                 category = "travel",
                 visibility = "public",
                 sourceKind = "user",
-                shareUrl = "https://heyzuno.app/t/madrid-trip",
+                shareUrl = "https://heyzuno.app/c/madrid-trip",
                 learnersCount = 0,
             ),
-            lessons = sampleTopicDraft.lessons.mapIndexed { idx, l ->
-                TopicLesson(
+            lessons = sampleCourseDraft.lessons.mapIndexed { idx, l ->
+                CourseLesson(
                     id = "l-${idx + 1}",
                     position = idx + 1,
                     title = l.title,
@@ -353,8 +353,8 @@ class TopicsAndRoleplaysUiTest {
                 activity.setContent {
                     ZunoTheme {
                         when (step) {
-                            "01_topics_empty" -> TopicsScreen(
-                                topics = emptyList(),
+                            "01_topics_empty" -> CoursesScreen(
+                                courses = emptyList(),
                                 loading = false,
                                 error = null,
                                 discoverPreview = listOf(officialTopic, communityTopic),
@@ -367,8 +367,8 @@ class TopicsAndRoleplaysUiTest {
                                 onNavTabSelected = {},
                                 modifier = Modifier.fillMaxSize(),
                             )
-                            "02_topics_list" -> TopicsScreen(
-                                topics = userTopics,
+                            "02_topics_list" -> CoursesScreen(
+                                courses = userTopics,
                                 loading = false,
                                 error = null,
                                 discoverPreview = listOf(officialTopic, communityTopic),
@@ -381,7 +381,7 @@ class TopicsAndRoleplaysUiTest {
                                             add(ZunoMenuAction("Share", icon = R.drawable.zuno_ic_t_share) {})
                                         }
                                         if (summary.isUserOwned) {
-                                            add(ZunoMenuAction("Topic settings", icon = R.drawable.zuno_ic_t_settings) {})
+                                            add(ZunoMenuAction("Course settings", icon = R.drawable.zuno_ic_t_settings) {})
                                         } else {
                                             add(ZunoMenuAction("Report", icon = R.drawable.zuno_ic_t_flag) {})
                                         }
@@ -403,8 +403,8 @@ class TopicsAndRoleplaysUiTest {
                                 onNavTabSelected = {},
                                 modifier = Modifier.fillMaxSize(),
                             )
-                            "03_topics_explore" -> ExploreTopicsScreen(
-                                discover = Loadable(DiscoverTopicsResult(listOf(officialTopic), listOf(communityTopic))),
+                            "03_topics_explore" -> ExploreCoursesScreen(
+                                discover = Loadable(DiscoverCoursesResult(listOf(officialTopic), listOf(communityTopic))),
                                 initialQuery = "café",
                                 languageName = "Spanish",
                                 onBack = {},
@@ -413,8 +413,8 @@ class TopicsAndRoleplaysUiTest {
                                 onCreateFromQuery = {},
                                 modifier = Modifier.fillMaxSize(),
                             )
-                            "04_topics_explore_empty" -> ExploreTopicsScreen(
-                                discover = Loadable(DiscoverTopicsResult(emptyList(), emptyList())),
+                            "04_topics_explore_empty" -> ExploreCoursesScreen(
+                                discover = Loadable(DiscoverCoursesResult(emptyList(), emptyList())),
                                 initialQuery = "astrophysics",
                                 languageName = "Spanish",
                                 onBack = {},
@@ -423,7 +423,7 @@ class TopicsAndRoleplaysUiTest {
                                 onCreateFromQuery = {},
                                 modifier = Modifier.fillMaxSize(),
                             )
-                            "05_topic_preview" -> CommunityTopicPreviewScreen(
+                            "05_topic_preview" -> CommunityCoursePreviewScreen(
                                 preview = Loadable(communityTopic),
                                 busy = false,
                                 onBack = {},
@@ -433,8 +433,8 @@ class TopicsAndRoleplaysUiTest {
                                 onReport = {},
                                 modifier = Modifier.fillMaxSize(),
                             )
-                            "06_topic_builder_greeting" -> NewTopicScreen(
-                                builder = TopicBuilderState(),
+                            "06_topic_builder_greeting" -> NewCourseScreen(
+                                builder = CourseBuilderState(),
                                 firstName = "Noah",
                                 busy = false,
                                 attachments = emptyList(),
@@ -446,8 +446,8 @@ class TopicsAndRoleplaysUiTest {
                                 onRetryAttachment = {},
                                 modifier = Modifier.fillMaxSize(),
                             )
-                            "07_topic_builder_draft" -> NewTopicScreen(
-                                builder = TopicBuilderState(
+                            "07_topic_builder_draft" -> NewCourseScreen(
+                                builder = CourseBuilderState(
                                     turns = listOf(
                                         BuilderTurnMessage("1", isUser = true, text = "Madrid trip next week — work & cafés."),
                                         BuilderTurnMessage("2", isUser = false, text = "Nice! Focus on metro & cafés, or got an itinerary?"),
@@ -464,7 +464,7 @@ class TopicsAndRoleplaysUiTest {
                                             contextNote = "Read Madrid_Itinerary.pdf · 4 themes found",
                                         ),
                                     ),
-                                    draft = sampleTopicDraft,
+                                    draft = sampleCourseDraft,
                                 ),
                                 firstName = "Noah",
                                 busy = false,
@@ -477,8 +477,8 @@ class TopicsAndRoleplaysUiTest {
                                 onRetryAttachment = {},
                                 modifier = Modifier.fillMaxSize(),
                             )
-                            "08_topic_settings" -> TopicSettingsScreen(
-                                topic = createdTopicDetail,
+                            "08_topic_settings" -> CourseSettingsScreen(
+                                course = createdCourseDetail,
                                 languageName = "Spanish",
                                 level = "B1",
                                 busy = false,
@@ -489,15 +489,15 @@ class TopicsAndRoleplaysUiTest {
                                 onPrimaryAction = {},
                                 modifier = Modifier.fillMaxSize(),
                             )
-                            "09_topic_in_progress" -> TopicScreen(
-                                topic = createdTopicDetail,
+                            "09_topic_in_progress" -> CourseScreen(
+                                course = createdCourseDetail,
                                 busy = false,
                                 menu = listOf(
                                     ZunoMenuAction("Start next lesson", icon = R.drawable.zuno_ic_t_arrow_right) {},
                                     ZunoMenuAction("Schedule practice", icon = R.drawable.zuno_ic_t_clock) {},
                                     ZunoMenuAction("Pin", icon = R.drawable.zuno_ic_t_pin) {},
                                     ZunoMenuAction("Share", icon = R.drawable.zuno_ic_t_share) {},
-                                    ZunoMenuAction("Topic settings", icon = R.drawable.zuno_ic_t_settings) {},
+                                    ZunoMenuAction("Course settings", icon = R.drawable.zuno_ic_t_settings) {},
                                     ZunoMenuAction("Delete", icon = R.drawable.zuno_ic_t_trash, destructive = true, dividerBefore = true) {},
                                 ),
                                 onBack = {},
@@ -637,9 +637,9 @@ class TopicsAndRoleplaysUiTest {
                                     onlyMeDescription = "Private in your library",
                                     publicTitle = "Public to community",
                                     publicDescription = "Searchable by learners · Anyone with link",
-                                    linkSubtitle = "heyzuno.app/t/job-interview · 34 learners",
+                                    linkSubtitle = "heyzuno.app/c/job-interview · 34 learners",
                                     isPublic = true,
-                                    shareUrl = "https://heyzuno.app/t/job-interview",
+                                    shareUrl = "https://heyzuno.app/c/job-interview",
                                     busy = false,
                                     onSelectPublic = {},
                                     onShare = {},

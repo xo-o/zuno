@@ -125,7 +125,7 @@ fun VocabularyScreen(
     onDeletePhrase: (String) -> Unit = {},
     onPracticePhrase: (VocabPhrase) -> Unit = { onStartVoiceSprint() },
     onStartChatWithZuno: () -> Unit = onBack,
-    onOpenTopics: () -> Unit = onBack,
+    onOpenCourses: () -> Unit = onBack,
     modifier: Modifier = Modifier,
 ) {
     val activeTutor = LocalActiveTutor.current
@@ -257,7 +257,7 @@ fun VocabularyScreen(
                             icon = R.drawable.zuno_ic_t_book_open,
                             title = stringResource(R.string.vocab_way_lesson_title),
                             subtitle = stringResource(R.string.vocab_way_lesson_sub),
-                            onClick = onOpenTopics,
+                            onClick = onOpenCourses,
                         )
                         ZunoGlassHairline()
                         VocabWayRow(
@@ -731,7 +731,7 @@ fun VocabularyScreen(
                             modifier = Modifier.weight(1f),
                         )
                         ZunoButton(
-                            label = stringResource(R.string.topics_menu_remove),
+                            label = stringResource(R.string.courses_menu_remove),
                             onClick = {
                                 selectedPhrase = null
                                 if (liveLib != null) {

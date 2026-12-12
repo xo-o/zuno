@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
-import { attachment, conversation, conversationDraft, message, roleplay, topic, topicLesson } from "../db/app-schema.js";
+import { attachment, conversation, conversationDraft, message, roleplay, course, courseLesson } from "../db/app-schema.js";
 import { db } from "../db/index.js";
 import {
   describeAttachment,
@@ -12,7 +12,7 @@ import {
 import type { GeminiTurn } from "./gemini.js";
 import { stripLangTags } from "./bilingual-tts.js";
 import { getProfileForLanguage, updateProfile, type LearnerProfile } from "./profile.js";
-import { DEFAULT_LESSONS_PER_TOPIC, generateOpening, generateReply, type ConversationContext } from "./tutor.js";
+import { DEFAULT_LESSONS_PER_COURSE, generateOpening, generateReply, type ConversationContext } from "./tutor.js";
 
 export type ConversationRow = typeof conversation.$inferSelect;
 
@@ -58,22 +58,22 @@ export async function contextFor(row: ConversationRow): Promise<ConversationCont
     const rp = await db.query.roleplay.findFirst({ where: eq(roleplay.id, row.roleplayId) });
     if (rp) return { kind: "roleplay", scenario: rp.scenario, userRole: rp.userRole, aiRole: rp.aiRole, setting: rp.setting };
   }
-  if (row.kind === "lesson" && row.lessonId && row.topicId) {
+  if (row.kind === "lesson" && row.lessonId && row.courseId) {
     const [lesson, parent] = await Promise.all([
-      db.query.topicLesson.findFirst({ where: eq(topicLesson.id, row.lessonId) }),
-      db.query.topic.findFirst({
-        where: eq(topic.id, row.topicId),
+      db.query.courseLesson.findFirst({ where: eq(courseLesson.id, row.lessonId) }),
+      db.query.course.findFirst({
+        where: eq(course.id, row.courseId),
         with: { lessons: { columns: { id: true } } },
       }),
     ]);
     if (lesson && parent) {
       return {
         kind: "lesson",
-        topicTitle: parent.title,
+        courseTitle: parent.title,
         lessonTitle: lesson.title,
         objective: lesson.objective,
         position: lesson.position,
-        total: parent.lessons.length || DEFAULT_LESSONS_PER_TOPIC,
+        total: parent.lessons.length || DEFAULT_LESSONS_PER_COURSE,
         material: parent.material,
       };
     }
@@ -87,7 +87,7 @@ async function touch(row: ConversationRow, isNew = false) {
   if (!isNew) {
     await db.update(conversation).set({ updatedAt: now }).where(eq(conversation.id, row.id));
   }
-  if (row.topicId) await db.update(topic).set({ updatedAt: now }).where(eq(topic.id, row.topicId));
+  if (row.courseId) await db.update(course).set({ updatedAt: now }).where(eq(course.id, row.courseId));
   if (row.roleplayId) await db.update(roleplay).set({ updatedAt: now }).where(eq(roleplay.id, row.roleplayId));
 }
 
@@ -279,8 +279,8 @@ export async function sendUserMessage(
         : Promise.resolve([] as AttachmentRow[]),
       tx.update(conversation).set(convSet).where(eq(conversation.id, row.id)).returning(),
       tx.delete(conversationDraft).where(eq(conversationDraft.conversationId, row.id)),
-      ...(row.topicId
-        ? [tx.update(topic).set({ updatedAt: sql`now()` }).where(eq(topic.id, row.topicId))]
+      ...(row.courseId
+        ? [tx.update(course).set({ updatedAt: sql`now()` }).where(eq(course.id, row.courseId))]
         : []),
       ...(row.roleplayId
         ? [tx.update(roleplay).set({ updatedAt: sql`now()` }).where(eq(roleplay.id, row.roleplayId))]
@@ -293,9 +293,9 @@ export async function sendUserMessage(
   let lessonCompleted = false;
   if (row.kind === "lesson" && row.lessonId && reply.objectiveMet) {
     const done = await db
-      .update(topicLesson)
+      .update(courseLesson)
       .set({ completedAt: new Date() })
-      .where(and(eq(topicLesson.id, row.lessonId), isNull(topicLesson.completedAt)))
+      .where(and(eq(courseLesson.id, row.lessonId), isNull(courseLesson.completedAt)))
       .returning();
     lessonCompleted = done.length > 0;
   }

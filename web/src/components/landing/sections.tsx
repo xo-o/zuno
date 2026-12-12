@@ -100,12 +100,12 @@ const FEATURES: {
   },
   {
     icon: BookOpen,
-    title: "Topics",
+    title: "Courses",
     body: "Guided 5-lesson paths for speaking and writing — from asking for directions to nailing a job interview.",
     screen: (
       <ScreenImage
-        src="/screens/topics.png"
-        alt="Your topics with lesson progress"
+        src="/screens/courses.png"
+        alt="Your courses with lesson progress"
       />
     ),
   },
@@ -252,7 +252,7 @@ export function ScheduledPractice() {
       checks={[
         "Daily, weekly or one-off sessions",
         "Calm reminders — never nagging",
-        "Resume any topic or roleplay in one tap",
+        "Resume any course or roleplay in one tap",
       ]}
       screen={
         <ScreenImage
@@ -296,7 +296,7 @@ const HIGHLIGHTS: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: FileText,
     title: "Learn from your material",
-    body: "Upload notes or a PDF and Zuno turns it into a topic.",
+    body: "Upload notes or a PDF and Zuno turns it into a course.",
   },
   {
     icon: Zap,
@@ -326,7 +326,7 @@ const HIGHLIGHTS: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: Lock,
     title: "Private by design",
-    body: "Keep topics private or share with the community.",
+    body: "Keep courses private or share with the community.",
   },
 ];
 

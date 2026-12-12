@@ -106,7 +106,7 @@ fun ZunoUserBubble(
     }
 }
 
-/** Flexible action chip descriptor for multi-action assistant bubbles (e.g. Topic Session 3-chip rows). */
+/** Flexible action chip descriptor for multi-action assistant bubbles (e.g. Course Session 3-chip rows). */
 data class BubbleActionChip(
     val label: String,
     @param:androidx.annotation.DrawableRes val icon: Int? = null,

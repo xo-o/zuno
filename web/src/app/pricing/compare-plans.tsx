@@ -11,7 +11,7 @@ const GROUPS: { title: string; rows: [string, Value, Value][] }[] = [
     rows: [
       ["AI tutor & Friend calls", "10 min / day", "Unlimited"],
       ["Typed Free Talk & AI Friends", "Unlimited", "Unlimited"],
-      ["Topics & Roleplays", "3 each", "Unlimited"],
+      ["Courses & Roleplays", "3 each", "Unlimited"],
       ["Vocabulary & Voice Sprints", true, true],
     ],
   },

@@ -61,12 +61,12 @@ import androidx.compose.ui.unit.dp
 import com.zuno.ai.R
 import com.zuno.ai.data.DiscoverRoleplay
 import com.zuno.ai.data.DiscoverRoleplaysResult
-import com.zuno.ai.data.DiscoverTopic
-import com.zuno.ai.data.DiscoverTopicsResult
-import com.zuno.ai.data.RecommendedTopic
+import com.zuno.ai.data.DiscoverCourse
+import com.zuno.ai.data.DiscoverCoursesResult
+import com.zuno.ai.data.RecommendedCourse
 import com.zuno.ai.data.Roleplay
-import com.zuno.ai.data.TopicStatus
-import com.zuno.ai.data.TopicSummary
+import com.zuno.ai.data.CourseStatus
+import com.zuno.ai.data.CourseSummary
 import com.zuno.ai.ui.components.HomeNavTab
 import com.zuno.ai.ui.components.ZunoBackTitleTopBar
 import com.zuno.ai.ui.components.ZunoButton
@@ -92,12 +92,12 @@ import com.zuno.ai.viewmodel.Loadable
 import kotlinx.coroutines.delay
 
 @Composable
-fun TopicSummary.localizedSubtitle(): String {
-    if (status == TopicStatus.Completed) return stringResource(R.string.collection_ui_completed)
+fun CourseSummary.localizedSubtitle(): String {
+    if (status == CourseStatus.Completed) return stringResource(R.string.collection_ui_completed)
     val base = stringResource(R.string.collection_ui_lessons_progress, completedLessons, totalLessons)
     return when {
         !isUserOwned && !authorHandle.isNullOrBlank() -> "$base · $authorHandle"
-        isPublic -> "$base · ${stringResource(R.string.topics_public_badge)}"
+        isPublic -> "$base · ${stringResource(R.string.courses_public_badge)}"
         else -> base
     }
 }
@@ -107,27 +107,27 @@ fun Roleplay.localizedSubtitle(): String {
     val base = "$userRole / $aiRole"
     return when {
         !isUserOwned && !authorHandle.isNullOrBlank() -> "$base · $authorHandle"
-        isPublic -> "$base · ${stringResource(R.string.topics_public_badge)}"
+        isPublic -> "$base · ${stringResource(R.string.courses_public_badge)}"
         else -> base
     }
 }
 
 @Composable
-fun topicCategoryLabel(category: String): String = when (category.lowercase()) {
-    "travel" -> stringResource(R.string.topics_cat_travel)
-    "food" -> stringResource(R.string.topics_cat_food)
-    "work" -> stringResource(R.string.topics_cat_work)
-    "daily_life" -> stringResource(R.string.topics_cat_daily_life)
-    "grammar" -> stringResource(R.string.topics_cat_grammar)
-    "culture" -> stringResource(R.string.topics_cat_culture)
-    else -> stringResource(R.string.topics_cat_daily_life)
+fun courseCategoryLabel(category: String): String = when (category.lowercase()) {
+    "travel" -> stringResource(R.string.courses_cat_travel)
+    "food" -> stringResource(R.string.courses_cat_food)
+    "work" -> stringResource(R.string.courses_cat_work)
+    "daily_life" -> stringResource(R.string.courses_cat_daily_life)
+    "grammar" -> stringResource(R.string.courses_cat_grammar)
+    "culture" -> stringResource(R.string.courses_cat_culture)
+    else -> stringResource(R.string.courses_cat_daily_life)
 }
 
 @Composable
 fun roleplayCategoryLabel(category: String): String = when (category.lowercase()) {
-    "travel" -> stringResource(R.string.topics_cat_travel)
-    "food" -> stringResource(R.string.topics_cat_food)
-    "work" -> stringResource(R.string.topics_cat_work)
+    "travel" -> stringResource(R.string.courses_cat_travel)
+    "food" -> stringResource(R.string.courses_cat_food)
+    "work" -> stringResource(R.string.courses_cat_work)
     "housing" -> stringResource(R.string.roleplays_cat_housing)
     "health" -> stringResource(R.string.roleplays_cat_health)
     "social" -> stringResource(R.string.roleplays_cat_social)
@@ -425,12 +425,12 @@ private fun EmptyStateViewport(
 // ── 01 · Topics — List & 06 · Topics — Empty ────────────────────────────────
 
 @Composable
-fun TopicsScreen(
-    topics: List<TopicSummary>?,
+fun CoursesScreen(
+    courses: List<CourseSummary>?,
     loading: Boolean,
     error: String?,
-    discoverPreview: List<DiscoverTopic>,
-    menuForTopic: (TopicSummary) -> List<ZunoMenuAction>,
+    discoverPreview: List<DiscoverCourse>,
+    menuForTopic: (CourseSummary) -> List<ZunoMenuAction>,
     onRetry: () -> Unit,
     onOpen: (String) -> Unit,
     onCreate: () -> Unit,
@@ -438,9 +438,9 @@ fun TopicsScreen(
     onOpenPreview: (String) -> Unit,
     onNavTabSelected: (HomeNavTab) -> Unit = {},
     onBack: () -> Unit = { onNavTabSelected(HomeNavTab.Home) },
-    recommendedTopics: List<RecommendedTopic> = emptyList(),
+    recommendedCourses: List<RecommendedCourse> = emptyList(),
     busy: Boolean = false,
-    onSelectRecommended: (RecommendedTopic) -> Unit = {},
+    onSelectRecommended: (RecommendedCourse) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -451,7 +451,7 @@ fun TopicsScreen(
         query = ""
     }
 
-    val filtered = topics?.filter {
+    val filtered = courses?.filter {
         query.isBlank() ||
             it.title.contains(query.trim(), ignoreCase = true) ||
             it.translation.contains(query.trim(), ignoreCase = true)
@@ -460,10 +460,10 @@ fun TopicsScreen(
     Box(modifier.fillMaxSize().zunoCanvasBackground()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             ZunoSectionTopBar(
-                title = stringResource(R.string.topics_title),
+                title = stringResource(R.string.courses_title),
                 onBack = onBack,
-                addDescription = stringResource(R.string.topics_add_sheet_title),
-                showSearch = !topics.isNullOrEmpty(),
+                addDescription = stringResource(R.string.courses_add_sheet_title),
+                showSearch = !courses.isNullOrEmpty(),
                 searchActive = searching,
                 onSearchToggle = {
                     searching = !searching
@@ -475,10 +475,10 @@ fun TopicsScreen(
             )
 
             when {
-                topics == null -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                courses == null -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     if (loading || error != null) ZunoLoadState(error, onRetry, Modifier.padding(ZunoSpace.s24))
                 }
-                topics.isEmpty() && !searching -> {
+                courses.isEmpty() && !searching -> {
                     EmptyStateViewport(
                         modifier = Modifier.weight(1f),
                         hero = {
@@ -491,11 +491,11 @@ fun TopicsScreen(
                             ) {
                                 ZunoEmptyState(
                                     icon = R.drawable.zuno_ic_book_open,
-                                    title = stringResource(R.string.topics_empty_title),
-                                    description = stringResource(R.string.topics_empty_body),
+                                    title = stringResource(R.string.courses_empty_title),
+                                    description = stringResource(R.string.courses_empty_body),
                                 )
                                 ZunoButton(
-                                    label = stringResource(R.string.topics_explore_cta),
+                                    label = stringResource(R.string.courses_explore_cta),
                                     onClick = { onExplore("") },
                                     variant = ZunoButtonVariant.Secondary,
                                     size = ZunoButtonSize.Medium,
@@ -518,7 +518,7 @@ fun TopicsScreen(
                                 ExploreSearchField(
                                     query = query,
                                     onQueryChange = { query = it },
-                                    placeholder = stringResource(R.string.topics_search_placeholder),
+                                    placeholder = stringResource(R.string.courses_search_placeholder),
                                     autoFocus = true,
                                 )
                             }
@@ -534,14 +534,14 @@ fun TopicsScreen(
                                     ZunoEmptyState(
                                         icon = R.drawable.zuno_ic_search,
                                         title = if (trimmed.isNotEmpty()) {
-                                            stringResource(R.string.topics_browse_empty_title, trimmed)
+                                            stringResource(R.string.courses_browse_empty_title, trimmed)
                                         } else {
-                                            stringResource(R.string.topics_empty_title)
+                                            stringResource(R.string.courses_empty_title)
                                         },
-                                        description = stringResource(R.string.topics_empty_body),
+                                        description = stringResource(R.string.courses_empty_body),
                                     )
                                     ZunoButton(
-                                        label = stringResource(R.string.topics_explore_title),
+                                        label = stringResource(R.string.courses_explore_title),
                                         onClick = { onExplore(trimmed) },
                                         variant = ZunoButtonVariant.Secondary,
                                         size = ZunoButtonSize.Medium,
@@ -551,7 +551,7 @@ fun TopicsScreen(
                                 }
                             }
                         } else {
-                            item(key = "topics-list") {
+                            item(key = "courses-list") {
                                 ZunoListGroup {
                                     filtered.forEachIndexed { index, topic ->
                                         ZunoCollectionCard(
@@ -574,11 +574,11 @@ fun TopicsScreen(
 
     if (showAddSheet) {
         AddChoiceSheet(
-            title = stringResource(R.string.topics_add_sheet_title),
-            createTitle = stringResource(R.string.topics_add_create_title),
-            createSubtitle = stringResource(R.string.topics_add_create_sub),
-            findTitle = stringResource(R.string.topics_add_find_title),
-            findSubtitle = stringResource(R.string.topics_add_find_sub),
+            title = stringResource(R.string.courses_add_sheet_title),
+            createTitle = stringResource(R.string.courses_add_create_title),
+            createSubtitle = stringResource(R.string.courses_add_create_sub),
+            findTitle = stringResource(R.string.courses_add_find_title),
+            findSubtitle = stringResource(R.string.courses_add_find_sub),
             onDismiss = { showAddSheet = false },
             onCreate = onCreate,
             onExplore = { onExplore("") },
@@ -658,7 +658,7 @@ fun RoleplaysScreen(
                                     description = stringResource(R.string.roleplays_empty_body),
                                 )
                                 ZunoButton(
-                                    label = stringResource(R.string.topics_explore_cta),
+                                    label = stringResource(R.string.courses_explore_cta),
                                     onClick = { onExplore("") },
                                     variant = ZunoButtonVariant.Secondary,
                                     size = ZunoButtonSize.Medium,
@@ -751,16 +751,16 @@ fun RoleplaysScreen(
 
 // ── 08 & 12 · Explore Topics (Dedicated Community & System Browse) ──────────
 
-private val TopicExploreCategories = listOf("all", "travel", "food", "work", "daily_life", "culture")
+private val CourseExploreCategories = listOf("all", "travel", "food", "work", "daily_life", "culture")
 
 @Composable
-fun ExploreTopicsScreen(
-    discover: Loadable<DiscoverTopicsResult>,
+fun ExploreCoursesScreen(
+    discover: Loadable<DiscoverCoursesResult>,
     initialQuery: String,
     languageName: String,
     onBack: () -> Unit,
     onFilterChanged: (category: String, query: String) -> Unit,
-    onOpenPreview: (DiscoverTopic) -> Unit,
+    onOpenPreview: (DiscoverCourse) -> Unit,
     onCreateFromQuery: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -779,13 +779,13 @@ fun ExploreTopicsScreen(
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
-        ZunoBackTitleTopBar(title = stringResource(R.string.topics_explore_title), onBack = onBack)
+        ZunoBackTitleTopBar(title = stringResource(R.string.courses_explore_title), onBack = onBack)
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ExploreSearchField(
                 query = query,
                 onQueryChange = { query = it },
-                placeholder = stringResource(R.string.topics_explore_search_placeholder),
+                placeholder = stringResource(R.string.courses_explore_search_placeholder),
                 modifier = Modifier.padding(horizontal = zunoLayout.screenPaddingH),
             )
 
@@ -797,10 +797,10 @@ fun ExploreTopicsScreen(
                         .padding(start = zunoLayout.screenPaddingH, end = 36.dp),
                     horizontalArrangement = Arrangement.spacedBy(zunoLayout.chipGap),
                 ) {
-                    TopicExploreCategories.forEach { cat ->
+                    CourseExploreCategories.forEach { cat ->
                         val label = when (cat) {
-                            "all" -> stringResource(R.string.topics_cat_all)
-                            else -> topicCategoryLabel(cat)
+                            "all" -> stringResource(R.string.courses_cat_all)
+                            else -> courseCategoryLabel(cat)
                         }
                         val selected = selectedCategory == cat
                         Box(
@@ -851,7 +851,7 @@ fun ExploreTopicsScreen(
                 )
             }
             officialFiltered.isEmpty() && communityFiltered.isEmpty() -> {
-                val trimmed = query.trim().ifEmpty { topicCategoryLabel(selectedCategory) }
+                val trimmed = query.trim().ifEmpty { courseCategoryLabel(selectedCategory) }
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -862,11 +862,11 @@ fun ExploreTopicsScreen(
                 ) {
                     ZunoEmptyState(
                         icon = R.drawable.zuno_ic_search,
-                        title = stringResource(R.string.topics_browse_empty_title, trimmed),
-                        description = stringResource(R.string.topics_browse_empty_body),
+                        title = stringResource(R.string.courses_browse_empty_title, trimmed),
+                        description = stringResource(R.string.courses_browse_empty_body),
                     )
                     ZunoButton(
-                        label = stringResource(R.string.topics_create_query_cta, trimmed),
+                        label = stringResource(R.string.courses_create_query_cta, trimmed),
                         onClick = { onCreateFromQuery(trimmed) },
                         size = ZunoButtonSize.Medium,
                         leadingIcon = R.drawable.zuno_ic_t_sparkles,
@@ -884,7 +884,7 @@ fun ExploreTopicsScreen(
                         item(key = "official-section") {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text(
-                                    text = stringResource(R.string.topics_official_header),
+                                    text = stringResource(R.string.courses_official_header),
                                     style = ZunoType.LabelSmall,
                                     color = ZunoColors.TextSecondary,
                                 )
@@ -893,7 +893,7 @@ fun ExploreTopicsScreen(
                                         ExplorePreviewCard(
                                             icon = R.drawable.zuno_ic_t_sparkles,
                                             title = item.title,
-                                            subtitle = stringResource(R.string.topics_official_row_sub, item.totalLessons, languageName),
+                                            subtitle = stringResource(R.string.courses_official_row_sub, item.totalLessons, languageName),
                                             onClick = { onOpenPreview(item) },
                                             showDivider = index > 0,
                                             inverseBadge = true,
@@ -914,13 +914,13 @@ fun ExploreTopicsScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = stringResource(R.string.topics_community_header),
+                                        text = stringResource(R.string.courses_community_header),
                                         style = ZunoType.LabelSmall,
                                         color = ZunoColors.TextSecondary,
                                     )
                                     Text(
                                         text = pluralStringResource(
-                                            R.plurals.topics_explore_results_count,
+                                            R.plurals.courses_explore_results_count,
                                             communityFiltered.size,
                                             communityFiltered.size,
                                             communityFiltered.firstOrNull()?.totalLessons ?: 5,
@@ -943,7 +943,7 @@ fun ExploreTopicsScreen(
                                             icon = R.drawable.zuno_ic_t_book_open,
                                             title = item.title,
                                             subtitle = stringResource(
-                                                R.string.topics_community_row_sub,
+                                                R.string.courses_community_row_sub,
                                                 item.authorHandle ?: "@learner",
                                                 item.learnersCount,
                                                 item.totalLessons,
@@ -1013,7 +1013,7 @@ fun ExploreRoleplaysScreen(
                 ) {
                     RoleplayExploreCategories.forEach { cat ->
                         val label = when (cat) {
-                            "all" -> stringResource(R.string.topics_cat_all)
+                            "all" -> stringResource(R.string.courses_cat_all)
                             else -> roleplayCategoryLabel(cat)
                         }
                         val selected = selectedCategory == cat
@@ -1080,7 +1080,7 @@ fun ExploreRoleplaysScreen(
                         description = stringResource(R.string.roleplays_browse_empty_body),
                     )
                     ZunoButton(
-                        label = stringResource(R.string.topics_create_query_cta, trimmed),
+                        label = stringResource(R.string.courses_create_query_cta, trimmed),
                         onClick = { onCreateFromQuery(trimmed) },
                         size = ZunoButtonSize.Medium,
                         leadingIcon = R.drawable.zuno_ic_t_sparkles,
@@ -1098,7 +1098,7 @@ fun ExploreRoleplaysScreen(
                         item(key = "official-section") {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text(
-                                    text = stringResource(R.string.topics_official_header),
+                                    text = stringResource(R.string.courses_official_header),
                                     style = ZunoType.LabelSmall,
                                     color = ZunoColors.TextSecondary,
                                 )

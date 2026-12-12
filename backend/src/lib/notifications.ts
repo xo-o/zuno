@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { and, count, eq, gte, inArray, lt, sql } from "drizzle-orm";
-import { chatReminder, conversation, job, message, notificationPrefs, topic } from "../db/app-schema.js";
+import { chatReminder, conversation, job, message, notificationPrefs, course } from "../db/app-schema.js";
 import { user } from "../db/auth-schema.js";
 import { db } from "../db/index.js";
 import { quote, t } from "./copy.js";
@@ -132,25 +132,25 @@ registerJob(CHAT_REMINDER_JOB, async (payload) => {
 
 // ── Progress milestones ───────────────────────────────────────────────────────
 
-export const TOPIC_COMPLETED_JOB = "topic_completed";
+export const COURSE_COMPLETED_JOB = "course_completed";
 
-registerJob(TOPIC_COMPLETED_JOB, async (payload) => {
-  const row = await db.query.topic.findFirst({ where: eq(topic.id, String(payload.topicId)), with: { lessons: true } });
+registerJob(COURSE_COMPLETED_JOB, async (payload) => {
+  const row = await db.query.course.findFirst({ where: eq(course.id, String(payload.courseId)), with: { lessons: true } });
   if (!row) return;
   const prefs = await getNotificationPrefs(row.userId);
   if (!prefs.progressMilestones) return;
   const profile = await getProfile(row.userId);
   await sendToUser(row.userId, {
     type: "progress",
-    title: t(profile.nativeLanguage, "topicDoneTitle", { title: row.title }),
-    body: t(profile.nativeLanguage, "topicDoneBody", { count: row.lessons.length }),
-    data: { topicId: row.id },
+    title: t(profile.nativeLanguage, "courseDoneTitle", { title: row.title }),
+    body: t(profile.nativeLanguage, "courseDoneBody", { count: row.lessons.length }),
+    data: { courseId: row.id },
   });
 });
 
 /** Queues the "Topic complete" push once per topic (re-completing after a reset doesn't repeat it). */
-export async function onTopicCompleted(topicId: string) {
-  await enqueue(TOPIC_COMPLETED_JOB, new Date(), { topicId }, `topic_completed:${topicId}`);
+export async function onCourseCompleted(courseId: string) {
+  await enqueue(COURSE_COMPLETED_JOB, new Date(), { courseId }, `course_completed:${courseId}`);
 }
 
 // ── Daily practice reminder ───────────────────────────────────────────────────

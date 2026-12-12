@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { computeXpDelta, isActiveDay } from "./activity.js";
-import { serializeLessonEvaluation, serializeTopicDetail } from "./serializers.js";
+import { serializeLessonEvaluation, serializeCourseDetail } from "./serializers.js";
 import { lessonCurriculumSchema } from "./tutor.js";
 import { normalizeVocabPhrase } from "../routes/vocabulary.js";
 
@@ -77,7 +77,7 @@ test("lessonCurriculumSchema parses full v2 Speaking & Writing curriculum", () =
   assert.equal(parsed.roleplay.goals[1].preferredModality, "write");
 });
 
-test("serializeTopicDetail surfaces paused lesson checkpoint and Speaking & Writing summary", () => {
+test("serializeCourseDetail surfaces paused lesson checkpoint and Speaking & Writing summary", () => {
   const now = new Date();
   const topicRow = {
     id: "t1",
@@ -91,7 +91,7 @@ test("serializeTopicDetail surfaces paused lesson checkpoint and Speaking & Writ
     visibility: "private" as const,
     sourceKind: "user" as const,
     shareToken: null,
-    sourceTopicId: null,
+    sourceCourseId: null,
     authorHandle: null,
     learnersCount: 0,
     pinnedAt: null,
@@ -101,16 +101,16 @@ test("serializeTopicDetail surfaces paused lesson checkpoint and Speaking & Writ
     updatedAt: now,
   };
   const lessons = [
-    { id: "l1", topicId: "t1", position: 1, title: "L1", translation: "L1", objective: "O1", curriculum: null, curriculumLanguage: null, completedAt: now },
-    { id: "l2", topicId: "t1", position: 2, title: "L2", translation: "L2", objective: "O2", curriculum: null, curriculumLanguage: null, completedAt: null },
-    { id: "l3", topicId: "t1", position: 3, title: "L3", translation: "L3", objective: "O3", curriculum: null, curriculumLanguage: null, completedAt: null },
+    { id: "l1", courseId: "t1", position: 1, title: "L1", translation: "L1", objective: "O1", curriculum: null, curriculumLanguage: null, completedAt: now },
+    { id: "l2", courseId: "t1", position: 2, title: "L2", translation: "L2", objective: "O2", curriculum: null, curriculumLanguage: null, completedAt: null },
+    { id: "l3", courseId: "t1", position: 3, title: "L3", translation: "L3", objective: "O3", curriculum: null, curriculumLanguage: null, completedAt: null },
   ];
   const checkpoints = [
     {
       id: "cp1",
       userId: "u1",
       lessonId: "l2",
-      topicId: "t1",
+      courseId: "t1",
       conversationId: "c1",
       status: "paused" as const,
       stage: "active_recall",
@@ -127,7 +127,7 @@ test("serializeTopicDetail surfaces paused lesson checkpoint and Speaking & Writ
     },
   ];
 
-  const detail = serializeTopicDetail(topicRow, lessons, checkpoints);
+  const detail = serializeCourseDetail(topicRow, lessons, checkpoints);
   assert.equal(detail.modeSummary, "Speaking & Writing");
   assert.equal(detail.lessons[0].status, "done");
   assert.equal(detail.lessons[1].status, "paused");
@@ -163,7 +163,7 @@ test("serializeLessonEvaluation includes speakingScore, writingScore, partial, a
       ],
       createdAt: now,
     },
-    { id: "l2", topicId: "t1", position: 2, title: "Elige el autobús", translation: "Pick the bus" },
+    { id: "l2", courseId: "t1", position: 2, title: "Elige el autobús", translation: "Pick the bus" },
     5,
     "l3",
   );

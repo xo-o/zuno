@@ -12,7 +12,7 @@
 
     <!-- Drawer -->
     <string name="drawer_free_talk">फ़्री टॉक</string>
-    <string name="drawer_topics">टॉपिक्स</string>
+    <string name="drawer_courses">टॉपिक्स</string>
     <string name="drawer_roleplays">रोलप्ले</string>
     <string name="drawer_progress">प्रगति</string>
     <string name="drawer_vocabulary">शब्दावली</string>
@@ -142,7 +142,7 @@
     <string name="settings_notif_scheduled_sub">सत्र शुरू होने से 10 मिनट पहले</string>
     <string name="settings_notif_updates">अपडेट्स</string>
     <string name="settings_notif_progress">प्रगति और उपलब्धियाँ</string>
-    <string name="settings_notif_new_topics">नए टॉपिक्स और रोलप्ले</string>
+    <string name="settings_notif_new_courses">नए टॉपिक्स और रोलप्ले</string>
     <string name="settings_notif_email">ईमेल</string>
     <string name="settings_notif_weekly_summary">साप्ताहिक सारांश</string>
     <string name="settings_notif_weekly_summary_sub">आपके शब्द, समय और प्रगति</string>

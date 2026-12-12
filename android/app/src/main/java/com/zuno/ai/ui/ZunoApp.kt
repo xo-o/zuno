@@ -96,7 +96,7 @@ import com.zuno.ai.data.LearningLanguages
 import com.zuno.ai.data.Message
 import com.zuno.ai.data.RecentKind
 import com.zuno.ai.data.Schedule
-import com.zuno.ai.data.TopicDetail
+import com.zuno.ai.data.CourseDetail
 import com.zuno.ai.data.buildSystemNotificationItems
 import com.zuno.ai.data.rememberCartesiaAudioPlayer
 import com.zuno.ai.model.AgentState
@@ -131,9 +131,9 @@ import com.zuno.ai.ui.screens.AuthScreen
 import com.zuno.ai.ui.screens.ChatsScreen
 import com.zuno.ai.ui.screens.CommunityRoleplayPreviewScreen
 import com.zuno.ai.ui.screens.CommunityScreen
-import com.zuno.ai.ui.screens.CommunityTopicPreviewScreen
+import com.zuno.ai.ui.screens.CommunityCoursePreviewScreen
 import com.zuno.ai.ui.screens.ExploreRoleplaysScreen
-import com.zuno.ai.ui.screens.ExploreTopicsScreen
+import com.zuno.ai.ui.screens.ExploreCoursesScreen
 import com.zuno.ai.ui.screens.HomeCopy
 import com.zuno.ai.ui.screens.HomeScreen
 import com.zuno.ai.ui.screens.PeerCallScreen
@@ -147,7 +147,7 @@ import com.zuno.ai.ui.screens.VoiceCallStatus
 import com.zuno.ai.ui.screens.VoiceModeScreen
 import com.zuno.ai.ui.screens.NewRoleplayScreen
 import com.zuno.ai.ui.screens.NewScheduleScreen
-import com.zuno.ai.ui.screens.NewTopicScreen
+import com.zuno.ai.ui.screens.NewCourseScreen
 import com.zuno.ai.ui.screens.OnboardingFlowScreen
 import com.zuno.ai.ui.screens.OnboardingScreen
 import com.zuno.ai.ui.screens.RoleplaysScreen
@@ -155,9 +155,9 @@ import com.zuno.ai.ui.screens.ScheduleActionsSheet
 import com.zuno.ai.ui.screens.ScheduleFormat
 import com.zuno.ai.ui.screens.ScheduledScreen
 import com.zuno.ai.ui.screens.SplashScreen
-import com.zuno.ai.ui.screens.TopicScreen
-import com.zuno.ai.ui.screens.TopicSettingsScreen
-import com.zuno.ai.ui.screens.TopicsScreen
+import com.zuno.ai.ui.screens.CourseScreen
+import com.zuno.ai.ui.screens.CourseSettingsScreen
+import com.zuno.ai.ui.screens.CoursesScreen
 import com.zuno.ai.ui.screens.displayName
 import com.zuno.ai.ui.theme.ZunoColors
 import com.zuno.ai.ui.theme.ZunoSpace
@@ -201,12 +201,12 @@ sealed interface ZunoRoute {
         val prefillTargetId: String? = null,
         val prefillIsRoleplay: Boolean = false,
     ) : ZunoRoute
-    data object Topics : ZunoRoute
-    data class ExploreTopics(val initialQuery: String = "") : ZunoRoute
-    data class CommunityTopicPreview(val idOrToken: String) : ZunoRoute
-    data object NewTopic : ZunoRoute
-    data class TopicSettings(val id: String) : ZunoRoute
-    data class Topic(val id: String) : ZunoRoute
+    data object Courses : ZunoRoute
+    data class ExploreCourses(val initialQuery: String = "") : ZunoRoute
+    data class CommunityCoursePreview(val idOrToken: String) : ZunoRoute
+    data object NewCourse : ZunoRoute
+    data class CourseSettings(val id: String) : ZunoRoute
+    data class Course(val id: String) : ZunoRoute
     data object Roleplays : ZunoRoute
     data class ExploreRoleplays(val initialQuery: String = "") : ZunoRoute
     data class CommunityRoleplayPreview(val idOrToken: String) : ZunoRoute
@@ -222,14 +222,14 @@ sealed interface ZunoRoute {
     ) : ZunoRoute
     /** 03a–03f interactive 5-stage voice lesson. */
     data class VoiceLesson(
-        val topicId: String,
+        val courseId: String,
         val lessonId: String,
         val conversationId: String,
         val position: Int,
         val totalLessons: Int,
     ) : ZunoRoute
     /** 04 · Lesson complete — Evaluation. */
-    data class LessonEvaluation(val topicId: String, val lessonId: String) : ZunoRoute
+    data class LessonEvaluation(val courseId: String, val lessonId: String) : ZunoRoute
     data object Settings : ZunoRoute
     data object SettingsPreferences : ZunoRoute
     data object SettingsExplanations : ZunoRoute
@@ -271,12 +271,12 @@ internal fun ZunoRoute.encode(): String = when (this) {
     is ZunoRoute.PeerCall -> "peer-call:$callId:$peerConversationId:$partnerId"
     ZunoRoute.Scheduled -> "scheduled"
     is ZunoRoute.NewSchedule -> "new-schedule:${editId.orEmpty()}:${prefillTargetId.orEmpty()}:$prefillIsRoleplay"
-    ZunoRoute.Topics -> "topics"
-    is ZunoRoute.ExploreTopics -> "explore-topics:$initialQuery"
-    is ZunoRoute.CommunityTopicPreview -> "topic-preview:$idOrToken"
-    ZunoRoute.NewTopic -> "new-topic"
-    is ZunoRoute.TopicSettings -> "topic-settings:$id"
-    is ZunoRoute.Topic -> "topic:$id"
+    ZunoRoute.Courses -> "courses"
+    is ZunoRoute.ExploreCourses -> "explore-courses:$initialQuery"
+    is ZunoRoute.CommunityCoursePreview -> "course-preview:$idOrToken"
+    ZunoRoute.NewCourse -> "new-course"
+    is ZunoRoute.CourseSettings -> "course-settings:$id"
+    is ZunoRoute.Course -> "course:$id"
     ZunoRoute.Roleplays -> "roleplays"
     is ZunoRoute.ExploreRoleplays -> "explore-roleplays:$initialQuery"
     is ZunoRoute.CommunityRoleplayPreview -> "roleplay-preview:$idOrToken"
@@ -284,8 +284,8 @@ internal fun ZunoRoute.encode(): String = when (this) {
     is ZunoRoute.RoleplaySettings -> "roleplay-settings:$id"
     is ZunoRoute.Chat -> "chat:$conversationId"
     is ZunoRoute.Voice -> "voice:$conversationId:$initialCaptionsOn:$isAudioOnly:${tutorId.orEmpty()}"
-    is ZunoRoute.VoiceLesson -> "voice-lesson:$topicId:$lessonId:$conversationId:$position:$totalLessons"
-    is ZunoRoute.LessonEvaluation -> "lesson-eval:$topicId:$lessonId"
+    is ZunoRoute.VoiceLesson -> "voice-lesson:$courseId:$lessonId:$conversationId:$position:$totalLessons"
+    is ZunoRoute.LessonEvaluation -> "lesson-eval:$courseId:$lessonId"
     ZunoRoute.Settings -> "settings"
     ZunoRoute.SettingsPreferences -> "settings:preferences"
     ZunoRoute.SettingsExplanations -> "settings:explanations"
@@ -344,12 +344,12 @@ internal fun decodeRoute(value: String): ZunoRoute = when {
             prefillIsRoleplay = parts.getOrNull(2)?.toBooleanStrictOrNull() ?: false,
         )
     }
-    value == "topics" -> ZunoRoute.Topics
-    value.startsWith("explore-topics:") -> ZunoRoute.ExploreTopics(value.removePrefix("explore-topics:"))
-    value.startsWith("topic-preview:") -> ZunoRoute.CommunityTopicPreview(value.removePrefix("topic-preview:"))
-    value == "new-topic" -> ZunoRoute.NewTopic
-    value.startsWith("topic-settings:") -> ZunoRoute.TopicSettings(value.removePrefix("topic-settings:"))
-    value.startsWith("topic:") -> ZunoRoute.Topic(value.removePrefix("topic:"))
+    value == "courses" -> ZunoRoute.Courses
+    value.startsWith("explore-courses:") -> ZunoRoute.ExploreCourses(value.removePrefix("explore-courses:"))
+    value.startsWith("course-preview:") -> ZunoRoute.CommunityCoursePreview(value.removePrefix("course-preview:"))
+    value == "new-course" -> ZunoRoute.NewCourse
+    value.startsWith("course-settings:") -> ZunoRoute.CourseSettings(value.removePrefix("course-settings:"))
+    value.startsWith("course:") -> ZunoRoute.Course(value.removePrefix("course:"))
     value == "roleplays" -> ZunoRoute.Roleplays
     value.startsWith("explore-roleplays:") -> ZunoRoute.ExploreRoleplays(value.removePrefix("explore-roleplays:"))
     value.startsWith("roleplay-preview:") -> ZunoRoute.CommunityRoleplayPreview(value.removePrefix("roleplay-preview:"))
@@ -360,19 +360,19 @@ internal fun decodeRoute(value: String): ZunoRoute = when {
         val parts = value.removePrefix("voice-lesson:").split(':')
         if (parts.size >= 5) {
             ZunoRoute.VoiceLesson(
-                topicId = parts[0],
+                courseId = parts[0],
                 lessonId = parts[1],
                 conversationId = parts[2],
                 position = parts[3].toIntOrNull() ?: 1,
                 totalLessons = parts[4].toIntOrNull() ?: 5,
             )
         } else {
-            ZunoRoute.Topics
+            ZunoRoute.Courses
         }
     }
     value.startsWith("lesson-eval:") -> {
         val parts = value.removePrefix("lesson-eval:").split(':')
-        if (parts.size >= 2) ZunoRoute.LessonEvaluation(parts[0], parts[1]) else ZunoRoute.Topics
+        if (parts.size >= 2) ZunoRoute.LessonEvaluation(parts[0], parts[1]) else ZunoRoute.Courses
     }
     value.startsWith("voice:") -> {
         val parts = value.removePrefix("voice:").split(':')
@@ -484,17 +484,17 @@ fun ZunoApp(
     val onboardingViewModel: OnboardingViewModel = viewModel()
     var splashDone by rememberSaveable { mutableStateOf(false) }
     val recent by zunoViewModel.recent.collectAsStateWithLifecycle()
-    val topics by zunoViewModel.topics.collectAsStateWithLifecycle()
+    val courses by zunoViewModel.courses.collectAsStateWithLifecycle()
     val topicDetails by zunoViewModel.topicDetails.collectAsStateWithLifecycle()
     val lessonEvaluations by zunoViewModel.lessonEvaluations.collectAsStateWithLifecycle()
     val savedVocabPhrases by zunoViewModel.savedVocabPhrases.collectAsStateWithLifecycle()
     val roleplays by zunoViewModel.roleplays.collectAsStateWithLifecycle()
     val roleplayDetails by zunoViewModel.roleplayDetails.collectAsStateWithLifecycle()
-    val discoverTopics by zunoViewModel.discoverTopics.collectAsStateWithLifecycle()
+    val discoverCourses by zunoViewModel.discoverCourses.collectAsStateWithLifecycle()
     val previewTopics by zunoViewModel.previewTopics.collectAsStateWithLifecycle()
     val discoverRoleplays by zunoViewModel.discoverRoleplays.collectAsStateWithLifecycle()
     val previewRoleplays by zunoViewModel.previewRoleplays.collectAsStateWithLifecycle()
-    val topicBuilder by zunoViewModel.topicBuilder.collectAsStateWithLifecycle()
+    val courseBuilder by zunoViewModel.courseBuilder.collectAsStateWithLifecycle()
     val roleplayBuilder by zunoViewModel.roleplayBuilder.collectAsStateWithLifecycle()
     val chats by zunoViewModel.chats.collectAsStateWithLifecycle()
     val chatsOverview by zunoViewModel.chatsOverview.collectAsStateWithLifecycle()
@@ -1249,7 +1249,7 @@ fun ZunoApp(
      * If microphone permission is declined, seamlessly launches in Quiet Mode (text replies, Sofía speaks aloud).
      */
     fun startLessonVoice(
-        topicId: String,
+        courseId: String,
         lessonId: String,
         replaceCurrent: Boolean = false,
         quietMode: Boolean = false,
@@ -1273,7 +1273,7 @@ fun ZunoApp(
                 voiceConversationId = ticket.conversationId
                 callStartedAt = System.currentTimeMillis() - (ticket.checkpoint?.elapsedSec ?: 0) * 1000L
                 val dest = ZunoRoute.VoiceLesson(
-                    topicId = topicId,
+                    courseId = courseId,
                     lessonId = ticket.lessonId,
                     conversationId = ticket.conversationId,
                     position = ticket.position,
@@ -1469,20 +1469,20 @@ fun ZunoApp(
     }
 
     /** Resumes a topic from the sidebar directly into its next unfinished lesson in voice/video mode. */
-    fun resumeTopicVoice(topicId: String) {
-        fun launchNextOrDetail(detail: TopicDetail) {
+    fun resumeCourseVoice(courseId: String) {
+        fun launchNextOrDetail(detail: CourseDetail) {
             val next = detail.nextLesson
             if (next != null) {
-                startLessonVoice(topicId, next.id)
+                startLessonVoice(courseId, next.id)
             } else {
-                navigate(ZunoRoute.Topic(topicId))
+                navigate(ZunoRoute.Course(courseId))
             }
         }
-        val cached = topicDetails[topicId]
+        val cached = topicDetails[courseId]
         if (cached != null) {
             launchNextOrDetail(cached)
         } else {
-            zunoViewModel.openTopicDetail(topicId, ::launchNextOrDetail)
+            zunoViewModel.openCourseDetail(courseId, ::launchNextOrDetail)
         }
     }
 
@@ -1543,24 +1543,24 @@ fun ZunoApp(
                     backStack.clear()
                     backStack.add(ZunoRoute.Home)
                     backStack.add(ZunoRoute.Scheduled)
-                    if (conversation.kind == ConversationKind.Lesson && conversation.topicId != null && conversation.lessonId != null) {
-                        backStack.add(ZunoRoute.Topic(conversation.topicId))
-                        startLessonVoice(conversation.topicId, conversation.lessonId)
+                    if (conversation.kind == ConversationKind.Lesson && conversation.courseId != null && conversation.lessonId != null) {
+                        backStack.add(ZunoRoute.Course(conversation.courseId))
+                        startLessonVoice(conversation.courseId, conversation.lessonId)
                     } else {
                         backStack.add(ZunoRoute.Chat(conversation.id))
                     }
                 }
             }
-            is DeepLink.Topic -> {
+            is DeepLink.Course -> {
                 backStack.clear()
                 backStack.add(ZunoRoute.Home)
-                backStack.add(ZunoRoute.Topic(link.topicId))
+                backStack.add(ZunoRoute.Course(link.courseId))
             }
-            is DeepLink.TopicPreview -> {
+            is DeepLink.CoursePreview -> {
                 backStack.clear()
                 backStack.add(ZunoRoute.Home)
-                backStack.add(ZunoRoute.Topics)
-                backStack.add(ZunoRoute.CommunityTopicPreview(link.idOrToken))
+                backStack.add(ZunoRoute.Courses)
+                backStack.add(ZunoRoute.CommunityCoursePreview(link.idOrToken))
             }
             is DeepLink.RoleplayPreview -> {
                 backStack.clear()
@@ -1770,13 +1770,13 @@ fun ZunoApp(
     var topicDeleteTarget by rememberSaveable { mutableStateOf<String?>(null) }
     var roleplayDeleteTarget by rememberSaveable { mutableStateOf<String?>(null) }
 
-    fun openNewTopic(initialQuery: String = "") {
-        zunoViewModel.resetTopicBuilder(initialQuery)
-        navigate(ZunoRoute.NewTopic)
+    fun openNewCourse(initialQuery: String = "") {
+        zunoViewModel.resetCourseBuilder(initialQuery)
+        navigate(ZunoRoute.NewCourse)
     }
 
-    fun leaveNewTopic() {
-        zunoViewModel.discardTopicDraft()
+    fun leaveNewCourse() {
+        zunoViewModel.discardCourseDraft()
         pop()
     }
 
@@ -1793,7 +1793,7 @@ fun ZunoApp(
     fun handleSectionNavTab(tab: HomeNavTab) {
         when (tab) {
             HomeNavTab.Home -> openHome(explore = false)
-            HomeNavTab.Learn -> if (route != ZunoRoute.Topics) openSection(ZunoRoute.Topics)
+            HomeNavTab.Learn -> if (route != ZunoRoute.Courses) openSection(ZunoRoute.Courses)
             HomeNavTab.Zuno -> withMicrophone(::startHomeCall)
             HomeNavTab.Chats -> openSection(ZunoRoute.Chats())
             HomeNavTab.More -> openHome(explore = true)
@@ -1801,20 +1801,20 @@ fun ZunoApp(
     }
 
     @Composable
-    fun topicMenu(summary: com.zuno.ai.data.TopicSummary, closeDetailOnDelete: Boolean = false): List<ZunoMenuAction> = buildList {
+    fun courseMenu(summary: com.zuno.ai.data.CourseSummary, closeDetailOnDelete: Boolean = false): List<ZunoMenuAction> = buildList {
         add(
-            ZunoMenuAction(stringResource(R.string.topics_menu_start_next), icon = R.drawable.zuno_ic_t_play_circle) {
+            ZunoMenuAction(stringResource(R.string.courses_menu_start_next), icon = R.drawable.zuno_ic_t_play_circle) {
                 val detail = topicDetails[summary.id]
                 if (detail != null) {
                     val target = detail.nextLesson ?: detail.lessons.firstOrNull()
                     if (target != null) startLessonVoice(summary.id, target.id)
                 } else {
-                    navigate(ZunoRoute.Topic(summary.id))
+                    navigate(ZunoRoute.Course(summary.id))
                 }
             },
         )
         add(
-            ZunoMenuAction(stringResource(R.string.topics_menu_schedule), icon = R.drawable.zuno_ic_t_calendar) {
+            ZunoMenuAction(stringResource(R.string.courses_menu_schedule), icon = R.drawable.zuno_ic_t_calendar) {
                 navigate(ZunoRoute.NewSchedule(prefillTargetId = summary.id, prefillIsRoleplay = false))
             },
         )
@@ -1823,7 +1823,7 @@ fun ZunoApp(
                 stringResource(if (summary.pinned) R.string.chat_menu_unpin else R.string.chat_menu_pin),
                 icon = if (summary.pinned) R.drawable.zuno_ic_t_pin_off else R.drawable.zuno_ic_t_pin,
             ) {
-                zunoViewModel.setTopicPinned(summary.id, !summary.pinned) { pinned ->
+                zunoViewModel.setCoursePinned(summary.id, !summary.pinned) { pinned ->
                     toasts.show(
                         ToastEvent(str(if (pinned) R.string.chat_pinned_toast else R.string.chat_unpinned_toast), ToastIcon.Pin),
                     )
@@ -1844,26 +1844,26 @@ fun ZunoApp(
         }
         if (summary.isUserOwned) {
             add(
-                ZunoMenuAction(stringResource(R.string.topics_menu_settings), icon = R.drawable.zuno_ic_t_settings) {
-                    navigate(ZunoRoute.TopicSettings(summary.id))
+                ZunoMenuAction(stringResource(R.string.courses_menu_settings), icon = R.drawable.zuno_ic_t_settings) {
+                    navigate(ZunoRoute.CourseSettings(summary.id))
                 },
             )
         } else {
             add(
                 ZunoMenuAction(stringResource(R.string.chat_menu_report), icon = R.drawable.zuno_ic_t_flag) {
-                    topicReportTarget = summary.sourceTopicId ?: summary.id
+                    topicReportTarget = summary.sourceCourseId ?: summary.id
                 },
             )
         }
         add(
             ZunoMenuAction(
-                stringResource(if (summary.isUserOwned) R.string.common_delete else R.string.topics_menu_remove),
+                stringResource(if (summary.isUserOwned) R.string.common_delete else R.string.courses_menu_remove),
                 icon = R.drawable.zuno_ic_t_trash,
                 destructive = true,
                 dividerBefore = true,
             ) {
                 if (closeDetailOnDelete) {
-                    zunoViewModel.deleteTopic(summary.id)
+                    zunoViewModel.deleteCourse(summary.id)
                     pop()
                 } else {
                     topicDeleteTarget = summary.id
@@ -1885,7 +1885,7 @@ fun ZunoApp(
             },
         )
         add(
-            ZunoMenuAction(stringResource(R.string.topics_menu_schedule), icon = R.drawable.zuno_ic_t_clock) {
+            ZunoMenuAction(stringResource(R.string.courses_menu_schedule), icon = R.drawable.zuno_ic_t_clock) {
                 navigate(ZunoRoute.NewSchedule(prefillTargetId = rp.id, prefillIsRoleplay = true))
             },
         )
@@ -1927,7 +1927,7 @@ fun ZunoApp(
         }
         add(
             ZunoMenuAction(
-                stringResource(if (rp.isUserOwned) R.string.common_delete else R.string.topics_menu_remove),
+                stringResource(if (rp.isUserOwned) R.string.common_delete else R.string.courses_menu_remove),
                 icon = R.drawable.zuno_ic_t_trash,
                 destructive = true,
                 dividerBefore = true,
@@ -1946,8 +1946,8 @@ fun ZunoApp(
         if (voiceConversationId != null) endVoice()
         zunoViewModel.startSchedule(schedule.id) { conversation ->
             when {
-                conversation.kind == ConversationKind.Lesson && conversation.topicId != null && conversation.lessonId != null ->
-                    startLessonVoice(conversation.topicId, conversation.lessonId)
+                conversation.kind == ConversationKind.Lesson && conversation.courseId != null && conversation.lessonId != null ->
+                    startLessonVoice(conversation.courseId, conversation.lessonId)
                 conversation.kind == ConversationKind.Roleplay && conversation.roleplayId != null ->
                     startRoleplayVoice(conversation.roleplayId)
                 else ->
@@ -2059,13 +2059,13 @@ fun ZunoApp(
                 })
                 add(
                     ZunoMenuAction(
-                        stringResource(R.string.chat_menu_turn_into_topic),
+                        stringResource(R.string.chat_menu_turn_into_course),
                         icon = R.drawable.zuno_ic_t_book_open,
                         dividerBefore = true,
                     ) {
                         if (inVoice) endVoice()
                         val seed = zunoViewModel.prefillTopicFromChat(conversationId)
-                        openNewTopic(seed)
+                        openNewCourse(seed)
                     },
                 )
                 add(
@@ -2079,9 +2079,9 @@ fun ZunoApp(
                     },
                 )
             }
-            if (conversation?.kind == ConversationKind.Lesson && conversation.topicId != null) {
-                add(ZunoMenuAction(stringResource(R.string.chat_menu_back_to_topic), icon = R.drawable.zuno_ic_t_arrow_right) {
-                    navigate(ZunoRoute.Topic(conversation.topicId))
+            if (conversation?.kind == ConversationKind.Lesson && conversation.courseId != null) {
+                add(ZunoMenuAction(stringResource(R.string.chat_menu_back_to_course), icon = R.drawable.zuno_ic_t_arrow_right) {
+                    navigate(ZunoRoute.Course(conversation.courseId))
                 })
             }
             if (conversation?.kind == ConversationKind.Roleplay && conversation.roleplayId != null) {
@@ -2178,17 +2178,17 @@ fun ZunoApp(
                     },
                     onParseTurn = zunoViewModel::parseOnboardingTurn,
                     onCompleteOnboarding = zunoViewModel::completeOnboarding,
-                    onStartLesson = { starterTopic, chosenLesson ->
+                    onStartLesson = { starterCourse, chosenLesson ->
                         val desiredTag = appLanguage.bcp47
                         if (AppCompatDelegate.getApplicationLocales().toLanguageTags() != desiredTag) {
                             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(desiredTag))
                         }
-                        val targetLesson = chosenLesson ?: starterTopic.nextLesson ?: starterTopic.lessons.firstOrNull()
+                        val targetLesson = chosenLesson ?: starterCourse.nextLesson ?: starterCourse.lessons.firstOrNull()
                         backStack.clear()
                         backStack.add(ZunoRoute.Home)
-                        backStack.add(ZunoRoute.Topic(starterTopic.summary.id))
+                        backStack.add(ZunoRoute.Course(starterCourse.summary.id))
                         if (targetLesson != null) {
-                            startLessonVoice(starterTopic.summary.id, targetLesson.id)
+                            startLessonVoice(starterCourse.summary.id, targetLesson.id)
                         }
                     },
                     onGoHome = {
@@ -2323,14 +2323,14 @@ fun ZunoApp(
                         onAvatarClick = { navigate(ZunoRoute.Settings) },
                         onNotificationsClick = { navigate(ZunoRoute.Notifications) },
                         onDailyGoalContinue = {
-                            val firstTopic = recent.firstOrNull { it.kind == RecentKind.Topic }
+                            val firstTopic = recent.firstOrNull { it.kind == RecentKind.Course }
                             when {
-                                firstTopic != null -> resumeTopicVoice(firstTopic.id)
+                                firstTopic != null -> resumeCourseVoice(firstTopic.id)
                                 latestConversationId != null -> resumeConversationVoice(latestConversationId)
-                                else -> openSection(ZunoRoute.Topics)
+                                else -> openSection(ZunoRoute.Courses)
                             }
                         },
-                        onOpenTopics = { openSection(ZunoRoute.Topics) },
+                        onOpenCourses = { openSection(ZunoRoute.Courses) },
                         onOpenChats = { openSection(ZunoRoute.Chats()) },
                         onOpenPartners = { openSection(ZunoRoute.Community) },
                         onOpenLiveRooms = { openSection(ZunoRoute.LiveRooms) },
@@ -2352,7 +2352,7 @@ fun ZunoApp(
                         },
                         onOpenRecentSession = { session ->
                             when (session.kind) {
-                                RecentKind.Topic -> resumeTopicVoice(session.id)
+                                RecentKind.Course -> resumeCourseVoice(session.id)
                                 RecentKind.Roleplay -> startRoleplayVoice(session.id)
                                 RecentKind.FreeTalk -> resumeConversationVoice(session.conversationId ?: session.id)
                             }
@@ -2501,7 +2501,7 @@ fun ZunoApp(
                         onNavigateTab = { tab ->
                             when (tab) {
                                 HomeNavTab.Home -> openHome(explore = false)
-                                HomeNavTab.Learn -> openSection(ZunoRoute.Topics)
+                                HomeNavTab.Learn -> openSection(ZunoRoute.Courses)
                                 HomeNavTab.Zuno -> withMicrophone(::startHomeCall)
                                 HomeNavTab.Chats -> Unit
                                 HomeNavTab.More -> openHome(explore = true)
@@ -2716,82 +2716,82 @@ fun ZunoApp(
                     )
                 }
 
-                ZunoRoute.Topics -> {
+                ZunoRoute.Courses -> {
                     LaunchedEffect(Unit) {
-                        zunoViewModel.loadTopics()
-                        if (discoverTopics.items == null) zunoViewModel.loadDiscoverTopics()
+                        zunoViewModel.loadCourses()
+                        if (discoverCourses.items == null) zunoViewModel.loadDiscoverCourses()
                     }
-                    val discoverItems = remember(discoverTopics.items) {
-                        val res = discoverTopics.items
+                    val discoverItems = remember(discoverCourses.items) {
+                        val res = discoverCourses.items
                         if (res == null) emptyList() else res.official + res.community
                     }
-                    val itemMenus = topics.items.orEmpty().associate { summary ->
-                        summary.id to topicMenu(summary)
+                    val itemMenus = courses.items.orEmpty().associate { summary ->
+                        summary.id to courseMenu(summary)
                     }
-                    TopicsScreen(
-                        topics = topics.items,
-                        loading = topics.loading,
-                        error = topics.error,
+                    CoursesScreen(
+                        courses = courses.items,
+                        loading = courses.loading,
+                        error = courses.error,
                         discoverPreview = discoverItems,
                         menuForTopic = { itemMenus[it.id].orEmpty() },
                         onRetry = {
-                            zunoViewModel.loadTopics()
-                            zunoViewModel.loadDiscoverTopics()
+                            zunoViewModel.loadCourses()
+                            zunoViewModel.loadDiscoverCourses()
                         },
-                        onOpen = { navigate(ZunoRoute.Topic(it)) },
-                        onCreate = { openNewTopic("") },
-                        onExplore = { q -> navigate(ZunoRoute.ExploreTopics(q)) },
-                        onOpenPreview = { id -> navigate(ZunoRoute.CommunityTopicPreview(id)) },
+                        onOpen = { navigate(ZunoRoute.Course(it)) },
+                        onCreate = { openNewCourse("") },
+                        onExplore = { q -> navigate(ZunoRoute.ExploreCourses(q)) },
+                        onOpenPreview = { id -> navigate(ZunoRoute.CommunityCoursePreview(id)) },
                         onNavTabSelected = ::handleSectionNavTab,
                         onBack = ::pop,
-                        recommendedTopics = profile?.recommendedTopics.orEmpty(),
+                        recommendedCourses = profile?.recommendedCourses.orEmpty(),
                         busy = busy,
                         onSelectRecommended = { rec ->
-                            zunoViewModel.createTopicFromRecommendation(rec) { created ->
-                                navigate(ZunoRoute.Topic(created.summary.id))
+                            zunoViewModel.createCourseFromRecommendation(rec) { created ->
+                                navigate(ZunoRoute.Course(created.summary.id))
                             }
                         },
                         modifier = screenModifier,
                     )
                 }
 
-                is ZunoRoute.ExploreTopics -> {
-                    ExploreTopicsScreen(
-                        discover = discoverTopics,
+                is ZunoRoute.ExploreCourses -> {
+                    ExploreCoursesScreen(
+                        discover = discoverCourses,
                         initialQuery = screen.initialQuery,
                         languageName = language.displayName(appLanguage),
                         onBack = ::pop,
-                        onFilterChanged = { cat, q -> zunoViewModel.loadDiscoverTopics(cat, q) },
-                        onOpenPreview = { item -> navigate(ZunoRoute.CommunityTopicPreview(item.id)) },
-                        onCreateFromQuery = { q -> openNewTopic(q) },
+                        onFilterChanged = { cat, q -> zunoViewModel.loadDiscoverCourses(cat, q) },
+                        onOpenPreview = { item -> navigate(ZunoRoute.CommunityCoursePreview(item.id)) },
+                        onCreateFromQuery = { q -> openNewCourse(q) },
                         modifier = screenModifier,
                     )
                 }
 
-                is ZunoRoute.CommunityTopicPreview -> {
-                    LaunchedEffect(screen.idOrToken) { zunoViewModel.loadDiscoverTopic(screen.idOrToken) }
+                is ZunoRoute.CommunityCoursePreview -> {
+                    LaunchedEffect(screen.idOrToken) { zunoViewModel.loadDiscoverCourse(screen.idOrToken) }
                     val previewState = previewTopics[screen.idOrToken] ?: com.zuno.ai.viewmodel.Loadable(loading = true)
-                    CommunityTopicPreviewScreen(
+                    CommunityCoursePreviewScreen(
                         preview = previewState,
                         busy = busy,
                         onBack = ::pop,
-                        onRetry = { zunoViewModel.loadDiscoverTopic(screen.idOrToken) },
+                        onRetry = { zunoViewModel.loadDiscoverCourse(screen.idOrToken) },
                         onAddOrOpen = { item ->
-                            if (item.alreadySaved && item.savedTopicId != null) {
-                                val firstLessonId = topicDetails[item.savedTopicId]?.lessons?.firstOrNull()?.id
+                            if (item.alreadySaved && item.savedCourseId != null) {
+                                val firstLessonId = topicDetails[item.savedCourseId]?.lessons?.firstOrNull()?.id
                                 if (firstLessonId != null) {
-                                    startLessonVoice(item.savedTopicId, firstLessonId)
+                                    startLessonVoice(item.savedCourseId, firstLessonId)
                                 } else {
-                                    replace(ZunoRoute.Topic(item.savedTopicId))
+                                    replace(ZunoRoute.Course(item.savedCourseId))
                                 }
                             } else {
-                                zunoViewModel.saveDiscoverTopic(item.id) { saved ->
+                                zunoViewModel.saveDiscoverCourse(item.id) { saved ->
                                     toasts.show(
                                         ToastEvent(
-                                            message = str(R.string.topic_saved_toast),
+                                            message = str(R.string.course_saved_toast),
                                             icon = ToastIcon.Check,
                                             actionLabel = str(R.string.common_undo),
-                                            onAction = { zunoViewModel.deleteTopic(saved.summary.id) },
+                                            onAction = { zunoViewModel.deleteCourse(saved.summary.id) },
                                         ),
                                     )
                                 }
@@ -2804,18 +2804,18 @@ fun ZunoApp(
                     )
                 }
 
-                ZunoRoute.NewTopic -> {
-                    BackHandler(enabled = true) { leaveNewTopic() }
-                    NewTopicScreen(
-                        builder = topicBuilder,
+                ZunoRoute.NewCourse -> {
+                    BackHandler(enabled = true) { leaveNewCourse() }
+                    NewCourseScreen(
+                        builder = courseBuilder,
                         firstName = profile?.firstName?.ifBlank { null },
                         busy = busy,
                         attachments = drafts[TOPIC_DRAFT_KEY].orEmpty(),
-                        onBack = ::leaveNewTopic,
-                        onSendTurn = zunoViewModel::sendTopicBuilderTurn,
+                        onBack = ::leaveNewCourse,
+                        onSendTurn = zunoViewModel::sendCourseBuilderTurn,
                         onAcceptDraft = { draft ->
-                            zunoViewModel.acceptTopicDraft(draft) { created ->
-                                replace(ZunoRoute.TopicSettings(created.summary.id))
+                            zunoViewModel.acceptCourseDraft(draft) { created ->
+                                replace(ZunoRoute.CourseSettings(created.summary.id))
                             }
                         },
                         onAttach = { openAttachmentSheet(TOPIC_DRAFT_KEY) },
@@ -2827,53 +2827,53 @@ fun ZunoApp(
                     )
                 }
 
-                is ZunoRoute.TopicSettings -> {
+                is ZunoRoute.CourseSettings -> {
                     val detail = topicDetails[screen.id]
                     LaunchedEffect(screen.id) {
-                        if (detail == null) zunoViewModel.loadTopic(screen.id)
+                        if (detail == null) zunoViewModel.loadCourse(screen.id)
                     }
-                    TopicSettingsScreen(
-                        topic = detail,
+                    CourseSettingsScreen(
+                        course = detail,
                         languageName = language.displayName(appLanguage),
                         level = profile?.level ?: "B1",
                         busy = busy,
                         onBack = {
-                            if (backStack.getOrNull(backStack.lastIndex - 1) == ZunoRoute.Topic(screen.id)) {
+                            if (backStack.getOrNull(backStack.lastIndex - 1) == ZunoRoute.Course(screen.id)) {
                                 pop()
                             } else {
-                                replace(ZunoRoute.Topic(screen.id))
+                                replace(ZunoRoute.Course(screen.id))
                             }
                         },
-                        onSelectPublic = { public -> zunoViewModel.setTopicShare(screen.id, public) },
+                        onSelectPublic = { public -> zunoViewModel.setCourseShare(screen.id, public) },
                         onShare = ::shareLink,
                         onCopyLink = ::copyLink,
                         onPrimaryAction = { topic ->
-                            if (topic.summary.status == com.zuno.ai.data.TopicStatus.NotStarted) {
+                            if (topic.summary.status == com.zuno.ai.data.CourseStatus.NotStarted) {
                                 val firstLesson = topic.lessons.firstOrNull()
-                                replace(ZunoRoute.Topic(screen.id))
+                                replace(ZunoRoute.Course(screen.id))
                                 if (firstLesson != null) startLessonVoice(screen.id, firstLesson.id)
                             } else {
-                                replace(ZunoRoute.Topic(screen.id))
+                                replace(ZunoRoute.Course(screen.id))
                             }
                         },
-                        onUpdateTitle = { title -> zunoViewModel.updateTopic(screen.id, title = title) },
-                        onUpdateCategory = { cat -> zunoViewModel.updateTopic(screen.id, category = cat) },
+                        onUpdateTitle = { title -> zunoViewModel.updateCourse(screen.id, title = title) },
+                        onUpdateCategory = { cat -> zunoViewModel.updateCourse(screen.id, category = cat) },
                         onOpenLearning = { navigate(ZunoRoute.SettingsLearning) },
                         onDelete = { topicDeleteTarget = screen.id },
                         modifier = screenModifier,
                     )
                 }
 
-                is ZunoRoute.Topic -> {
-                    LaunchedEffect(screen.id) { zunoViewModel.loadTopic(screen.id) }
+                is ZunoRoute.Course -> {
+                    LaunchedEffect(screen.id) { zunoViewModel.loadCourse(screen.id) }
                     val detail = topicDetails[screen.id]
-                    val menu = detail?.let { topicMenu(it.summary, closeDetailOnDelete = true) }.orEmpty()
-                    TopicScreen(
-                        topic = detail,
+                    val menu = detail?.let { courseMenu(it.summary, closeDetailOnDelete = true) }.orEmpty()
+                    CourseScreen(
+                        course = detail,
                         busy = busy,
                         menu = menu,
                         onBack = ::pop,
-                        onRetry = { zunoViewModel.loadTopic(screen.id) },
+                        onRetry = { zunoViewModel.loadCourse(screen.id) },
                         onStartLesson = { lesson -> startLessonVoice(screen.id, lesson.id) },
                         onOpenEvaluation = { lesson -> navigate(ZunoRoute.LessonEvaluation(screen.id, lesson.id)) },
                         modifier = screenModifier,
@@ -3024,8 +3024,8 @@ fun ZunoApp(
                             )
                         },
                         onSelectPracticeBridge = { action ->
-                            if (action.kind == "topic") {
-                                openNewTopic(action.seedPrompt)
+                            if (action.kind == "course") {
+                                openNewCourse(action.seedPrompt)
                             } else {
                                 openNewRoleplay(action.seedPrompt)
                             }
@@ -3199,7 +3199,7 @@ fun ZunoApp(
                         },
                         onSwitchTopic = {
                             if (inVoice) endVoice()
-                            openSection(ZunoRoute.Topics)
+                            openSection(ZunoRoute.Courses)
                         },
                         onEnd = {
                             if (inVoice) endVoice() else leaveVoice(screen.conversationId)
@@ -3234,7 +3234,7 @@ fun ZunoApp(
                     onEndVoice = { commit -> endVoice(commit = commit) },
                     onReconnectLesson = { quiet ->
                         startLessonVoice(
-                            topicId = screen.topicId,
+                            courseId = screen.courseId,
                             lessonId = screen.lessonId,
                             replaceCurrent = true,
                             quietMode = quiet,
@@ -3242,7 +3242,7 @@ fun ZunoApp(
                         )
                     },
                     onReplaceWithEvaluation = {
-                        replace(ZunoRoute.LessonEvaluation(screen.topicId, screen.lessonId))
+                        replace(ZunoRoute.LessonEvaluation(screen.courseId, screen.lessonId))
                     },
                     onPop = { pop() },
                     modifier = screenModifier,
@@ -3259,23 +3259,23 @@ fun ZunoApp(
                     activeTutor = activeTutor,
                     busy = busy,
                     onStartNextLesson = { nextLessonId ->
-                        startLessonVoice(screen.topicId, nextLessonId, replaceCurrent = true)
+                        startLessonVoice(screen.courseId, nextLessonId, replaceCurrent = true)
                     },
                     onPracticeLesson = { resume, startFresh ->
                         startLessonVoice(
-                            topicId = screen.topicId,
+                            courseId = screen.courseId,
                             lessonId = screen.lessonId,
                             replaceCurrent = true,
                             resume = resume,
                             startFresh = startFresh,
                         )
                     },
-                    onBackToTopic = {
+                    onBackToCourse = {
                         val prev = backStack.getOrNull(backStack.lastIndex - 1)
-                        if (prev == ZunoRoute.Topic(screen.topicId)) {
+                        if (prev == ZunoRoute.Course(screen.courseId)) {
                             pop()
                         } else {
-                            replace(ZunoRoute.Topic(screen.topicId))
+                            replace(ZunoRoute.Course(screen.courseId))
                         }
                     },
                     modifier = screenModifier,
@@ -3317,7 +3317,7 @@ fun ZunoApp(
                         onLogGoal = { goal ->
                             when (goal.id) {
                                 "vocab" -> navigate(ZunoRoute.Vocabulary)
-                                "lessons" -> navigate(ZunoRoute.Topics)
+                                "lessons" -> navigate(ZunoRoute.Courses)
                                 else -> withMicrophone(::startHomeCall)
                             }
                         },
@@ -3566,11 +3566,11 @@ fun ZunoApp(
     }
 
     topicShareTarget?.let { id ->
-        val summary = topicDetails[id]?.summary ?: topics.items?.firstOrNull { it.id == id }
+        val summary = topicDetails[id]?.summary ?: courses.items?.firstOrNull { it.id == id }
         val displayUrl = summary?.shareUrl?.removePrefix("https://")?.removePrefix("http://")
         val linkSub = if (displayUrl != null) {
             if ((summary.learnersCount) > 0) {
-                "$displayUrl · ${str(R.string.topics_learners_count, summary.learnersCount)}"
+                "$displayUrl · ${str(R.string.courses_learners_count, summary.learnersCount)}"
             } else {
                 displayUrl
             }
@@ -3578,15 +3578,15 @@ fun ZunoApp(
             null
         }
         ZunoShareSheet(
-            title = stringResource(R.string.topics_share_sheet_title),
-            onlyMeDescription = stringResource(R.string.topics_settings_only_me_desc),
-            publicTitle = stringResource(R.string.topics_settings_public_title),
-            publicDescription = stringResource(R.string.topics_settings_public_desc),
+            title = stringResource(R.string.courses_share_sheet_title),
+            onlyMeDescription = stringResource(R.string.courses_settings_only_me_desc),
+            publicTitle = stringResource(R.string.courses_settings_public_title),
+            publicDescription = stringResource(R.string.courses_settings_public_desc),
             linkSubtitle = linkSub,
             isPublic = summary?.isPublic == true,
             shareUrl = summary?.shareUrl,
             busy = busy,
-            onSelectPublic = { public -> zunoViewModel.setTopicShare(id, public) },
+            onSelectPublic = { public -> zunoViewModel.setCourseShare(id, public) },
             onShare = { summary?.shareUrl?.let(::shareLink) },
             onCopyLink = { summary?.shareUrl?.let(::copyLink) },
             onDismiss = { topicShareTarget = null },
@@ -3607,9 +3607,9 @@ fun ZunoApp(
         }
         ZunoShareSheet(
             title = stringResource(R.string.roleplays_share_sheet_title),
-            onlyMeDescription = stringResource(R.string.topics_settings_only_me_desc),
-            publicTitle = stringResource(R.string.topics_settings_public_title),
-            publicDescription = stringResource(R.string.topics_settings_public_desc),
+            onlyMeDescription = stringResource(R.string.courses_settings_only_me_desc),
+            publicTitle = stringResource(R.string.courses_settings_public_title),
+            publicDescription = stringResource(R.string.courses_settings_public_desc),
             linkSubtitle = linkSub,
             isPublic = rp?.isPublic == true,
             shareUrl = rp?.shareUrl,
@@ -3625,7 +3625,7 @@ fun ZunoApp(
         ZunoReportSheet(
             busy = busy,
             onSubmit = { reason, details ->
-                zunoViewModel.reportTopic(id, reason, details) {
+                zunoViewModel.reportCourse(id, reason, details) {
                     topicReportTarget = null
                     toasts.show(ToastEvent(str(R.string.report_sent_toast), ToastIcon.Check))
                 }
@@ -3648,8 +3648,8 @@ fun ZunoApp(
     }
 
     topicDeleteTarget?.let { id ->
-        val summary = topics.items?.firstOrNull { it.id == id } ?: topicDetails[id]?.summary
-        val actionLabel = stringResource(if (summary?.isUserOwned != false) R.string.common_delete else R.string.topics_menu_remove)
+        val summary = courses.items?.firstOrNull { it.id == id } ?: topicDetails[id]?.summary
+        val actionLabel = stringResource(if (summary?.isUserOwned != false) R.string.common_delete else R.string.courses_menu_remove)
         ZunoDialog(
             title = "$actionLabel “${summary?.title.orEmpty()}”?",
             body = stringResource(R.string.chat_delete_body, summary?.title.orEmpty()),
@@ -3657,9 +3657,9 @@ fun ZunoApp(
             destructive = true,
             onConfirm = {
                 topicDeleteTarget = null
-                zunoViewModel.deleteTopic(id)
-                if (route is ZunoRoute.TopicSettings || route is ZunoRoute.Topic) {
-                    openSection(ZunoRoute.Topics)
+                zunoViewModel.deleteCourse(id)
+                if (route is ZunoRoute.CourseSettings || route is ZunoRoute.Course) {
+                    openSection(ZunoRoute.Courses)
                 }
             },
             onDismiss = { topicDeleteTarget = null },
@@ -3668,7 +3668,7 @@ fun ZunoApp(
 
     roleplayDeleteTarget?.let { id ->
         val rp = roleplays.items?.firstOrNull { it.id == id } ?: roleplayDetails[id]
-        val actionLabel = stringResource(if (rp?.isUserOwned != false) R.string.common_delete else R.string.topics_menu_remove)
+        val actionLabel = stringResource(if (rp?.isUserOwned != false) R.string.common_delete else R.string.courses_menu_remove)
         ZunoDialog(
             title = "$actionLabel “${rp?.title.orEmpty()}”?",
             body = stringResource(R.string.chat_delete_body, rp?.title.orEmpty()),

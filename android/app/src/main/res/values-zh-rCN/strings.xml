@@ -12,13 +12,13 @@
 
     <!-- Drawer -->
     <string name="drawer_free_talk">自由对话</string>
-    <string name="drawer_topics">主题课程</string>
+    <string name="drawer_courses">课程课程</string>
     <string name="drawer_roleplays">角色扮演</string>
     <string name="drawer_progress">学习进度</string>
     <string name="drawer_vocabulary">词汇本</string>
     <string name="drawer_unread_count">%1$d 条未读</string>
     <string name="drawer_recent_sessions">最近会话</string>
-    <string name="drawer_recent_empty">你的对话、主题课程和角色扮演会显示在这里。</string>
+    <string name="drawer_recent_empty">你的对话、课程课程和角色扮演会显示在这里。</string>
     <string name="drawer_upgrade_banner">升级 Zuno Pro，解锁更多功能</string>
     <string name="drawer_upgrade_action">升级</string>
     <string name="drawer_settings">设置</string>
@@ -142,7 +142,7 @@
     <string name="settings_notif_scheduled_sub">开始前 10 分钟提醒</string>
     <string name="settings_notif_updates">动态更新</string>
     <string name="settings_notif_progress">进度与里程碑</string>
-    <string name="settings_notif_new_topics">新主题与角色扮演</string>
+    <string name="settings_notif_new_courses">新课程与角色扮演</string>
     <string name="settings_notif_email">邮件</string>
     <string name="settings_notif_weekly_summary">每周总结</string>
     <string name="settings_notif_weekly_summary_sub">你的词汇量、学习时长与进度</string>

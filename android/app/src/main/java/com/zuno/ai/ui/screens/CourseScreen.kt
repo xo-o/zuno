@@ -27,11 +27,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.zuno.ai.R
 import com.zuno.ai.data.DiscoverRoleplay
-import com.zuno.ai.data.DiscoverTopic
+import com.zuno.ai.data.DiscoverCourse
 import com.zuno.ai.data.LessonState
-import com.zuno.ai.data.TopicDetail
-import com.zuno.ai.data.TopicLesson
-import com.zuno.ai.data.TopicStatus
+import com.zuno.ai.data.CourseDetail
+import com.zuno.ai.data.CourseLesson
+import com.zuno.ai.data.CourseStatus
 import com.zuno.ai.ui.components.LessonStatus
 import com.zuno.ai.ui.components.ZunoBackTitleTopBar
 import com.zuno.ai.ui.components.ZunoButton
@@ -61,17 +61,17 @@ import com.zuno.ai.viewmodel.Loadable
  * primary `Continue` CTA) and the 5-lesson learning path.
  */
 @Composable
-fun TopicScreen(
-    topic: TopicDetail?,
+fun CourseScreen(
+    course: CourseDetail?,
     busy: Boolean,
     menu: List<ZunoMenuAction>,
     onBack: () -> Unit,
     onRetry: () -> Unit,
-    onStartLesson: (TopicLesson) -> Unit,
-    onOpenEvaluation: (TopicLesson) -> Unit,
+    onStartLesson: (CourseLesson) -> Unit,
+    onOpenEvaluation: (CourseLesson) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var jumpAheadLesson by remember { mutableStateOf<TopicLesson?>(null) }
+    var jumpAheadLesson by remember { mutableStateOf<CourseLesson?>(null) }
 
     Column(
         modifier = modifier
@@ -80,23 +80,23 @@ fun TopicScreen(
             .statusBarsPadding(),
     ) {
         ZunoBackTitleTopBar(
-            title = stringResource(R.string.schedule_kind_topic),
+            title = stringResource(R.string.schedule_kind_course),
             onBack = onBack,
-            trailing = if (topic != null && menu.isNotEmpty()) {
+            trailing = if (course != null && menu.isNotEmpty()) {
                 { ZunoOverflowMenu(actions = menu, size = ZunoIconButtonSize.Large) }
             } else {
                 null
             },
         )
-        if (topic == null) {
+        if (course == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 ZunoLoadState(error = null, onRetry = onRetry)
             }
             return@Column
         }
 
-        val upNextLesson = topic.nextLesson ?: topic.lessons.firstOrNull()
-        val summary = topic.summary
+        val upNextLesson = course.nextLesson ?: course.lessons.firstOrNull()
+        val summary = course.summary
 
         Column(
             modifier = Modifier
@@ -106,13 +106,13 @@ fun TopicScreen(
                 .padding(start = zunoLayout.screenPaddingH, end = zunoLayout.screenPaddingH, top = ZunoSpace.s8, bottom = ZunoSpace.s24),
             verticalArrangement = Arrangement.spacedBy(ZunoSpace.s24),
         ) {
-            TopicHero(topic = topic)
+            TopicHero(course = course)
 
-            if (topic.lessons.isNotEmpty()) {
+            if (course.lessons.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8)) {
                     Text(
                         text = stringResource(
-                            R.string.topic_ui_lessons_done_header,
+                            R.string.course_ui_lessons_done_header,
                             summary.completedLessons,
                             summary.totalLessons,
                         ),
@@ -120,8 +120,8 @@ fun TopicScreen(
                         color = ZunoColors.TextTertiary,
                     )
                     ZunoListGroup {
-                        topic.lessons.forEachIndexed { index, lesson ->
-                            val isUpNext = summary.status != TopicStatus.Completed && lesson.id == upNextLesson?.id
+                        course.lessons.forEachIndexed { index, lesson ->
+                            val isUpNext = summary.status != CourseStatus.Completed && lesson.id == upNextLesson?.id
                             val rowStatus = when {
                                 lesson.state == LessonState.Done -> LessonStatus.Done
                                 isUpNext || lesson.state == LessonState.Paused || lesson.state == LessonState.Current -> LessonStatus.Current
@@ -129,8 +129,8 @@ fun TopicScreen(
                             }
                             val rowMeta = when {
                                 lesson.state == LessonState.Done -> stringResource(R.string.lesson_eval_stage_done)
-                                isUpNext -> stringResource(R.string.topic_ui_up_next_min, 5)
-                                else -> stringResource(R.string.topics_lesson_est_min)
+                                isUpNext -> stringResource(R.string.course_ui_up_next_min, 5)
+                                else -> stringResource(R.string.courses_lesson_est_min)
                             }
                             ZunoLessonRow(
                                 number = lesson.position,
@@ -156,12 +156,12 @@ fun TopicScreen(
 
         if (upNextLesson != null) {
             val ctaLabel = when {
-                summary.status == TopicStatus.Completed ->
-                    stringResource(R.string.topic_ui_review_lesson_n, upNextLesson.position)
-                summary.status == TopicStatus.NotStarted ->
-                    stringResource(R.string.topic_ui_start_lesson_n, upNextLesson.position)
+                summary.status == CourseStatus.Completed ->
+                    stringResource(R.string.course_ui_review_lesson_n, upNextLesson.position)
+                summary.status == CourseStatus.NotStarted ->
+                    stringResource(R.string.course_ui_start_lesson_n, upNextLesson.position)
                 else ->
-                    stringResource(R.string.topic_ui_continue_lesson_n, upNextLesson.position)
+                    stringResource(R.string.course_ui_continue_lesson_n, upNextLesson.position)
             }
             Column(
                 modifier = Modifier
@@ -195,9 +195,9 @@ fun TopicScreen(
 
     jumpAheadLesson?.let { target ->
         ZunoDialog(
-            title = stringResource(R.string.topic_ui_jump_ahead_title, target.position),
-            body = stringResource(R.string.topic_ui_jump_ahead_body, target.title),
-            confirmLabel = stringResource(R.string.topic_ui_start_lesson),
+            title = stringResource(R.string.course_ui_jump_ahead_title, target.position),
+            body = stringResource(R.string.course_ui_jump_ahead_body, target.title),
+            confirmLabel = stringResource(R.string.course_ui_start_lesson),
             onConfirm = {
                 jumpAheadLesson = null
                 onStartLesson(target)
@@ -208,14 +208,14 @@ fun TopicScreen(
 }
 
 @Composable
-private fun TopicHero(topic: TopicDetail) {
-    val summary = topic.summary
+private fun TopicHero(course: CourseDetail) {
+    val summary = course.summary
     val baseMeta = when (summary.status) {
-        TopicStatus.Completed -> stringResource(R.string.topic_ui_completed_meta, summary.totalLessons, topic.modeSummary)
-        else -> stringResource(R.string.topic_ui_progress_meta, summary.completedLessons, summary.totalLessons, summary.estimatedMinutesLeft, topic.modeSummary)
+        CourseStatus.Completed -> stringResource(R.string.course_ui_completed_meta, summary.totalLessons, course.modeSummary)
+        else -> stringResource(R.string.course_ui_progress_meta, summary.completedLessons, summary.totalLessons, summary.estimatedMinutesLeft, course.modeSummary)
     }
     val metaText = if (summary.isPublic) {
-        "$baseMeta · ${stringResource(R.string.topics_public_badge)}"
+        "$baseMeta · ${stringResource(R.string.courses_public_badge)}"
     } else {
         baseMeta
     }
@@ -247,15 +247,15 @@ private fun TopicHero(topic: TopicDetail) {
 // ── 09 · Topics — Community Preview (`2998:13198`, `7210:11885`, `7210:11928`) ──
 
 @Composable
-fun CommunityTopicPreviewScreen(
-    preview: Loadable<DiscoverTopic>,
+fun CommunityCoursePreviewScreen(
+    preview: Loadable<DiscoverCourse>,
     busy: Boolean,
     onBack: () -> Unit,
     onRetry: () -> Unit,
-    onAddOrOpen: (DiscoverTopic) -> Unit,
-    onShare: (DiscoverTopic) -> Unit,
-    onReport: (DiscoverTopic) -> Unit,
-    onCopyLink: (DiscoverTopic) -> Unit = {},
+    onAddOrOpen: (DiscoverCourse) -> Unit,
+    onShare: (DiscoverCourse) -> Unit,
+    onReport: (DiscoverCourse) -> Unit,
+    onCopyLink: (DiscoverCourse) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val item = preview.items
@@ -267,7 +267,7 @@ fun CommunityTopicPreviewScreen(
             .navigationBarsPadding(),
     ) {
         ZunoBackTitleTopBar(
-            title = stringResource(R.string.schedule_kind_topic),
+            title = stringResource(R.string.schedule_kind_course),
             onBack = onBack,
             trailing = if (item != null) {
                 {
@@ -276,7 +276,7 @@ fun CommunityTopicPreviewScreen(
                             add(
                                 ZunoMenuAction(
                                     label = stringResource(
-                                        if (item.alreadySaved) R.string.topics_preview_open_cta else R.string.topics_preview_menu_add,
+                                        if (item.alreadySaved) R.string.courses_preview_open_cta else R.string.courses_preview_menu_add,
                                     ),
                                     icon = if (item.alreadySaved) R.drawable.zuno_ic_t_play_circle else R.drawable.zuno_ic_plus,
                                     onClick = { if (!busy) onAddOrOpen(item) },
@@ -299,7 +299,7 @@ fun CommunityTopicPreviewScreen(
                             if (!item.isOfficial) {
                                 add(
                                     ZunoMenuAction(
-                                        label = stringResource(R.string.topics_preview_menu_report),
+                                        label = stringResource(R.string.courses_preview_menu_report),
                                         icon = R.drawable.zuno_ic_t_flag,
                                         destructive = true,
                                         dividerBefore = true,
@@ -338,10 +338,10 @@ fun CommunityTopicPreviewScreen(
                 Text(item.title, style = ZunoType.Display, color = ZunoColors.TextPrimary)
                 Text(item.translation, style = ZunoType.BodyMedium, color = ZunoColors.TextSecondary)
                 val attribution = if (item.isOfficial) {
-                    "${stringResource(R.string.topics_official_badge)} · ${stringResource(R.string.onboarding_lessons_count, item.totalLessons)} · ${item.level}"
+                    "${stringResource(R.string.courses_official_badge)} · ${stringResource(R.string.onboarding_lessons_count, item.totalLessons)} · ${item.level}"
                 } else {
                     stringResource(
-                        R.string.topics_preview_by_author,
+                        R.string.courses_preview_by_author,
                         item.authorHandle ?: "@learner",
                         item.totalLessons,
                         item.learnersCount,
@@ -352,18 +352,18 @@ fun CommunityTopicPreviewScreen(
 
             Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8)) {
                 Text(
-                    text = stringResource(R.string.topics_lessons_label),
+                    text = stringResource(R.string.courses_lessons_label),
                     style = ZunoType.LabelSmall,
                     color = ZunoColors.TextTertiary,
                 )
                 ZunoListGroup {
-                    val previewBadge = stringResource(R.string.topics_preview_row_badge)
+                    val previewBadge = stringResource(R.string.courses_preview_row_badge)
                     item.lessons.forEachIndexed { index, lesson ->
                         val isSavedFirst = item.alreadySaved && index == 0
                         val rowStatus = if (isSavedFirst) LessonStatus.Current else LessonStatus.Upcoming
                         val rowMeta = when {
-                            isSavedFirst -> stringResource(R.string.topic_ui_up_next_min, lesson.estimatedMinutes)
-                            item.alreadySaved -> stringResource(R.string.topic_ui_est_min, lesson.estimatedMinutes)
+                            isSavedFirst -> stringResource(R.string.course_ui_up_next_min, lesson.estimatedMinutes)
+                            item.alreadySaved -> stringResource(R.string.course_ui_est_min, lesson.estimatedMinutes)
                             else -> previewBadge
                         }
                         ZunoLessonRow(
@@ -397,7 +397,7 @@ fun CommunityTopicPreviewScreen(
             ) {
                 ZunoButton(
                     label = stringResource(
-                        if (item.alreadySaved) R.string.topics_preview_start_button else R.string.topics_preview_add_button,
+                        if (item.alreadySaved) R.string.courses_preview_start_button else R.string.courses_preview_add_button,
                     ),
                     onClick = { if (!busy) onAddOrOpen(item) },
                     variant = ZunoButtonVariant.Primary,
@@ -506,7 +506,7 @@ fun CommunityRoleplayPreviewScreen(
             Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s6)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(ZunoSpace.s6)) {
                     ZunoChip(
-                        label = "${stringResource(R.string.topics_public_badge)} · ${item.level}",
+                        label = "${stringResource(R.string.courses_public_badge)} · ${item.level}",
                         selected = true,
                         onClick = {},
                     )
@@ -579,10 +579,10 @@ fun CommunityRoleplayPreviewScreen(
                 title = if (item.alreadySaved) {
                     stringResource(R.string.roleplays_preview_saved_title)
                 } else {
-                    stringResource(R.string.topics_preview_card_title)
+                    stringResource(R.string.courses_preview_card_title)
                 },
                 actionLabel = stringResource(
-                    if (item.alreadySaved) R.string.topics_preview_start_button else R.string.roleplays_preview_add_button,
+                    if (item.alreadySaved) R.string.courses_preview_start_button else R.string.roleplays_preview_add_button,
                 ),
                 busy = busy,
                 onAction = {

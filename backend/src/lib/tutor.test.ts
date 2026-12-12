@@ -5,12 +5,12 @@ import {
   cefrGuidelines,
   goalsTurnSchema,
   levelTurnSchema,
-  MAX_LESSONS_PER_TOPIC,
-  MIN_LESSONS_PER_TOPIC,
+  MAX_LESSONS_PER_COURSE,
+  MIN_LESSONS_PER_COURSE,
   nameTurnSchema,
   parseOnboardingTurn,
-  topicBuilderTurnSchema,
-  topicSchema,
+  courseBuilderTurnSchema,
+  courseSchema,
   tutorSystem,
   voiceInstructions,
 } from "./tutor.js";
@@ -47,7 +47,7 @@ function makeProfile(overrides: Partial<LearnerProfile> = {}): LearnerProfile {
     onboardingCompleted: true,
     onboardingCompletedAt: null,
     keyboardTipDismissed: false,
-    recommendedTopics: [],
+    recommendedCourses: [],
     plan: "free",
     planExpiresAt: null,
     ...overrides,
@@ -55,11 +55,11 @@ function makeProfile(overrides: Partial<LearnerProfile> = {}): LearnerProfile {
 }
 
 test("tutor: topic lesson bounds allow 3 to 15 lessons and reject out-of-range counts", () => {
-  assert.equal(MIN_LESSONS_PER_TOPIC, 3);
-  assert.equal(MAX_LESSONS_PER_TOPIC, 15);
+  assert.equal(MIN_LESSONS_PER_COURSE, 3);
+  assert.equal(MAX_LESSONS_PER_COURSE, 15);
 
   for (const validCount of [3, 5, 8, 12, 15]) {
-    const topicRes = topicSchema.safeParse({
+    const topicRes = courseSchema.safeParse({
       title: "Viaje a Lima",
       translation: "Trip to Lima",
       category: "travel",
@@ -67,7 +67,7 @@ test("tutor: topic lesson bounds allow 3 to 15 lessons and reject out-of-range c
     });
     assert.equal(topicRes.success, true, `expected ${validCount} lessons to be valid`);
 
-    const builderRes = topicBuilderTurnSchema.safeParse({
+    const builderRes = courseBuilderTurnSchema.safeParse({
       reply: `Built a ${validCount}-lesson plan.`,
       ready: true,
       draft: {
@@ -82,7 +82,7 @@ test("tutor: topic lesson bounds allow 3 to 15 lessons and reject out-of-range c
   }
 
   for (const invalidCount of [0, 2, 16]) {
-    const topicRes = topicSchema.safeParse({
+    const topicRes = courseSchema.safeParse({
       title: "Viaje a Lima",
       translation: "Trip to Lima",
       category: "travel",
@@ -90,7 +90,7 @@ test("tutor: topic lesson bounds allow 3 to 15 lessons and reject out-of-range c
     });
     assert.equal(topicRes.success, false, `expected ${invalidCount} lessons to fail`);
 
-    const builderRes = topicBuilderTurnSchema.safeParse({
+    const builderRes = courseBuilderTurnSchema.safeParse({
       reply: "Draft",
       ready: true,
       draft: {

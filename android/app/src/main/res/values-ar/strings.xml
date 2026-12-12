@@ -12,13 +12,13 @@
 
     <!-- Drawer -->
     <string name="drawer_free_talk">محادثة حرة</string>
-    <string name="drawer_topics">المواضيع</string>
+    <string name="drawer_courses">الدورات</string>
     <string name="drawer_roleplays">تمثيل الأدوار</string>
     <string name="drawer_progress">التقدم</string>
     <string name="drawer_vocabulary">المفردات</string>
     <string name="drawer_unread_count">%1$d غير مقروءة</string>
     <string name="drawer_recent_sessions">الجلسات الأخيرة</string>
-    <string name="drawer_recent_empty">ستظهر محادثاتك ومواضيعك ومشاهد تمثيل الأدوار هنا.</string>
+    <string name="drawer_recent_empty">ستظهر محادثاتك ودوراتك ومشاهد تمثيل الأدوار هنا.</string>
     <string name="drawer_upgrade_banner">احصل على المزيد مع Zuno Pro</string>
     <string name="drawer_upgrade_action">ترقية</string>
     <string name="drawer_settings">الإعدادات</string>
@@ -142,7 +142,7 @@
     <string name="settings_notif_scheduled_sub">قبل بدء الجلسة بـ 10 دقائق</string>
     <string name="settings_notif_updates">التحديثات</string>
     <string name="settings_notif_progress">التقدم والإنجازات</string>
-    <string name="settings_notif_new_topics">مواضيع ومشاهد تمثيل أدوار جديدة</string>
+    <string name="settings_notif_new_courses">دورات ومشاهد تمثيل أدوار جديدة</string>
     <string name="settings_notif_email">البريد الإلكتروني</string>
     <string name="settings_notif_weekly_summary">الملخص الأسبوعي</string>
     <string name="settings_notif_weekly_summary_sub">كلماتك ووقتك وتقدمك</string>

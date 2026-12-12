@@ -76,11 +76,11 @@ fun LessonEvaluationScreen(
     onPlaySample: (String) -> Unit,
     onNextLesson: (String) -> Unit,
     onPracticeAgain: () -> Unit,
-    onBackToTopic: () -> Unit,
+    onBackToCourse: () -> Unit,
     onRetryLoad: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    BackHandler(onBack = onBackToTopic)
+    BackHandler(onBack = onBackToCourse)
 
     val position = evaluation?.lessonPosition?.takeIf { it > 0 } ?: lessonPositionFallback
     val total = evaluation?.totalLessons?.takeIf { it > 0 } ?: totalLessonsFallback
@@ -100,7 +100,7 @@ fun LessonEvaluationScreen(
             elapsed = topBarElapsed,
             stageName = stringResource(R.string.lesson_eval_stage_done),
             stageProgress = "4/4",
-            onBack = onBackToTopic,
+            onBack = onBackToCourse,
             trailing = {
                 ZunoOverflowMenu(
                     actions = listOf(
@@ -220,7 +220,7 @@ fun LessonEvaluationScreen(
                             style = ZunoIconButtonStyle.Ghost,
                             size = ZunoIconButtonSize.Small,
                             tint = if (allSaved) ZunoColors.StatusSpeaking else ZunoColors.IconPrimary,
-                            contentDescription = stringResource(R.string.topics_eval_save_all),
+                            contentDescription = stringResource(R.string.courses_eval_save_all),
                         )
                     }
                     ZunoListGroup {
@@ -276,8 +276,8 @@ fun LessonEvaluationScreen(
                 )
             }
             ZunoButton(
-                label = stringResource(R.string.chat_menu_back_to_topic),
-                onClick = onBackToTopic,
+                label = stringResource(R.string.chat_menu_back_to_course),
+                onClick = onBackToCourse,
                 variant = ZunoButtonVariant.Ghost,
                 size = ZunoButtonSize.Large,
                 modifier = Modifier.fillMaxWidth(),
@@ -370,7 +370,7 @@ private fun PhraseRow(
 ) {
     val isMastered = item.isMastered
     val saveDesc = stringResource(
-        if (saved) R.string.topics_eval_saved_phrase else R.string.topics_eval_save_phrase,
+        if (saved) R.string.courses_eval_saved_phrase else R.string.courses_eval_save_phrase,
     )
     Row(
         modifier = Modifier

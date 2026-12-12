@@ -4,7 +4,7 @@ import { Hono } from "hono";
 import { buildDailyGoals, formatMonthShort, formatWeekdayNarrow, localizeSkillArea } from "./activity.js";
 import { t } from "./copy.js";
 import { formatActiveLabel } from "./presence.js";
-import { serializeTopicDetail, topicProgressLabel } from "./serializers.js";
+import { serializeCourseDetail, courseProgressLabel } from "./serializers.js";
 import {
   normalizeUiLocale,
   parseAcceptLanguage,
@@ -115,7 +115,7 @@ test("activity: dailyGoals, skill areas, weekday labels, and month names localiz
   assert.equal(formatWeekdayNarrow(0, "en"), "M");
 });
 
-test("serializers: topicProgressLabel and serializeTopicDetail localize labels", () => {
+test("serializers: courseProgressLabel and serializeCourseDetail localize labels", () => {
   const now = new Date("2026-12-11T10:00:00Z");
   const topicRow = {
     id: "t1",
@@ -130,7 +130,7 @@ test("serializers: topicProgressLabel and serializeTopicDetail localize labels",
     shareToken: null,
     publishedAt: null,
     sourceKind: "user",
-    sourceTopicId: null,
+    sourceCourseId: null,
     authorHandle: null,
     learnersCount: 0,
     pinnedAt: null,
@@ -142,7 +142,7 @@ test("serializers: topicProgressLabel and serializeTopicDetail localize labels",
   const lessons = [
     {
       id: "l1",
-      topicId: "t1",
+      courseId: "t1",
       position: 1,
       title: "Greeting",
       translation: "Saludo",
@@ -154,7 +154,7 @@ test("serializers: topicProgressLabel and serializeTopicDetail localize labels",
     },
     {
       id: "l2",
-      topicId: "t1",
+      courseId: "t1",
       position: 2,
       title: "Ordering",
       translation: "Pedir",
@@ -166,14 +166,14 @@ test("serializers: topicProgressLabel and serializeTopicDetail localize labels",
     },
   ] as any[];
 
-  assert.equal(topicProgressLabel(lessons), "1 of 2 lessons");
-  assert.equal(topicProgressLabel(lessons, "es"), "1 de 2 lecciones");
-  assert.equal(topicProgressLabel([lessons[0]], "fr"), "Terminé");
+  assert.equal(courseProgressLabel(lessons), "1 of 2 lessons");
+  assert.equal(courseProgressLabel(lessons, "es"), "1 de 2 lecciones");
+  assert.equal(courseProgressLabel([lessons[0]], "fr"), "Terminé");
 
-  const detailEn = serializeTopicDetail(topicRow, lessons, []);
+  const detailEn = serializeCourseDetail(topicRow, lessons, []);
   assert.equal(detailEn.modeSummary, "Speaking & Writing");
 
-  const detailZh = serializeTopicDetail(topicRow, lessons, [], "zh");
+  const detailZh = serializeCourseDetail(topicRow, lessons, [], "zh");
   assert.equal(detailZh.modeSummary, "口语与写作");
 });
 

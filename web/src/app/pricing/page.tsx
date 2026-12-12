@@ -10,7 +10,7 @@ import { PricingPlans } from "./pricing-plans";
 export const metadata: Metadata = {
   title: "Pricing — Zuno",
   description:
-    "Start free with daily voice & video practice, Topics and Roleplays. Go Pro for unlimited AI tutor video calls and every feature — try it free for 7 days.",
+    "Start free with daily voice & video practice, Courses and Roleplays. Go Pro for unlimited AI tutor video calls and every feature — try it free for 7 days.",
   alternates: { canonical: "/pricing" },
 };
 
@@ -33,7 +33,7 @@ const FAQ: FaqEntry[] = [
   {
     question: "What happens to my data if I go back to Free?",
     answer:
-      "Nothing is deleted. Your chats, topics and vocabulary stay; only Pro limits apply again.",
+      "Nothing is deleted. Your chats, courses and vocabulary stay; only Pro limits apply again.",
   },
   {
     question: "Do you offer refunds?",

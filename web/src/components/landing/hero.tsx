@@ -72,8 +72,8 @@ export function Hero() {
           </Phone>
           <Phone className="mt-24 hidden [--s:0.74] lg:block">
             <ScreenImage
-              src="/screens/topic.png"
-              alt="A topic with Speaking & Writing lesson progress"
+              src="/screens/course.png"
+              alt="A course with Speaking & Writing lesson progress"
             />
           </Phone>
         </div>

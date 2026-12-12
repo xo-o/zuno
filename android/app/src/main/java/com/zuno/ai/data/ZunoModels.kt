@@ -111,7 +111,7 @@ val TeachingStyles = listOf("balanced", "gentle", "immersive")
 val Focuses = listOf("conversation", "travel", "work", "exams", "culture")
 val DailyGoals = listOf(5, 10, 15, 20, 30)
 
-data class RecommendedTopic(
+data class RecommendedCourse(
     val id: String,
     val title: String,
     val translation: String,
@@ -165,7 +165,7 @@ data class Profile(
     val onboardingCompleted: Boolean = true,
     val interests: List<String> = emptyList(),
     val goalNote: String? = null,
-    val recommendedTopics: List<RecommendedTopic> = emptyList(),
+    val recommendedCourses: List<RecommendedCourse> = emptyList(),
     val preferences: Preferences = Preferences(),
     val plan: String = "free",
     /** Profile photo (a short-lived signed URL for uploaded photos, or the Google picture). */
@@ -196,7 +196,7 @@ data class NotificationPrefs(
     val productNewsEmail: Boolean = false,
 )
 
-enum class TopicStatus { NotStarted, InProgress, Completed }
+enum class CourseStatus { NotStarted, InProgress, Completed }
 
 enum class LessonState { Done, Paused, Current, Upcoming }
 
@@ -210,7 +210,7 @@ data class LessonCheckpointUi(
     val quietMode: Boolean = false,
 )
 
-data class TopicSummary(
+data class CourseSummary(
     val id: String,
     val title: String,
     val translation: String,
@@ -218,13 +218,13 @@ data class TopicSummary(
     val completedLessons: Int,
     val estimatedMinutesLeft: Int,
     val progress: Int,
-    val status: TopicStatus,
+    val status: CourseStatus,
     val language: String = "es",
     val category: String = "daily_life",
     val visibility: String = "private",
     val sourceKind: String = "user",
     val shareUrl: String? = null,
-    val sourceTopicId: String? = null,
+    val sourceCourseId: String? = null,
     val authorHandle: String? = null,
     val learnersCount: Int = 0,
     val pinned: Boolean = false,
@@ -232,10 +232,10 @@ data class TopicSummary(
     val isPublic: Boolean get() = visibility == "public"
     val isUserOwned: Boolean get() = sourceKind == "user"
     val effectiveShareUrl: String?
-        get() = shareUrl ?: if (!isUserOwned && sourceTopicId != null) "https://api.heyzuno.app/t/$sourceTopicId" else null
+        get() = shareUrl ?: if (!isUserOwned && sourceCourseId != null) "https://api.heyzuno.app/c/$sourceCourseId" else null
 }
 
-data class TopicLesson(
+data class CourseLesson(
     val id: String,
     val position: Int,
     val title: String,
@@ -245,12 +245,12 @@ data class TopicLesson(
     val checkpoint: LessonCheckpointUi? = null,
 )
 
-data class TopicDetail(
-    val summary: TopicSummary,
-    val lessons: List<TopicLesson>,
+data class CourseDetail(
+    val summary: CourseSummary,
+    val lessons: List<CourseLesson>,
     val modeSummary: String = "Speaking & Writing",
 ) {
-    val nextLesson: TopicLesson?
+    val nextLesson: CourseLesson?
         get() = lessons.firstOrNull { it.state == LessonState.Paused }
             ?: lessons.firstOrNull { it.state == LessonState.Current }
 }
@@ -269,8 +269,8 @@ data class OnboardingTurnResult(
 
 data class OnboardingCompleteResult(
     val profile: Profile,
-    val starterTopic: TopicDetail,
-    val recommendedTopics: List<RecommendedTopic>,
+    val starterCourse: CourseDetail,
+    val recommendedCourses: List<RecommendedCourse>,
     val pathSubtitle: String,
 )
 
@@ -286,7 +286,7 @@ data class OnboardingVoiceTurnEvent(
     val nextPrompt: String = "",
 )
 
-// ── Hybrid Topic Session (Speaking & Writing) & Evaluation Models ────────────
+// ── Hybrid Course Session (Speaking & Writing) & Evaluation Models ────────────
 
 enum class LessonStageKind(val wireName: String) {
     TeachModel("teach_model"),
@@ -528,7 +528,7 @@ data class LessonSessionTicket(
     val url: String,
     val room: String,
     val conversationId: String,
-    val topicId: String,
+    val courseId: String,
     val lessonId: String,
     val position: Int,
     val totalLessons: Int,
@@ -568,7 +568,7 @@ data class LessonEvaluation(
     val id: String = "",
     val sessionId: String? = null,
     val lessonId: String,
-    val topicId: String = "",
+    val courseId: String = "",
     val lessonPosition: Int = 1,
     val totalLessons: Int = 5,
     val lessonTitle: String = "",
@@ -590,7 +590,7 @@ data class LessonEvaluation(
 
 data class CompleteLessonResult(
     val evaluation: LessonEvaluation,
-    val topic: TopicDetail?,
+    val course: CourseDetail?,
     val nextLessonId: String?,
 )
 
@@ -619,7 +619,7 @@ data class Roleplay(
 
 // ── 03 · Topics & 04 · Roleplays Discovery, Preview & Chat Builder Models ───
 
-data class DiscoverTopicLesson(
+data class DiscoverCourseLesson(
     val position: Int,
     val title: String,
     val translation: String,
@@ -627,7 +627,7 @@ data class DiscoverTopicLesson(
     val estimatedMinutes: Int = 5,
 )
 
-data class DiscoverTopic(
+data class DiscoverCourse(
     val id: String,
     val title: String,
     val translation: String,
@@ -640,15 +640,15 @@ data class DiscoverTopic(
     val totalLessons: Int,
     val shareUrl: String?,
     val alreadySaved: Boolean,
-    val savedTopicId: String? = null,
-    val lessons: List<DiscoverTopicLesson> = emptyList(),
+    val savedCourseId: String? = null,
+    val lessons: List<DiscoverCourseLesson> = emptyList(),
 ) {
     val isOfficial: Boolean get() = sourceKind == "system"
 }
 
-data class DiscoverTopicsResult(
-    val official: List<DiscoverTopic>,
-    val community: List<DiscoverTopic>,
+data class DiscoverCoursesResult(
+    val official: List<DiscoverCourse>,
+    val community: List<DiscoverCourse>,
 )
 
 data class DiscoverRoleplay(
@@ -676,24 +676,24 @@ data class DiscoverRoleplaysResult(
     val community: List<DiscoverRoleplay>,
 )
 
-data class TopicDraftLesson(
+data class CourseDraftLesson(
     val title: String,
     val translation: String,
     val objective: String,
 )
 
-data class TopicDraft(
+data class CourseDraft(
     val title: String,
     val translation: String,
     val category: String,
     val prompt: String,
-    val lessons: List<TopicDraftLesson>,
+    val lessons: List<CourseDraftLesson>,
 )
 
-data class TopicBuilderTurnResult(
+data class CourseBuilderTurnResult(
     val reply: String,
     val ready: Boolean,
-    val draft: TopicDraft?,
+    val draft: CourseDraft?,
     val contextNote: String?,
 )
 
@@ -721,11 +721,11 @@ data class BuilderTurnMessage(
     val contextNote: String? = null,
 )
 
-data class TopicShareResult(
+data class CourseShareResult(
     val public: Boolean,
     val shareUrl: String?,
     val learnersCount: Int,
-    val topic: TopicDetail,
+    val course: CourseDetail,
 )
 
 data class RoleplayShareResult(
@@ -741,7 +741,7 @@ data class Conversation(
     val id: String,
     val kind: ConversationKind,
     val title: String,
-    val topicId: String?,
+    val courseId: String?,
     val lessonId: String?,
     val roleplayId: String?,
     val createdAtMillis: Long,
@@ -960,7 +960,7 @@ data class SendResult(
     val levelAssessed: String? = null,
 )
 
-enum class RecentKind { FreeTalk, Topic, Roleplay }
+enum class RecentKind { FreeTalk, Course, Roleplay }
 
 data class RecentSession(
     val id: String,
@@ -985,10 +985,10 @@ enum class ScheduleRepeat(val code: String) {
 data class Schedule(
     val id: String,
     val isRoleplay: Boolean,
-    val topicId: String?,
+    val courseId: String?,
     val roleplayId: String?,
     val title: String,
-    /** "Topic · Lesson 2" / "You: Customer · Zuno: Barista" */
+    /** "Course · Lesson 2" / "You: Customer · Zuno: Barista" */
     val meta: String,
     val repeat: ScheduleRepeat,
     val timeOfDay: String,
@@ -1003,7 +1003,7 @@ data class Schedule(
     val nextRunAtMillis: Long?,
 )
 
-data class ScheduleTopic(
+data class ScheduleCourse(
     val id: String,
     val title: String,
     val totalLessons: Int,
@@ -1014,7 +1014,7 @@ data class ScheduleTopic(
 
 data class ScheduleRoleplay(val id: String, val title: String, val userRole: String, val aiRole: String, val durationMin: Int)
 
-data class ScheduleTargets(val topics: List<ScheduleTopic>, val roleplays: List<ScheduleRoleplay>)
+data class ScheduleTargets(val courses: List<ScheduleCourse>, val roleplays: List<ScheduleRoleplay>)
 
 /** Body for creating or editing a schedule. */
 data class ScheduleDraft(
@@ -1039,7 +1039,7 @@ private fun JSONObject.optStringOrNull(key: String): String? =
 
 private fun JSONArray.objects(): List<JSONObject> = List(length()) { getJSONObject(it) }
 
-internal fun JSONObject.toRecommendedTopic() = RecommendedTopic(
+internal fun JSONObject.toRecommendedCourse() = RecommendedCourse(
     id = optString("id"),
     title = optString("title"),
     translation = optString("translation"),
@@ -1061,11 +1061,11 @@ internal fun JSONObject.toOnboardingTurnResult() = OnboardingTurnResult(
 
 internal fun JSONObject.toOnboardingCompleteResult(): OnboardingCompleteResult {
     val parsedProfile = toProfile()
-    val recs = optJSONArray("recommendedTopics")?.objects()?.map { it.toRecommendedTopic() } ?: parsedProfile.recommendedTopics
+    val recs = optJSONArray("recommendedCourses")?.objects()?.map { it.toRecommendedCourse() } ?: parsedProfile.recommendedCourses
     return OnboardingCompleteResult(
-        profile = parsedProfile.copy(recommendedTopics = recs),
-        starterTopic = getJSONObject("starterTopic").toTopicDetail(),
-        recommendedTopics = recs,
+        profile = parsedProfile.copy(recommendedCourses = recs),
+        starterCourse = getJSONObject("starterCourse").toCourseDetail(),
+        recommendedCourses = recs,
         pathSubtitle = optString("pathSubtitle"),
     )
 }
@@ -1096,7 +1096,7 @@ internal fun JSONObject.toProfile(): Profile {
         onboardingCompleted = profile.optBoolean("onboardingCompleted", false),
         interests = profile.optJSONArray("interests")?.let { arr -> List(arr.length()) { arr.optString(it) }.filter { it.isNotBlank() } }.orEmpty(),
         goalNote = profile.optStringOrNull("goalNote"),
-        recommendedTopics = profile.optJSONArray("recommendedTopics")?.objects()?.map { it.toRecommendedTopic() }.orEmpty(),
+        recommendedCourses = profile.optJSONArray("recommendedCourses")?.objects()?.map { it.toRecommendedCourse() }.orEmpty(),
         preferences = run {
             val rawVoice = profile.optString("tutorVoice", "warm")
             val fallbackId = when (rawVoice) {
@@ -1167,7 +1167,7 @@ private fun parseInstant(value: String?): Long? =
 internal fun JSONObject.toSchedule() = Schedule(
     id = getString("id"),
     isRoleplay = optString("targetKind") == "roleplay",
-    topicId = optStringOrNull("topicId"),
+    courseId = optStringOrNull("courseId"),
     roleplayId = optStringOrNull("roleplayId"),
     title = optString("title"),
     meta = optString("meta"),
@@ -1185,9 +1185,9 @@ internal fun JSONObject.toSchedule() = Schedule(
 )
 
 internal fun JSONObject.toScheduleTargets() = ScheduleTargets(
-    topics = getJSONArray("topics").objects().map {
+    courses = getJSONArray("courses").objects().map {
         val next = it.optJSONObject("nextLesson")
-        ScheduleTopic(
+        ScheduleCourse(
             id = it.getString("id"),
             title = it.optString("title"),
             totalLessons = it.optInt("totalLessons", 5),
@@ -1201,10 +1201,10 @@ internal fun JSONObject.toScheduleTargets() = ScheduleTargets(
     },
 )
 
-internal fun JSONObject.toTopicSummary(): TopicSummary {
+internal fun JSONObject.toCourseSummary(): CourseSummary {
     val total = optInt("totalLessons")
     val completed = optInt("completedLessons")
-    return TopicSummary(
+    return CourseSummary(
         id = getString("id"),
         title = optString("title"),
         translation = optString("translation"),
@@ -1213,16 +1213,16 @@ internal fun JSONObject.toTopicSummary(): TopicSummary {
         estimatedMinutesLeft = if (has("estimatedMinutesLeft")) optInt("estimatedMinutesLeft") else (total - completed).coerceAtLeast(0) * 5,
         progress = optInt("progress"),
         status = when (optString("status")) {
-            "completed" -> TopicStatus.Completed
-            "in_progress" -> TopicStatus.InProgress
-            else -> TopicStatus.NotStarted
+            "completed" -> CourseStatus.Completed
+            "in_progress" -> CourseStatus.InProgress
+            else -> CourseStatus.NotStarted
         },
         language = optString("language", "es"),
         category = optString("category", "daily_life"),
         visibility = optString("visibility", "private"),
         sourceKind = optString("sourceKind", "user"),
         shareUrl = optStringOrNull("shareUrl"),
-        sourceTopicId = optStringOrNull("sourceTopicId"),
+        sourceCourseId = optStringOrNull("sourceCourseId"),
         authorHandle = optStringOrNull("authorHandle"),
         learnersCount = optInt("learnersCount", 0),
         pinned = optBoolean("pinned", false),
@@ -1239,12 +1239,12 @@ internal fun JSONObject.toLessonCheckpointUi() = LessonCheckpointUi(
     quietMode = optBoolean("quietMode", false),
 )
 
-internal fun JSONObject.toTopicDetail() = TopicDetail(
-    summary = toTopicSummary(),
+internal fun JSONObject.toCourseDetail() = CourseDetail(
+    summary = toCourseSummary(),
     modeSummary = optString("modeSummary").ifBlank { "Speaking & Writing" },
     lessons = getJSONArray("lessons").objects().map {
         val cpObj = it.optJSONObject("checkpoint")
-        TopicLesson(
+        CourseLesson(
             id = it.getString("id"),
             position = it.optInt("position"),
             title = it.optString("title"),
@@ -1279,7 +1279,7 @@ internal fun JSONObject.toRoleplay() = Roleplay(
     pinned = optBoolean("pinned", false),
 )
 
-internal fun JSONObject.toDiscoverTopic() = DiscoverTopic(
+internal fun JSONObject.toDiscoverCourse() = DiscoverCourse(
     id = getString("id"),
     title = optString("title"),
     translation = optString("translation"),
@@ -1292,9 +1292,9 @@ internal fun JSONObject.toDiscoverTopic() = DiscoverTopic(
     totalLessons = optInt("totalLessons", 5),
     shareUrl = optStringOrNull("shareUrl"),
     alreadySaved = optBoolean("alreadySaved", false),
-    savedTopicId = optStringOrNull("savedTopicId"),
+    savedCourseId = optStringOrNull("savedCourseId"),
     lessons = optJSONArray("lessons")?.objects()?.map {
-        DiscoverTopicLesson(
+        DiscoverCourseLesson(
             position = it.optInt("position"),
             title = it.optString("title"),
             translation = it.optString("translation"),
@@ -1322,17 +1322,17 @@ internal fun JSONObject.toDiscoverRoleplay() = DiscoverRoleplay(
     savedRoleplayId = optStringOrNull("savedRoleplayId"),
 )
 
-internal fun JSONObject.toTopicBuilderTurnResult() = TopicBuilderTurnResult(
+internal fun JSONObject.toCourseBuilderTurnResult() = CourseBuilderTurnResult(
     reply = optString("reply"),
     ready = optBoolean("ready", false),
     draft = optJSONObject("draft")?.let { d ->
-        TopicDraft(
+        CourseDraft(
             title = d.optString("title"),
             translation = d.optString("translation"),
             category = d.optString("category", "daily_life"),
             prompt = d.optString("prompt", d.optString("title")),
             lessons = d.optJSONArray("lessons")?.objects()?.map { l ->
-                TopicDraftLesson(
+                CourseDraftLesson(
                     title = l.optString("title"),
                     translation = l.optString("translation"),
                     objective = l.optString("objective"),
@@ -1359,7 +1359,7 @@ internal fun JSONObject.toRoleplayBuilderTurnResult() = RoleplayBuilderTurnResul
     contextNote = optStringOrNull("contextNote"),
 )
 
-internal fun TopicDraft.toJson(): JSONObject = JSONObject()
+internal fun CourseDraft.toJson(): JSONObject = JSONObject()
     .put("title", title)
     .put("translation", translation)
     .put("category", category)
@@ -1394,7 +1394,7 @@ internal fun JSONObject.toConversation() = Conversation(
         else -> ConversationKind.FreeTalk
     },
     title = optString("title"),
-    topicId = optStringOrNull("topicId"),
+    courseId = optStringOrNull("courseId"),
     lessonId = optStringOrNull("lessonId"),
     roleplayId = optStringOrNull("roleplayId"),
     createdAtMillis = runCatching { Instant.parse(optString("createdAt")).toEpochMilli() }.getOrDefault(System.currentTimeMillis()),
@@ -1573,7 +1573,7 @@ internal fun JSONObject.toMessage(): Message {
         val kind = obj.optString("kind").trim()
         val label = obj.optString("label").trim()
         val seedPrompt = obj.optString("seedPrompt").trim()
-        if ((kind == "roleplay" || kind == "topic") && label.isNotBlank() && seedPrompt.isNotBlank()) {
+        if ((kind == "roleplay" || kind == "course") && label.isNotBlank() && seedPrompt.isNotBlank()) {
             PracticeBridgeAction(kind = kind, label = label, seedPrompt = seedPrompt)
         } else null
     }.orEmpty()
@@ -1630,7 +1630,7 @@ internal fun JSONObject.toSendResult() = SendResult(
 internal fun JSONObject.toRecentSession() = RecentSession(
     id = getString("id"),
     kind = when (optString("kind")) {
-        "topic" -> RecentKind.Topic
+        "course" -> RecentKind.Course
         "roleplay" -> RecentKind.Roleplay
         else -> RecentKind.FreeTalk
     },
@@ -1649,7 +1649,7 @@ internal fun JSONObject.toLessonSessionTicket() = LessonSessionTicket(
     url = getString("url"),
     room = getString("room"),
     conversationId = getString("conversationId"),
-    topicId = getString("topicId"),
+    courseId = getString("courseId"),
     lessonId = getString("lessonId"),
     position = optInt("position", 1),
     totalLessons = optInt("totalLessons", 5),
@@ -1929,7 +1929,7 @@ internal fun JSONObject.toLessonEvaluation(fallbackLessonId: String = ""): Lesso
         id = optString("id"),
         sessionId = optStringOrNull("sessionId"),
         lessonId = optString("lessonId").ifBlank { fallbackLessonId },
-        topicId = optString("topicId"),
+        courseId = optString("courseId"),
         lessonPosition = optInt("lessonPosition", 1),
         totalLessons = optInt("totalLessons", 5),
         lessonTitle = optString("lessonTitle"),

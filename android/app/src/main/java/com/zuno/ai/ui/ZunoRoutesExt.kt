@@ -162,7 +162,7 @@ internal fun VocabularyRouteHost(
                     navigate(ZunoRoute.VocabularySprint(dueOnly = false, phraseIds = listOf(item.id)))
                 },
                 onStartChatWithZuno = { startFreeTalk(null) },
-                onOpenTopics = { openSection(ZunoRoute.Topics) },
+                onOpenCourses = { openSection(ZunoRoute.Courses) },
                 modifier = modifier,
             )
         }
@@ -456,7 +456,7 @@ internal fun LiveRoomsRouteHost(
                     onSwitchVisibility = {
                         val nextVis = if (roomObj.isPublic) "private" else "public"
                         val nextVisLabel = context.getString(
-                            if (roomObj.isPublic) R.string.topics_private_badge else R.string.topics_public_badge,
+                            if (roomObj.isPublic) R.string.courses_private_badge else R.string.courses_public_badge,
                         )
                         zunoViewModel.updateLiveRoom(roomObj.id, visibility = nextVis) {
                             toasts.show(ToastEvent(context.getString(R.string.route_ui_room_switched_visibility, nextVisLabel), ToastIcon.Check))
@@ -922,7 +922,7 @@ internal fun VoiceLessonRouteHost(
     val savedVocabPhrases by zunoViewModel.savedVocabPhrases.collectAsStateWithLifecycle()
 
     val inVoice = voiceConversationId == screen.conversationId
-    val topicDetail = topicDetails[screen.topicId]
+    val topicDetail = topicDetails[screen.courseId]
     val currentLesson = topicDetail?.lessons?.firstOrNull { it.id == screen.lessonId }
 
     LaunchedEffect(Unit) {
@@ -946,7 +946,7 @@ internal fun VoiceLessonRouteHost(
         }
         val enriched = rawEval.copy(
             lessonId = screen.lessonId,
-            topicId = screen.topicId,
+            courseId = screen.courseId,
             lessonPosition = screen.position,
             totalLessons = screen.totalLessons,
             lessonTitle = rawEval.lessonTitle.ifBlank { currentLesson?.title.orEmpty() },
@@ -1051,7 +1051,7 @@ internal fun VoiceLessonRouteHost(
         onSaveLookupWord = { word, translation ->
             val added = zunoViewModel.toggleSavedVocabularyPhrase(
                 phrase = word,
-                source = context.getString(R.string.route_ui_topic_lesson_source, screen.position),
+                source = context.getString(R.string.route_ui_course_lesson_source, screen.position),
                 translation = translation,
             )
             if (added) {
@@ -1075,7 +1075,7 @@ internal fun VoiceLessonRouteHost(
         },
         onEnd = {
             onEndVoice(false)
-            zunoViewModel.loadTopic(screen.topicId)
+            zunoViewModel.loadCourse(screen.courseId)
             if (isCurrentTop) onPop()
         },
         onInterrupt = { viewModel.interrupt() },
@@ -1100,19 +1100,19 @@ internal fun LessonEvaluationRouteHost(
     busy: Boolean,
     onStartNextLesson: (lessonId: String) -> Unit,
     onPracticeLesson: (resume: Boolean, startFresh: Boolean) -> Unit,
-    onBackToTopic: () -> Unit,
+    onBackToCourse: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val topicDetails by zunoViewModel.topicDetails.collectAsStateWithLifecycle()
     val lessonEvaluations by zunoViewModel.lessonEvaluations.collectAsStateWithLifecycle()
     val savedVocabPhrases by zunoViewModel.savedVocabPhrases.collectAsStateWithLifecycle()
 
-    val topicDetail = topicDetails[screen.topicId]
+    val topicDetail = topicDetails[screen.courseId]
     val lesson = topicDetail?.lessons?.firstOrNull { it.id == screen.lessonId }
     val evaluation = lessonEvaluations[screen.lessonId]
 
-    LaunchedEffect(screen.topicId, screen.lessonId) {
-        if (topicDetail == null) zunoViewModel.loadTopic(screen.topicId)
+    LaunchedEffect(screen.courseId, screen.lessonId) {
+        if (topicDetail == null) zunoViewModel.loadCourse(screen.courseId)
         if (evaluation == null) zunoViewModel.loadLessonEvaluation(screen.lessonId)
         zunoViewModel.loadVocabulary(silent = true)
     }
@@ -1127,12 +1127,12 @@ internal fun LessonEvaluationRouteHost(
         onToggleSavePhrase = { phrase ->
             val added = zunoViewModel.toggleSavedVocabularyPhrase(
                 phrase = phrase,
-                source = context.getString(R.string.route_ui_topic_lesson_source, lesson?.position ?: 1),
+                source = context.getString(R.string.route_ui_course_lesson_source, lesson?.position ?: 1),
             )
             if (added) {
                 toasts.show(
                     ToastEvent(
-                        context.getString(R.string.topics_eval_saved_toast, phrase),
+                        context.getString(R.string.courses_eval_saved_toast, phrase),
                         ToastIcon.Check,
                         actionLabel = context.getString(R.string.common_undo),
                         onAction = { zunoViewModel.removeSavedVocabularyPhrases(listOf(phrase)) },
@@ -1143,12 +1143,12 @@ internal fun LessonEvaluationRouteHost(
         onSaveAllPhrases = { phrases ->
             val addedCount = zunoViewModel.saveAllVocabularyPhrases(
                 phrases = phrases,
-                source = context.getString(R.string.route_ui_topic_lesson_source, lesson?.position ?: 1),
+                source = context.getString(R.string.route_ui_course_lesson_source, lesson?.position ?: 1),
             )
             if (addedCount > 0) {
                 toasts.show(
                     ToastEvent(
-                        context.getString(R.string.topics_eval_saved_count_toast, addedCount),
+                        context.getString(R.string.courses_eval_saved_count_toast, addedCount),
                         ToastIcon.Check,
                         actionLabel = context.getString(R.string.common_undo),
                         onAction = { zunoViewModel.removeSavedVocabularyPhrases(phrases) },
@@ -1169,10 +1169,10 @@ internal fun LessonEvaluationRouteHost(
             val isPartial = evaluation?.partial == true
             onPracticeLesson(isPartial, !isPartial)
         },
-        onBackToTopic = {
+        onBackToCourse = {
             tts.stop()
-            zunoViewModel.loadTopic(screen.topicId)
-            onBackToTopic()
+            zunoViewModel.loadCourse(screen.courseId)
+            onBackToCourse()
         },
         onRetryLoad = { zunoViewModel.loadLessonEvaluation(screen.lessonId) },
         modifier = modifier,
@@ -1519,7 +1519,7 @@ internal fun ChatRouteHost(
     explainSheet?.let { sheet ->
         val localizedFreeTalk = stringResource(R.string.session_kind_free_talk)
         val localizedFreeTalkAlt = stringResource(R.string.home_free_talk_title)
-        val topicSuffix = conversation?.title
+        val courseSuffix = conversation?.title
             ?.takeIf {
                 it.isNotBlank() &&
                     !it.equals("Free Talk", ignoreCase = true) &&
@@ -1540,7 +1540,7 @@ internal fun ChatRouteHost(
             onSavePhrase = savePhrase,
             onDismiss = { explainSheet = null },
             tutorName = if (isHomeFreeTalk) "Zuno" else chatTutor.displayName,
-            contextSubtitle = "$chatLangLevelLabel$topicSuffix",
+            contextSubtitle = "$chatLangLevelLabel$courseSuffix",
         )
     }
 }

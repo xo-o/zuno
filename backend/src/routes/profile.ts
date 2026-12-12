@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
-import { blockedLearner, conversation, roleplay, schedule, topic, userProfile, vocabPhrase } from "../db/app-schema.js";
+import { blockedLearner, conversation, roleplay, schedule, course, userProfile, vocabPhrase } from "../db/app-schema.js";
 import { account, user } from "../db/auth-schema.js";
 import { db } from "../db/index.js";
 import { deleteAccount, R2_PREFIX } from "../lib/account.js";
@@ -26,9 +26,9 @@ import {
   TUTOR_VOICES,
   updateProfile,
 } from "../lib/profile.js";
-import { generateTopic, generateTopicRecommendations, parseOnboardingTurn } from "../lib/tutor.js";
-import { serializeTopicDetail } from "../lib/serializers.js";
-import { persistAndWarmTopic } from "./topics.js";
+import { generateCourse, generateCourseRecommendations, parseOnboardingTurn } from "../lib/tutor.js";
+import { serializeCourseDetail } from "../lib/serializers.js";
+import { persistAndWarmCourse } from "./courses.js";
 import { deleteObjects, headObject, presignDownload, presignUpload } from "../lib/storage.js";
 import { isValidTimeZone } from "../lib/time.js";
 import { resolveRequestLang } from "../lib/ui-copy.js";
@@ -225,30 +225,30 @@ export const profileRoutes = new Hono<AuthEnv>()
     }
 
     const starterPrompt = patch.goalNote
-      ? `Starter foundational topic tailored to: ${patch.goalNote}`
+      ? `Starter foundational course tailored to: ${patch.goalNote}`
       : patch.interests.length > 0
-        ? `Starter foundational topic introducing myself and ${patch.interests.slice(0, 2).join(" & ")}`
-        : `Starter foundational topic for ${patch.focus} conversations and introducing myself`;
+        ? `Starter foundational course introducing myself and ${patch.interests.slice(0, 2).join(" & ")}`
+        : `Starter foundational course for ${patch.focus} conversations and introducing myself`;
 
     const [generatedStarter, recBundle] = await Promise.all([
-      generateTopic(starterPrompt, updatedProfile),
-      generateTopicRecommendations(updatedProfile),
+      generateCourse(starterPrompt, updatedProfile),
+      generateCourseRecommendations(updatedProfile),
     ]);
 
     // Filter out any recommendation whose title duplicates the starter topic, keeping 2–3 crisp next steps.
     const starterTitleKey = generatedStarter.title.trim().toLowerCase();
-    const dedupedRecs = recBundle.topics
+    const dedupedRecs = recBundle.courses
       .filter((r) => r.title.trim().toLowerCase() !== starterTitleKey)
       .slice(0, 3);
 
     const [starterRow] = await Promise.all([
-      persistAndWarmTopic({
+      persistAndWarmCourse({
         userId: current.id,
         prompt: starterPrompt,
         generated: generatedStarter,
         profile: updatedProfile,
       }),
-      updateProfile(current.id, { recommendedTopics: dedupedRecs }),
+      updateProfile(current.id, { recommendedCourses: dedupedRecs }),
     ]);
 
     const [row] = await db.select().from(user).where(eq(user.id, current.id));
@@ -256,8 +256,8 @@ export const profileRoutes = new Hono<AuthEnv>()
     const lang = resolveRequestLang(c, updatedProfile.nativeLanguage);
     return c.json({
       ...(await profileResponse(row ?? current)),
-      starterTopic: serializeTopicDetail(starterRow, starterRow.lessons, [], lang),
-      recommendedTopics: dedupedRecs,
+      starterCourse: serializeCourseDetail(starterRow, starterRow.lessons, [], lang),
+      recommendedCourses: dedupedRecs,
       pathSubtitle: recBundle.pathSubtitle,
     });
   })
@@ -381,12 +381,12 @@ export const profileRoutes = new Hono<AuthEnv>()
     const [profile, convs, tps, rps, vocabs, scheds] = await Promise.all([
       getProfile(current.id),
       db.select().from(conversation).where(eq(conversation.userId, current.id)),
-      db.select().from(topic).where(eq(topic.userId, current.id)),
+      db.select().from(course).where(eq(course.userId, current.id)),
       db.select().from(roleplay).where(eq(roleplay.userId, current.id)),
       db.select().from(vocabPhrase).where(eq(vocabPhrase.userId, current.id)),
       db.select().from(schedule).where(eq(schedule.userId, current.id)),
     ]);
-    const summaryText = `Your Zuno data export includes ${convs.length} chats, ${tps.length} topics, ${rps.length} roleplays, ${vocabs.length} vocabulary phrases, and ${scheds.length} scheduled sessions (${profile.targetLanguage.toUpperCase()} ${profile.level}).`;
+    const summaryText = `Your Zuno data export includes ${convs.length} chats, ${tps.length} courses, ${rps.length} roleplays, ${vocabs.length} vocabulary phrases, and ${scheds.length} scheduled sessions (${profile.targetLanguage.toUpperCase()} ${profile.level}).`;
     sendEmail({
       to: current.email,
       subject: "Your Zuno data export",

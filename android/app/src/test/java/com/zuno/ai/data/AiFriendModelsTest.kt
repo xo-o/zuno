@@ -156,7 +156,7 @@ class AiFriendModelsTest {
                   {"phrase": "la cuenta", "translation": "the check / bill"}
                 ],
                 "practiceBridge": [
-                  {"kind": "topic", "label": "Turn into Topic", "seedPrompt": "Ordering food and asking for the check in Spain"},
+                  {"kind": "course", "label": "Turn into Course", "seedPrompt": "Ordering food and asking for the check in Spain"},
                   {"kind": "roleplay", "label": "Start Café Roleplay", "seedPrompt": "Order breakfast at a café in Madrid"}
                 ]
               }
@@ -171,25 +171,25 @@ class AiFriendModelsTest {
         assertEquals("Natural phrasing — warmer and more idiomatic.", summary.callCoachingTips[0].explanation)
         assertEquals(1, summary.callPhrases.size)
         assertEquals(2, summary.practiceBridge.size)
-        assertEquals("topic", summary.practiceBridge[0].kind)
+        assertEquals("course", summary.practiceBridge[0].kind)
         assertEquals("Start Café Roleplay", summary.practiceBridge[1].label)
 
-        val discoverTopic = JSONObject(
+        val discoverCourse = JSONObject(
             """
             {
               "id": "topic-comm-1",
               "title": "Café y tapas en Madrid",
               "translation": "Ordering coffee & tapas naturally",
               "alreadySaved": true,
-              "savedTopicId": "saved-1",
+              "savedCourseId": "saved-1",
               "lessons": [
                 {"position": 1, "title": "Pedir un café con leche", "translation": "Order a latte", "objective": "Order coffee", "estimatedMinutes": 4}
               ]
             }
             """.trimIndent(),
-        ).toDiscoverTopic()
-        assertTrue(discoverTopic.alreadySaved)
-        assertEquals(4, discoverTopic.lessons[0].estimatedMinutes)
+        ).toDiscoverCourse()
+        assertTrue(discoverCourse.alreadySaved)
+        assertEquals(4, discoverCourse.lessons[0].estimatedMinutes)
 
         val hintResult = JSONObject(
             """

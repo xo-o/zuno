@@ -31,7 +31,7 @@ const APP_STEPS = [
 const DELETED_NOW = [
   "Profile, name, email and photo",
   "All chats, corrections, translations and saved vocabulary",
-  "Topics, roleplays, schedules and reminders",
+  "Courses, roleplays, schedules and reminders",
   "Uploaded photos, documents and links",
   "Preferences, learning progress and push tokens",
 ];

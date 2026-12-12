@@ -291,7 +291,7 @@ fun VoiceModeScreen(
     val elapsedRaw = rememberElapsed(startedAtMillis, paused = lessonPausedModalVisible)
     val elapsed = if (status == VoiceCallStatus.Connecting && startedAtMillis == null) "" else elapsedRaw
     val topBarLabel = when {
-        effectiveIsLesson -> stringResource(R.string.voice_ui_topic_session)
+        effectiveIsLesson -> stringResource(R.string.voice_ui_course_session)
         effectiveCameraOn -> stringResource(R.string.call_video_label)
         !effectiveAudioOnly -> stringResource(R.string.call_voice_label)
         else -> sessionKindLabel

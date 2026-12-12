@@ -87,7 +87,7 @@ class VoiceSessionViewModel(application: Application) : AndroidViewModel(applica
     private val _latencyMs = MutableStateFlow<Int?>(null)
     val latencyMs: StateFlow<Int?> = _latencyMs.asStateFlow()
 
-    // ── Hybrid Topic Session Data-Channel State ─────────────────────────────
+    // ── Hybrid Course Session Data-Channel State ─────────────────────────────
     private val _lessonStage = MutableStateFlow<LessonStageUi?>(null)
     val lessonStage: StateFlow<LessonStageUi?> = _lessonStage.asStateFlow()
 

@@ -158,44 +158,44 @@ class ZunoApi(
 
     // Topics
 
-    suspend fun topics(): List<TopicSummary> = get("/topics").listOf("topics").map { it.toTopicSummary() }
+    suspend fun courses(): List<CourseSummary> = get("/courses").listOf("courses").map { it.toCourseSummary() }
 
-    suspend fun createTopic(
+    suspend fun createCourse(
         prompt: String,
         attachmentIds: List<String> = emptyList(),
         parts: List<String> = emptyList(),
         recommendationId: String? = null,
-        draft: TopicDraft? = null,
-    ): TopicDetail {
+        draft: CourseDraft? = null,
+    ): CourseDetail {
         val body = JSONObject()
             .put("prompt", prompt)
             .put("attachmentIds", JSONArray(attachmentIds))
             .put("parts", JSONArray(parts))
         recommendationId?.takeIf { it.isNotBlank() }?.let { body.put("recommendationId", it) }
         draft?.let { body.put("draft", it.toJson()) }
-        return send("POST", "/topics", body).getJSONObject("topic").toTopicDetail()
+        return send("POST", "/courses", body).getJSONObject("course").toCourseDetail()
     }
 
-    suspend fun discoverTopics(category: String = "all", query: String = "", level: String = "all"): DiscoverTopicsResult {
+    suspend fun discoverCourses(category: String = "all", query: String = "", level: String = "all"): DiscoverCoursesResult {
         val encodedQ = java.net.URLEncoder.encode(query, "UTF-8")
         val encodedCat = java.net.URLEncoder.encode(category, "UTF-8")
         val encodedLevel = java.net.URLEncoder.encode(level, "UTF-8")
-        val json = get("/topics/discover?category=$encodedCat&q=$encodedQ&level=$encodedLevel")
-        return DiscoverTopicsResult(
-            official = json.listOf("official").map { it.toDiscoverTopic() },
-            community = json.listOf("community").map { it.toDiscoverTopic() },
+        val json = get("/courses/discover?category=$encodedCat&q=$encodedQ&level=$encodedLevel")
+        return DiscoverCoursesResult(
+            official = json.listOf("official").map { it.toDiscoverCourse() },
+            community = json.listOf("community").map { it.toDiscoverCourse() },
         )
     }
 
-    suspend fun discoverTopic(idOrToken: String): DiscoverTopic {
+    suspend fun discoverCourse(idOrToken: String): DiscoverCourse {
         val encoded = java.net.URLEncoder.encode(idOrToken, "UTF-8")
-        return get("/topics/discover/$encoded").getJSONObject("topic").toDiscoverTopic()
+        return get("/courses/discover/$encoded").getJSONObject("course").toDiscoverCourse()
     }
 
-    suspend fun topicBuilderTurn(
+    suspend fun courseBuilderTurn(
         turns: List<Pair<String, String>>,
         attachmentIds: List<String> = emptyList(),
-    ): TopicBuilderTurnResult {
+    ): CourseBuilderTurnResult {
         val turnsArray = JSONArray().apply {
             turns.forEach { (role, text) ->
                 put(JSONObject().put("role", role).put("text", text))
@@ -204,54 +204,54 @@ class ZunoApi(
         val body = JSONObject()
             .put("turns", turnsArray)
             .put("attachmentIds", JSONArray(attachmentIds))
-        return send("POST", "/topics/builder/turn", body).toTopicBuilderTurnResult()
+        return send("POST", "/courses/builder/turn", body).toCourseBuilderTurnResult()
     }
 
-    suspend fun saveTopic(id: String): TopicDetail =
-        send("POST", "/topics/$id/save").getJSONObject("topic").toTopicDetail()
+    suspend fun saveCourse(id: String): CourseDetail =
+        send("POST", "/courses/$id/save").getJSONObject("course").toCourseDetail()
 
-    suspend fun setTopicPinned(id: String, pinned: Boolean): TopicDetail =
-        send("PATCH", "/topics/$id", JSONObject().put("pinned", pinned)).getJSONObject("topic").toTopicDetail()
+    suspend fun setCoursePinned(id: String, pinned: Boolean): CourseDetail =
+        send("PATCH", "/courses/$id", JSONObject().put("pinned", pinned)).getJSONObject("course").toCourseDetail()
 
-    suspend fun updateTopic(id: String, title: String? = null, category: String? = null): TopicDetail {
+    suspend fun updateCourse(id: String, title: String? = null, category: String? = null): CourseDetail {
         val body = JSONObject()
         title?.takeIf { it.isNotBlank() }?.let { body.put("title", it.trim()) }
         category?.takeIf { it.isNotBlank() }?.let { body.put("category", it) }
-        return send("PATCH", "/topics/$id", body).getJSONObject("topic").toTopicDetail()
+        return send("PATCH", "/courses/$id", body).getJSONObject("course").toCourseDetail()
     }
 
-    suspend fun setTopicShare(id: String, public: Boolean): TopicShareResult =
-        send("PUT", "/topics/$id/share", JSONObject().put("visibility", if (public) "public" else "private")).let {
-            TopicShareResult(
+    suspend fun setCourseShare(id: String, public: Boolean): CourseShareResult =
+        send("PUT", "/courses/$id/share", JSONObject().put("visibility", if (public) "public" else "private")).let {
+            CourseShareResult(
                 public = it.optString("visibility") == "public",
                 shareUrl = if (it.isNull("shareUrl")) null else it.optString("shareUrl"),
                 learnersCount = it.optInt("learnersCount", 0),
-                topic = it.getJSONObject("topic").toTopicDetail(),
+                course = it.getJSONObject("course").toCourseDetail(),
             )
         }
 
-    suspend fun reportTopic(id: String, reason: ReportReason, details: String) {
+    suspend fun reportCourse(id: String, reason: ReportReason, details: String) {
         val body = JSONObject().put("reason", reason.code)
         if (details.isNotBlank()) body.put("details", details.trim())
-        send("POST", "/topics/$id/report", body)
+        send("POST", "/courses/$id/report", body)
     }
 
     /** Sub-topics found in learning material, for the learner to include or skip. */
     suspend fun analyzeMaterial(prompt: String, attachmentIds: List<String>): List<MaterialPart> =
         send(
             "POST",
-            "/topics/analyze",
+            "/courses/analyze",
             JSONObject().put("prompt", prompt).put("attachmentIds", JSONArray(attachmentIds)),
         ).listOf("parts").map { MaterialPart(it.optString("label"), it.optBoolean("suggested")) }
 
-    suspend fun topic(id: String): TopicDetail = get("/topics/$id").getJSONObject("topic").toTopicDetail()
+    suspend fun course(id: String): CourseDetail = get("/courses/$id").getJSONObject("course").toCourseDetail()
 
-    suspend fun deleteTopic(id: String) {
-        send("DELETE", "/topics/$id")
+    suspend fun deleteCourse(id: String) {
+        send("DELETE", "/courses/$id")
     }
 
-    suspend fun resetTopic(id: String): TopicDetail =
-        send("POST", "/topics/$id/reset").getJSONObject("topic").toTopicDetail()
+    suspend fun resetCourse(id: String): CourseDetail =
+        send("POST", "/courses/$id/reset").getJSONObject("course").toCourseDetail()
 
     suspend fun startLessonSession(
         lessonId: String,
@@ -278,7 +278,7 @@ class ZunoApi(
         progressPct: Int,
         elapsedSec: Int,
         quietMode: Boolean,
-    ): TopicDetail? {
+    ): CourseDetail? {
         val body = JSONObject().apply {
             conversationId?.let { put("conversationId", it) }
             put("status", "paused")
@@ -291,7 +291,7 @@ class ZunoApi(
             put("quietMode", quietMode)
         }
         val json = send("PUT", "/lessons/$lessonId/checkpoint", body)
-        return json.optJSONObject("topic")?.toTopicDetail()
+        return json.optJSONObject("course")?.toCourseDetail()
     }
 
     suspend fun dismissKeyboardTip() {
@@ -306,7 +306,7 @@ class ZunoApi(
         val json = send("POST", "/lessons/$lessonId/complete", evaluation.toRequestBody(conversationId))
         val nextId = if (json.isNull("nextLessonId")) null else json.optString("nextLessonId").takeIf { it.isNotBlank() }
         val savedEval = json.getJSONObject("evaluation").toLessonEvaluation(lessonId)
-        val topicDetail = json.optJSONObject("topic")?.toTopicDetail()
+        val topicDetail = json.optJSONObject("course")?.toCourseDetail()
         return CompleteLessonResult(savedEval, topicDetail, nextId)
     }
 
@@ -537,8 +537,8 @@ class ZunoApi(
     private fun ScheduleDraft.toJson(includeTarget: Boolean): JSONObject {
         val body = JSONObject()
         if (includeTarget) {
-            body.put("targetKind", if (isRoleplay) "roleplay" else "topic")
-            body.put(if (isRoleplay) "roleplayId" else "topicId", targetId)
+            body.put("targetKind", if (isRoleplay) "roleplay" else "course")
+            body.put(if (isRoleplay) "roleplayId" else "courseId", targetId)
         }
         body.put("repeat", repeat.code)
             .put("timeOfDay", timeOfDay)

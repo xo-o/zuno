@@ -1,6 +1,6 @@
-import type { GeneratedRoleplay, GeneratedTopic } from "./tutor.js";
+import type { GeneratedRoleplay, GeneratedCourse } from "./tutor.js";
 
-export type SeedTopicItem = {
+export type SeedCourseItem = {
   id: string;
   language: string;
   category: "travel" | "food" | "work" | "daily_life" | "grammar" | "culture";
@@ -9,7 +9,7 @@ export type SeedTopicItem = {
   level: string;
   learnersCount: number;
   prompt: string;
-  generated: GeneratedTopic;
+  generated: GeneratedCourse;
 };
 
 export type SeedRoleplayItem = {
@@ -23,10 +23,10 @@ export type SeedRoleplayItem = {
   generated: GeneratedRoleplay;
 };
 
-const SEED_TOPICS: SeedTopicItem[] = [
+const SEED_COURSES: SeedCourseItem[] = [
   // Spanish — Zuno Official & Community
   {
-    id: "seed-topic-es-cafe",
+    id: "seed-course-es-cafe",
     language: "es",
     category: "food",
     sourceKind: "system",
@@ -48,7 +48,7 @@ const SEED_TOPICS: SeedTopicItem[] = [
     },
   },
   {
-    id: "seed-topic-es-tren",
+    id: "seed-course-es-tren",
     language: "es",
     category: "travel",
     sourceKind: "community",
@@ -70,7 +70,7 @@ const SEED_TOPICS: SeedTopicItem[] = [
     },
   },
   {
-    id: "seed-topic-es-tapas",
+    id: "seed-course-es-tapas",
     language: "es",
     category: "food",
     sourceKind: "community",
@@ -92,7 +92,7 @@ const SEED_TOPICS: SeedTopicItem[] = [
     },
   },
   {
-    id: "seed-topic-es-startup",
+    id: "seed-course-es-startup",
     language: "es",
     category: "work",
     sourceKind: "system",
@@ -114,7 +114,7 @@ const SEED_TOPICS: SeedTopicItem[] = [
     },
   },
   {
-    id: "seed-topic-es-vecinos",
+    id: "seed-course-es-vecinos",
     language: "es",
     category: "daily_life",
     sourceKind: "community",
@@ -136,7 +136,7 @@ const SEED_TOPICS: SeedTopicItem[] = [
     },
   },
   {
-    id: "seed-topic-es-cultura",
+    id: "seed-course-es-cultura",
     language: "es",
     category: "culture",
     sourceKind: "system",
@@ -159,7 +159,7 @@ const SEED_TOPICS: SeedTopicItem[] = [
   },
   // English fallback seeds
   {
-    id: "seed-topic-en-standup",
+    id: "seed-course-en-standup",
     language: "en",
     category: "work",
     sourceKind: "system",
@@ -181,7 +181,7 @@ const SEED_TOPICS: SeedTopicItem[] = [
     },
   },
   {
-    id: "seed-topic-en-travel",
+    id: "seed-course-en-travel",
     language: "en",
     category: "travel",
     sourceKind: "community",
@@ -326,13 +326,13 @@ const SEED_ROLEPLAYS: SeedRoleplayItem[] = [
   },
 ];
 
-export function seedTopicsForLanguage(language: string): SeedTopicItem[] {
-  const exact = SEED_TOPICS.filter((item) => item.language === language);
-  return exact.length > 0 ? exact : SEED_TOPICS.filter((item) => item.language === "es");
+export function seedCoursesForLanguage(language: string): SeedCourseItem[] {
+  const exact = SEED_COURSES.filter((item) => item.language === language);
+  return exact.length > 0 ? exact : SEED_COURSES.filter((item) => item.language === "es");
 }
 
-export function findSeedTopic(id: string): SeedTopicItem | undefined {
-  return SEED_TOPICS.find((item) => item.id === id);
+export function findSeedCourse(id: string): SeedCourseItem | undefined {
+  return SEED_COURSES.find((item) => item.id === id);
 }
 
 export function seedRoleplaysForLanguage(language: string): SeedRoleplayItem[] {

@@ -303,7 +303,7 @@ fun ZunoDraftAttachment(
                     .clickable(role = Role.Button, onClick = onRemove),
                 contentAlignment = Alignment.Center,
             ) {
-                ZunoIcon(R.drawable.zuno_ic_x_small, 12.dp, contentDescription = stringResource(R.string.topics_menu_remove))
+                ZunoIcon(R.drawable.zuno_ic_x_small, 12.dp, contentDescription = stringResource(R.string.courses_menu_remove))
             }
         }
     } else {
@@ -400,7 +400,7 @@ private fun FileCard(
                 Modifier.size(24.dp).clip(CircleShape).clickable(role = Role.Button, onClick = it),
                 contentAlignment = Alignment.Center,
             ) {
-                ZunoIcon(R.drawable.zuno_ic_x_muted, 16.dp, contentDescription = stringResource(R.string.topics_menu_remove))
+                ZunoIcon(R.drawable.zuno_ic_x_muted, 16.dp, contentDescription = stringResource(R.string.courses_menu_remove))
             }
         }
     }

@@ -151,7 +151,7 @@ PRAISE_BY_LANG: dict[str, str] = {
 
 
 class LessonOrchestrator:
-    """Drives the Hybrid Speaking & Writing Topic Session state machine (03a–03f + UC-01–UC-13)."""
+    """Drives the Hybrid Speaking & Writing Course Session state machine (03a–03f + UC-01–UC-13)."""
 
     def __init__(
         self,
@@ -172,7 +172,7 @@ class LessonOrchestrator:
         self.session_id: str = str(meta.get("sessionId") or "")
         self.user_id: str = str(meta.get("userId") or "")
         self.lesson_id: str = str(meta.get("lessonId") or "")
-        self.topic_id: str = str(meta.get("topicId") or "")
+        self.course_id: str = str(meta.get("courseId") or "")
         self.conversation_id: str = str(meta.get("conversationId") or "")
         self.lesson_title: str = str(meta.get("lessonTitle") or "")
         self.tutor_name: str = str(meta.get("tutorName") or "ZunoAI")

@@ -59,8 +59,8 @@ import com.zuno.ai.R
 import com.zuno.ai.avatar.catalog.LocalActiveTutor
 import com.zuno.ai.data.Roleplay
 import com.zuno.ai.data.RoleplayDraft
-import com.zuno.ai.data.TopicDetail
-import com.zuno.ai.data.TopicDraft
+import com.zuno.ai.data.CourseDetail
+import com.zuno.ai.data.CourseDraft
 import com.zuno.ai.ui.components.ZunoAssistantBubble
 import com.zuno.ai.ui.components.ZunoBackTitleTopBar
 import com.zuno.ai.ui.components.ZunoButton
@@ -93,20 +93,20 @@ import com.zuno.ai.ui.theme.zunoLayout
 import com.zuno.ai.viewmodel.DraftAttachment
 import com.zuno.ai.viewmodel.DraftUploadState
 import com.zuno.ai.viewmodel.RoleplayBuilderState
-import com.zuno.ai.viewmodel.TopicBuilderState
+import com.zuno.ai.viewmodel.CourseBuilderState
 
 // ── 10a → 10b · Interactive Topic Chat Builder (`3007:13787`, `3005:13754`) ──
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun NewTopicScreen(
-    builder: TopicBuilderState,
+fun NewCourseScreen(
+    builder: CourseBuilderState,
     firstName: String?,
     busy: Boolean,
     attachments: List<DraftAttachment>,
     onBack: () -> Unit,
     onSendTurn: (String) -> Unit,
-    onAcceptDraft: (TopicDraft) -> Unit,
+    onAcceptDraft: (CourseDraft) -> Unit,
     onAttach: () -> Unit,
     onRemoveAttachment: (DraftAttachment) -> Unit,
     onRetryAttachment: (DraftAttachment) -> Unit,
@@ -202,15 +202,15 @@ fun NewTopicScreen(
     }
 
     val greeting = if (!firstName.isNullOrBlank()) {
-        stringResource(R.string.topics_builder_greeting_named, firstName)
+        stringResource(R.string.courses_builder_greeting_named, firstName)
     } else {
-        stringResource(R.string.topics_builder_greeting)
+        stringResource(R.string.courses_builder_greeting)
     }
-    val senderLabel = stringResource(R.string.topics_builder_sender)
+    val senderLabel = stringResource(R.string.courses_builder_sender)
     val starterChips = listOf(
-        stringResource(R.string.topics_chip_trip),
-        stringResource(R.string.topics_chip_interview),
-        stringResource(R.string.topics_chip_cafe),
+        stringResource(R.string.courses_chip_trip),
+        stringResource(R.string.courses_chip_interview),
+        stringResource(R.string.courses_chip_cafe),
     )
 
     Column(
@@ -222,7 +222,7 @@ fun NewTopicScreen(
             .imePadding(),
     ) {
         ZunoCompactTitleTopBar(
-            title = stringResource(R.string.topics_builder_title),
+            title = stringResource(R.string.courses_builder_title),
             onBack = onBack,
         )
 
@@ -302,8 +302,8 @@ fun NewTopicScreen(
 
         val placeholder = when {
             dictating -> stringResource(R.string.voice_listening)
-            builder.draft != null -> stringResource(R.string.topics_builder_refine_placeholder)
-            else -> stringResource(R.string.topics_builder_placeholder)
+            builder.draft != null -> stringResource(R.string.courses_builder_refine_placeholder)
+            else -> stringResource(R.string.courses_builder_placeholder)
         }
 
         Box(Modifier.fillMaxWidth().padding(horizontal = ZunoSpace.s16, vertical = ZunoSpace.s8)) {
@@ -338,7 +338,7 @@ fun NewTopicScreen(
 
     val activeDraft = builder.draft
     if (showDraftDetails && activeDraft != null) {
-        TopicDetailsSheet(
+        CourseDetailsSheet(
             draft = activeDraft,
             busy = busy,
             onDismiss = { showDraftDetails = false },
@@ -353,7 +353,7 @@ fun NewTopicScreen(
 
 @Composable
 private fun DraftTopicCard(
-    draft: TopicDraft,
+    draft: CourseDraft,
     busy: Boolean,
     onDetails: () -> Unit,
     onCreate: () -> Unit,
@@ -376,13 +376,13 @@ private fun DraftTopicCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(R.string.topics_draft_eyebrow, draft.lessons.size),
+                text = stringResource(R.string.courses_draft_eyebrow, draft.lessons.size),
                 style = ZunoType.Micro,
                 color = ZunoColors.TextTertiary,
                 modifier = Modifier.weight(1f),
             )
             ZunoChip(
-                label = topicCategoryLabel(draft.category),
+                label = courseCategoryLabel(draft.category),
                 onClick = {},
             )
         }
@@ -411,7 +411,7 @@ private fun DraftTopicCard(
                 enabled = !busy,
             )
             ZunoButton(
-                label = stringResource(R.string.topics_draft_create),
+                label = stringResource(R.string.courses_draft_create),
                 onClick = onCreate,
                 size = ZunoButtonSize.Medium,
                 loading = busy,
@@ -422,15 +422,15 @@ private fun DraftTopicCard(
 }
 
 @Composable
-private fun TopicDetailsSheet(
-    draft: TopicDraft,
+private fun CourseDetailsSheet(
+    draft: CourseDraft,
     busy: Boolean,
     onDismiss: () -> Unit,
     onCreate: () -> Unit,
 ) {
     ZunoSheet(
         onDismiss = onDismiss,
-        title = stringResource(R.string.topic_details_title),
+        title = stringResource(R.string.course_details_title),
         spacing = ZunoSpace.s14,
     ) {
         Column(
@@ -457,7 +457,7 @@ private fun TopicDetailsSheet(
                         modifier = Modifier.weight(1f),
                     )
                     ZunoChip(
-                        label = topicCategoryLabel(draft.category),
+                        label = courseCategoryLabel(draft.category),
                         onClick = {},
                     )
                 }
@@ -470,7 +470,7 @@ private fun TopicDetailsSheet(
 
             Column(verticalArrangement = Arrangement.spacedBy(ZunoSpace.s8)) {
                 Text(
-                    text = stringResource(R.string.topic_details_contents, draft.lessons.size),
+                    text = stringResource(R.string.course_details_contents, draft.lessons.size),
                     style = ZunoType.Micro,
                     color = ZunoColors.TextTertiary,
                 )
@@ -502,7 +502,7 @@ private fun TopicDetailsSheet(
                                 modifier = Modifier.weight(1f),
                             )
                             Text(
-                                text = stringResource(R.string.topics_lesson_est_min),
+                                text = stringResource(R.string.courses_lesson_est_min),
                                 style = ZunoType.FootnoteRegular,
                                 color = ZunoColors.TextTertiary,
                             )
@@ -512,7 +512,7 @@ private fun TopicDetailsSheet(
             }
 
             ZunoButton(
-                label = stringResource(R.string.topics_draft_create),
+                label = stringResource(R.string.courses_draft_create),
                 onClick = onCreate,
                 size = ZunoButtonSize.Large,
                 loading = busy,
@@ -527,8 +527,8 @@ private fun TopicDetailsSheet(
 private val TopicCategories = listOf("travel", "food", "work", "daily_life", "grammar", "culture")
 
 @Composable
-fun TopicSettingsScreen(
-    topic: TopicDetail?,
+fun CourseSettingsScreen(
+    course: CourseDetail?,
     languageName: String,
     level: String,
     busy: Boolean,
@@ -536,7 +536,7 @@ fun TopicSettingsScreen(
     onSelectPublic: (Boolean) -> Unit,
     onShare: (String) -> Unit,
     onCopyLink: (String) -> Unit,
-    onPrimaryAction: (TopicDetail) -> Unit = {},
+    onPrimaryAction: (CourseDetail) -> Unit = {},
     onUpdateTitle: (String) -> Unit = {},
     onUpdateCategory: (String) -> Unit = {},
     onOpenLearning: () -> Unit = {},
@@ -554,22 +554,22 @@ fun TopicSettingsScreen(
             .navigationBarsPadding(),
     ) {
         ZunoBackTitleTopBar(
-            title = stringResource(R.string.topics_settings_title),
+            title = stringResource(R.string.courses_settings_title),
             onBack = onBack,
         )
 
-        if (topic == null) {
+        if (course == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 com.zuno.ai.ui.components.ZunoLoadState(error = null, onRetry = {})
             }
             return@Column
         }
 
-        val summary = topic.summary
+        val summary = course.summary
         val isPublic = summary.isPublic
         val shareUrl = summary.shareUrl
         val displayUrl = shareUrl?.removePrefix("https://")?.removePrefix("http://")
-            ?: "heyzuno.app/t/${summary.id.take(8)}"
+            ?: "heyzuno.app/c/${summary.id.take(8)}"
         val estMinutes = (summary.totalLessons * 5).coerceAtLeast(5)
 
         Column(
@@ -610,7 +610,7 @@ fun TopicSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = stringResource(R.string.topics_settings_created_eyebrow, summary.totalLessons),
+                            text = stringResource(R.string.courses_settings_created_eyebrow, summary.totalLessons),
                             style = ZunoType.Micro,
                             color = ZunoColors.TextTertiary,
                             modifier = Modifier.weight(1f),
@@ -626,10 +626,10 @@ fun TopicSettingsScreen(
                     )
                     Text(
                         text = stringResource(
-                            R.string.create_ui_topic_meta,
+                            R.string.create_ui_course_meta,
                             languageName,
                             level,
-                            topicCategoryLabel(summary.category),
+                            courseCategoryLabel(summary.category),
                             estMinutes,
                         ),
                         style = ZunoType.FootnoteRegular,
@@ -652,7 +652,7 @@ fun TopicSettingsScreen(
                 ZunoSettingsRow(
                     title = stringResource(R.string.settings_details_category_label),
                     icon = R.drawable.zuno_ic_layout_grid,
-                    value = topicCategoryLabel(summary.category),
+                    value = courseCategoryLabel(summary.category),
                     showChevron = true,
                     showDivider = true,
                     onClick = { if (!busy) pickingCategory = true },
@@ -678,14 +678,14 @@ fun TopicSettingsScreen(
                     ZunoChoiceRow(
                         icon = R.drawable.zuno_ic_t_lock,
                         title = stringResource(R.string.share_only_me),
-                        description = stringResource(R.string.topics_settings_only_me_desc),
+                        description = stringResource(R.string.courses_settings_only_me_desc),
                         selected = !isPublic,
                         onClick = { if (isPublic && !busy) onSelectPublic(false) },
                     )
                     ZunoChoiceRow(
                         icon = R.drawable.zuno_ic_t_globe,
-                        title = stringResource(R.string.topics_settings_public_title),
-                        description = stringResource(R.string.topics_settings_public_desc),
+                        title = stringResource(R.string.courses_settings_public_title),
+                        description = stringResource(R.string.courses_settings_public_desc),
                         selected = isPublic,
                         onClick = { if (!isPublic && !busy) onSelectPublic(true) },
                         showDivider = true,
@@ -723,7 +723,7 @@ fun TopicSettingsScreen(
                     )
                 }
                 ZunoSettingsRow(
-                    title = stringResource(R.string.topics_settings_share_row),
+                    title = stringResource(R.string.courses_settings_share_row),
                     icon = R.drawable.zuno_ic_t_share,
                     showChevron = true,
                     showDivider = true,
@@ -735,7 +735,7 @@ fun TopicSettingsScreen(
             // Delete Topic (`7251:12927`)
             ZunoSettingsGroup {
                 ZunoSettingsRow(
-                    title = stringResource(R.string.topics_settings_delete_row),
+                    title = stringResource(R.string.courses_settings_delete_row),
                     icon = R.drawable.zuno_ic_t_trash,
                     destructive = true,
                     showChevron = true,
@@ -746,14 +746,14 @@ fun TopicSettingsScreen(
         }
     }
 
-    if (editingTitle && topic != null) {
+    if (editingTitle && course != null) {
         ZunoInputDialog(
             title = stringResource(R.string.settings_details_title_label),
-            initialValue = topic.summary.title,
+            initialValue = course.summary.title,
             confirmLabel = stringResource(R.string.common_save),
             onConfirm = { newTitle ->
                 editingTitle = false
-                if (newTitle.isNotBlank() && newTitle != topic.summary.title) {
+                if (newTitle.isNotBlank() && newTitle != course.summary.title) {
                     onUpdateTitle(newTitle)
                 }
             },
@@ -761,15 +761,15 @@ fun TopicSettingsScreen(
         )
     }
 
-    if (pickingCategory && topic != null) {
+    if (pickingCategory && course != null) {
         ZunoOptionSheet(
             title = stringResource(R.string.settings_details_category_label),
             options = TopicCategories,
-            selected = topic.summary.category,
-            label = { topicCategoryLabel(it) },
+            selected = course.summary.category,
+            label = { courseCategoryLabel(it) },
             onSelect = { chosen ->
                 pickingCategory = false
-                if (chosen != topic.summary.category) onUpdateCategory(chosen)
+                if (chosen != course.summary.category) onUpdateCategory(chosen)
             },
             onDismiss = { pickingCategory = false },
         )
@@ -1308,14 +1308,14 @@ fun RoleplaySettingsScreen(
                     ZunoChoiceRow(
                         icon = R.drawable.zuno_ic_t_lock,
                         title = stringResource(R.string.share_only_me),
-                        description = stringResource(R.string.topics_settings_only_me_desc),
+                        description = stringResource(R.string.courses_settings_only_me_desc),
                         selected = !isPublic,
                         onClick = { if (isPublic && !busy) onSelectPublic(false) },
                     )
                     ZunoChoiceRow(
                         icon = R.drawable.zuno_ic_t_globe,
-                        title = stringResource(R.string.topics_settings_public_title),
-                        description = stringResource(R.string.topics_settings_public_desc),
+                        title = stringResource(R.string.courses_settings_public_title),
+                        description = stringResource(R.string.courses_settings_public_desc),
                         selected = isPublic,
                         onClick = { if (!isPublic && !busy) onSelectPublic(true) },
                         showDivider = true,
@@ -1432,7 +1432,7 @@ private fun VisibilityStatusTag(isPublic: Boolean) {
                 .background(if (isPublic) ZunoColors.StatusSpeaking else ZunoColors.IconTertiary),
         )
         Text(
-            text = stringResource(if (isPublic) R.string.topics_public_badge else R.string.topics_private_badge),
+            text = stringResource(if (isPublic) R.string.courses_public_badge else R.string.courses_private_badge),
             style = ZunoType.FootnoteRegular,
             color = ZunoColors.TextSecondary,
             maxLines = 1,

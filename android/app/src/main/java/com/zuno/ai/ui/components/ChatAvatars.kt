@@ -285,7 +285,7 @@ fun ZunoTabbedCoachCard(
 }
 
 /**
- * 3-action Topic Session Call Controls Bar (`11178:1695`):
+ * 3-action Course Session Call Controls Bar (`11178:1695`):
  * Mic (Mute/Unmute) on left, End pill centered, Hint (lightbulb, disabled at 25% opacity when N/A) on right.
  */
 @Composable

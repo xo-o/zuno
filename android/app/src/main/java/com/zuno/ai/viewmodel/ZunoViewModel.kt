@@ -25,8 +25,8 @@ import com.zuno.ai.data.CoachPrompts
 import com.zuno.ai.data.ConversationKind
 import com.zuno.ai.data.DiscoverRoleplay
 import com.zuno.ai.data.DiscoverRoleplaysResult
-import com.zuno.ai.data.DiscoverTopic
-import com.zuno.ai.data.DiscoverTopicsResult
+import com.zuno.ai.data.DiscoverCourse
+import com.zuno.ai.data.DiscoverCoursesResult
 import com.zuno.ai.data.DraftStore
 import com.zuno.ai.data.ExplainMessageResult
 import com.zuno.ai.data.JoinLiveRoomResult
@@ -70,15 +70,15 @@ import com.zuno.ai.data.NotificationPrefs
 import com.zuno.ai.data.OnboardingCompleteResult
 import com.zuno.ai.data.OnboardingTurnResult
 import com.zuno.ai.data.Preferences
-import com.zuno.ai.data.RecommendedTopic
+import com.zuno.ai.data.RecommendedCourse
 import com.zuno.ai.data.ReportReason
 import com.zuno.ai.data.Schedule
 import com.zuno.ai.data.ScheduleDraft
 import com.zuno.ai.data.ScheduleTargets
-import com.zuno.ai.data.TopicDetail
-import com.zuno.ai.data.TopicDraft
-import com.zuno.ai.data.TopicShareResult
-import com.zuno.ai.data.TopicSummary
+import com.zuno.ai.data.CourseDetail
+import com.zuno.ai.data.CourseDraft
+import com.zuno.ai.data.CourseShareResult
+import com.zuno.ai.data.CourseSummary
 import com.zuno.ai.data.ZunoApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -159,9 +159,9 @@ const val TOPIC_DRAFT_KEY = "topic-new"
 /** Draft key for context attachments on the New roleplay screen. */
 const val ROLEPLAY_DRAFT_KEY = "roleplay-new"
 
-data class TopicBuilderState(
+data class CourseBuilderState(
     val turns: List<BuilderTurnMessage> = emptyList(),
-    val draft: TopicDraft? = null,
+    val draft: CourseDraft? = null,
     val sending: Boolean = false,
     val attachmentIds: List<String> = emptyList(),
     val error: String? = null,
@@ -220,11 +220,11 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
     private val _recent = MutableStateFlow<List<RecentSession>>(emptyList())
     val recent: StateFlow<List<RecentSession>> = _recent.asStateFlow()
 
-    private val _topics = MutableStateFlow(Loadable<List<TopicSummary>>())
-    val topics: StateFlow<Loadable<List<TopicSummary>>> = _topics.asStateFlow()
+    private val _courses = MutableStateFlow(Loadable<List<CourseSummary>>())
+    val courses: StateFlow<Loadable<List<CourseSummary>>> = _courses.asStateFlow()
 
-    private val _topicDetails = MutableStateFlow<Map<String, TopicDetail>>(emptyMap())
-    val topicDetails: StateFlow<Map<String, TopicDetail>> = _topicDetails.asStateFlow()
+    private val _topicDetails = MutableStateFlow<Map<String, CourseDetail>>(emptyMap())
+    val topicDetails: StateFlow<Map<String, CourseDetail>> = _topicDetails.asStateFlow()
 
     private val _lessonEvaluations = MutableStateFlow<Map<String, LessonEvaluation>>(emptyMap())
     val lessonEvaluations: StateFlow<Map<String, LessonEvaluation>> = _lessonEvaluations.asStateFlow()
@@ -238,11 +238,11 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
     private val _roleplayDetails = MutableStateFlow<Map<String, Roleplay>>(emptyMap())
     val roleplayDetails: StateFlow<Map<String, Roleplay>> = _roleplayDetails.asStateFlow()
 
-    private val _discoverTopics = MutableStateFlow(Loadable<DiscoverTopicsResult>())
-    val discoverTopics: StateFlow<Loadable<DiscoverTopicsResult>> = _discoverTopics.asStateFlow()
+    private val _discoverCourses = MutableStateFlow(Loadable<DiscoverCoursesResult>())
+    val discoverCourses: StateFlow<Loadable<DiscoverCoursesResult>> = _discoverCourses.asStateFlow()
 
-    private val _previewTopics = MutableStateFlow<Map<String, Loadable<DiscoverTopic>>>(emptyMap())
-    val previewTopics: StateFlow<Map<String, Loadable<DiscoverTopic>>> = _previewTopics.asStateFlow()
+    private val _previewTopics = MutableStateFlow<Map<String, Loadable<DiscoverCourse>>>(emptyMap())
+    val previewTopics: StateFlow<Map<String, Loadable<DiscoverCourse>>> = _previewTopics.asStateFlow()
 
     private val _discoverRoleplays = MutableStateFlow(Loadable<DiscoverRoleplaysResult>())
     val discoverRoleplays: StateFlow<Loadable<DiscoverRoleplaysResult>> = _discoverRoleplays.asStateFlow()
@@ -250,8 +250,8 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
     private val _previewRoleplays = MutableStateFlow<Map<String, Loadable<DiscoverRoleplay>>>(emptyMap())
     val previewRoleplays: StateFlow<Map<String, Loadable<DiscoverRoleplay>>> = _previewRoleplays.asStateFlow()
 
-    private val _topicBuilder = MutableStateFlow(TopicBuilderState())
-    val topicBuilder: StateFlow<TopicBuilderState> = _topicBuilder.asStateFlow()
+    private val _courseBuilder = MutableStateFlow(CourseBuilderState())
+    val courseBuilder: StateFlow<CourseBuilderState> = _courseBuilder.asStateFlow()
 
     private val _roleplayBuilder = MutableStateFlow(RoleplayBuilderState())
     val roleplayBuilder: StateFlow<RoleplayBuilderState> = _roleplayBuilder.asStateFlow()
@@ -558,10 +558,10 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
             goalNote = goalNote,
         )
         setLoadedProfile(res.profile)
-        cacheTopic(res.starterTopic)
-        _topics.update { state ->
-            val existing = state.items.orEmpty().filterNot { it.id == res.starterTopic.summary.id }
-            state.copy(items = listOf(res.starterTopic.summary) + existing, loading = false, error = null)
+        cacheCourse(res.starterCourse)
+        _courses.update { state ->
+            val existing = state.items.orEmpty().filterNot { it.id == res.starterCourse.summary.id }
+            state.copy(items = listOf(res.starterCourse.summary) + existing, loading = false, error = null)
         }
         res
     } catch (e: ApiException) {
@@ -570,15 +570,15 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Creates a full 5-lesson topic from a personalized onboarding recommendation blueprint. */
-    fun createTopicFromRecommendation(rec: RecommendedTopic, onCreated: (TopicDetail) -> Unit) = runBusy {
-        val topic = api.createTopic(prompt = rec.prompt, recommendationId = rec.id)
-        cacheTopic(topic)
-        _topics.update { state ->
+    fun createCourseFromRecommendation(rec: RecommendedCourse, onCreated: (CourseDetail) -> Unit) = runBusy {
+        val topic = api.createCourse(prompt = rec.prompt, recommendationId = rec.id)
+        cacheCourse(topic)
+        _courses.update { state ->
             val others = state.items.orEmpty().filterNot { it.id == topic.summary.id }
             state.copy(items = listOf(topic.summary) + others)
         }
         updateLoadedProfile { current ->
-            current.copy(recommendedTopics = current.recommendedTopics.filterNot { it.id == rec.id })
+            current.copy(recommendedCourses = current.recommendedCourses.filterNot { it.id == rec.id })
         }
         refreshRecent()
         onCreated(topic)
@@ -603,16 +603,16 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         _schedules.value = Loadable()
         _scheduleTargets.value = Loadable()
         _recent.value = emptyList()
-        _topics.value = Loadable()
+        _courses.value = Loadable()
         _topicDetails.value = emptyMap()
         _lessonEvaluations.value = emptyMap()
         _roleplays.value = Loadable()
         _roleplayDetails.value = emptyMap()
-        _discoverTopics.value = Loadable()
+        _discoverCourses.value = Loadable()
         _previewTopics.value = emptyMap()
         _discoverRoleplays.value = Loadable()
         _previewRoleplays.value = emptyMap()
-        _topicBuilder.value = TopicBuilderState()
+        _courseBuilder.value = CourseBuilderState()
         _roleplayBuilder.value = RoleplayBuilderState()
         _chats.value = emptyMap()
         _chatsOverview.value = Loadable()
@@ -730,9 +730,9 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         _typingHint.value = null
         _typingHintAnnotations.value = emptyList()
         _savedVocabPhrases.value = emptySet()
-        _topics.value = Loadable()
+        _courses.value = Loadable()
         _roleplays.value = Loadable()
-        _discoverTopics.value = Loadable()
+        _discoverCourses.value = Loadable()
         _discoverRoleplays.value = Loadable()
         _chatsOverview.value = Loadable()
         _peerChats.value = emptyMap()
@@ -744,20 +744,20 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
 
     // ── Topics ──────────────────────────────────────────────────────────────
 
-    fun loadTopics() {
-        _topics.update { it.copy(loading = true, error = null) }
+    fun loadCourses() {
+        _courses.update { it.copy(loading = true, error = null) }
         viewModelScope.launch {
             try {
-                _topics.value = Loadable(api.topics())
+                _courses.value = Loadable(api.courses())
             } catch (e: ApiException) {
                 handleAuth(e)
-                _topics.update { it.copy(loading = false, error = e.message) }
+                _courses.update { it.copy(loading = false, error = e.message) }
             }
         }
     }
 
     /** Creates a topic from the goal plus any learning material on the New topic screen. */
-    fun createTopic(prompt: String, onCreated: (TopicDetail) -> Unit) {
+    fun createCourse(prompt: String, onCreated: (CourseDetail) -> Unit) {
         val material = _drafts.value[TOPIC_DRAFT_KEY].orEmpty()
         if (material.any { it.state != DraftUploadState.Ready }) {
             _messages.tryEmit("Wait for your material to finish uploading")
@@ -767,14 +767,14 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
             analysis.parts?.map { it.label }?.filter { it in analysis.selected }.orEmpty()
         }
         runBusy {
-            val topic = api.createTopic(prompt, material.mapNotNull { it.serverId }, parts)
+            val topic = api.createCourse(prompt, material.mapNotNull { it.serverId }, parts)
             // The material now belongs to the topic on the server; only the local copies go.
             _drafts.update { it - TOPIC_DRAFT_KEY }
             material.forEach { it.file?.file?.delete() }
             analysisJob?.cancel()
             _materialAnalysis.value = MaterialAnalysis()
-            cacheTopic(topic)
-            _topics.update { state -> state.copy(items = listOf(topic.summary) + state.items.orEmpty()) }
+            cacheCourse(topic)
+            _courses.update { state -> state.copy(items = listOf(topic.summary) + state.items.orEmpty()) }
             refreshRecent()
             onCreated(topic)
         }
@@ -816,23 +816,23 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Leaving New topic without creating it discards the material. */
-    fun discardTopicDraft() {
+    fun discardCourseDraft() {
         _drafts.value[TOPIC_DRAFT_KEY].orEmpty().forEach { removeAttachment(TOPIC_DRAFT_KEY, it.localId) }
         analysisJob?.cancel()
         _materialAnalysis.value = MaterialAnalysis()
-        _topicBuilder.value = TopicBuilderState()
+        _courseBuilder.value = CourseBuilderState()
     }
 
     /** Resets the conversational Topic Builder (`10a`), optionally seeding an initial query. */
-    fun resetTopicBuilder(initialQuery: String = "") {
-        _topicBuilder.value = TopicBuilderState()
+    fun resetCourseBuilder(initialQuery: String = "") {
+        _courseBuilder.value = CourseBuilderState()
         if (initialQuery.isNotBlank()) {
-            sendTopicBuilderTurn(initialQuery.trim())
+            sendCourseBuilderTurn(initialQuery.trim())
         }
     }
 
     /** Sends one learner turn + any ready mid-chat attachments to Sofía (`10a` → `10b`). */
-    fun sendTopicBuilderTurn(text: String) {
+    fun sendCourseBuilderTurn(text: String) {
         val currentAttachments = _drafts.value[TOPIC_DRAFT_KEY].orEmpty()
         if (currentAttachments.any { it.state != DraftUploadState.Ready }) {
             _messages.tryEmit("Wait for your files to finish uploading")
@@ -846,7 +846,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         }
         val attachmentNames = currentAttachments.map { it.name.ifBlank { "Attachment" } }
         val newServerIds = currentAttachments.mapNotNull { it.serverId }
-        val allIds = (_topicBuilder.value.attachmentIds + newServerIds).distinct()
+        val allIds = (_courseBuilder.value.attachmentIds + newServerIds).distinct()
 
         // Consume queued composer attachments into the builder session
         _drafts.update { it - TOPIC_DRAFT_KEY }
@@ -858,22 +858,22 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
             text = effectiveText,
             attachmentNames = attachmentNames,
         )
-        val nextTurns = _topicBuilder.value.turns + userMsg
-        _topicBuilder.update {
+        val nextTurns = _courseBuilder.value.turns + userMsg
+        _courseBuilder.update {
             it.copy(turns = nextTurns, attachmentIds = allIds, sending = true, error = null)
         }
 
         viewModelScope.launch {
             try {
                 val wireTurns = nextTurns.map { (if (it.isUser) "user" else "assistant") to it.text }
-                val res = api.topicBuilderTurn(wireTurns, allIds)
+                val res = api.courseBuilderTurn(wireTurns, allIds)
                 val assistantMsg = BuilderTurnMessage(
                     id = java.util.UUID.randomUUID().toString(),
                     isUser = false,
                     text = res.reply,
                     contextNote = res.contextNote,
                 )
-                _topicBuilder.update { state ->
+                _courseBuilder.update { state ->
                     state.copy(
                         turns = state.turns + assistantMsg,
                         draft = res.draft ?: state.draft,
@@ -883,23 +883,23 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } catch (e: ApiException) {
                 handleAuth(e)
-                _topicBuilder.update { it.copy(sending = false, error = e.message) }
+                _courseBuilder.update { it.copy(sending = false, error = e.message) }
                 if (!e.unauthorized) e.message?.let { _messages.tryEmit(it) }
             }
         }
     }
 
     /** Accepts the inline `DRAFT TOPIC` card (`10b`) and creates the topic for `10c · Topic settings`. */
-    fun acceptTopicDraft(draft: TopicDraft, onCreated: (TopicDetail) -> Unit) = runBusy {
-        val ids = _topicBuilder.value.attachmentIds
-        val created = api.createTopic(
+    fun acceptCourseDraft(draft: CourseDraft, onCreated: (CourseDetail) -> Unit) = runBusy {
+        val ids = _courseBuilder.value.attachmentIds
+        val created = api.createCourse(
             prompt = draft.prompt.ifBlank { draft.title },
             attachmentIds = ids,
             draft = draft,
         )
-        _topicBuilder.value = TopicBuilderState()
-        cacheTopic(created)
-        _topics.update { state ->
+        _courseBuilder.value = CourseBuilderState()
+        cacheCourse(created)
+        _courses.update { state ->
             val rest = state.items.orEmpty().filterNot { it.id == created.summary.id }
             state.copy(items = listOf(created.summary) + rest)
         }
@@ -907,23 +907,23 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         onCreated(created)
     }
 
-    fun loadDiscoverTopics(category: String = "all", query: String = "", level: String = "all") {
-        _discoverTopics.update { it.copy(loading = true, error = null) }
+    fun loadDiscoverCourses(category: String = "all", query: String = "", level: String = "all") {
+        _discoverCourses.update { it.copy(loading = true, error = null) }
         viewModelScope.launch {
             try {
-                _discoverTopics.value = Loadable(api.discoverTopics(category, query, level))
+                _discoverCourses.value = Loadable(api.discoverCourses(category, query, level))
             } catch (e: ApiException) {
                 handleAuth(e)
-                _discoverTopics.update { it.copy(loading = false, error = e.message) }
+                _discoverCourses.update { it.copy(loading = false, error = e.message) }
             }
         }
     }
 
-    fun loadDiscoverTopic(idOrToken: String) {
+    fun loadDiscoverCourse(idOrToken: String) {
         _previewTopics.update { it + (idOrToken to (it[idOrToken] ?: Loadable()).copy(loading = true, error = null)) }
         viewModelScope.launch {
             try {
-                val item = api.discoverTopic(idOrToken)
+                val item = api.discoverCourse(idOrToken)
                 _previewTopics.update { it + (idOrToken to Loadable(item)) }
             } catch (e: ApiException) {
                 handleAuth(e)
@@ -934,51 +934,51 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun saveDiscoverTopic(id: String, onSaved: (TopicDetail) -> Unit) = runBusy {
-        val saved = api.saveTopic(id)
-        cacheTopic(saved)
-        _topics.update { state ->
+    fun saveDiscoverCourse(id: String, onSaved: (CourseDetail) -> Unit) = runBusy {
+        val saved = api.saveCourse(id)
+        cacheCourse(saved)
+        _courses.update { state ->
             val rest = state.items.orEmpty().filterNot { it.id == saved.summary.id }
             state.copy(items = listOf(saved.summary) + rest)
         }
         _previewTopics.update { map ->
             map.mapValues { (_, v) ->
-                if (v.items?.id == id) Loadable(v.items.copy(alreadySaved = true, savedTopicId = saved.summary.id)) else v
+                if (v.items?.id == id) Loadable(v.items.copy(alreadySaved = true, savedCourseId = saved.summary.id)) else v
             }
         }
         refreshRecent()
         onSaved(saved)
     }
 
-    fun setTopicPinned(id: String, pinned: Boolean, onDone: (Boolean) -> Unit = {}) = launchSafely {
-        val updated = api.setTopicPinned(id, pinned)
-        cacheTopic(updated)
-        loadTopics()
+    fun setCoursePinned(id: String, pinned: Boolean, onDone: (Boolean) -> Unit = {}) = launchSafely {
+        val updated = api.setCoursePinned(id, pinned)
+        cacheCourse(updated)
+        loadCourses()
         refreshRecent()
         onDone(updated.summary.pinned)
     }
 
-    fun updateTopic(id: String, title: String? = null, category: String? = null, onDone: (TopicDetail) -> Unit = {}) = runBusy {
-        val updated = api.updateTopic(id, title = title, category = category)
-        cacheTopic(updated)
+    fun updateCourse(id: String, title: String? = null, category: String? = null, onDone: (CourseDetail) -> Unit = {}) = runBusy {
+        val updated = api.updateCourse(id, title = title, category = category)
+        cacheCourse(updated)
         refreshRecent()
         onDone(updated)
     }
 
-    fun setTopicShare(id: String, public: Boolean, onDone: (TopicShareResult) -> Unit = {}) = runBusy {
-        val res = api.setTopicShare(id, public)
-        cacheTopic(res.topic)
+    fun setCourseShare(id: String, public: Boolean, onDone: (CourseShareResult) -> Unit = {}) = runBusy {
+        val res = api.setCourseShare(id, public)
+        cacheCourse(res.course)
         onDone(res)
     }
 
-    fun reportTopic(id: String, reason: ReportReason, details: String, onDone: () -> Unit = {}) = runBusy {
-        api.reportTopic(id, reason, details)
+    fun reportCourse(id: String, reason: ReportReason, details: String, onDone: () -> Unit = {}) = runBusy {
+        api.reportCourse(id, reason, details)
         onDone()
     }
 
     /** "Turn into a topic": reuses the files and links shared in a chat as material. Returns a suggested goal. */
     fun prefillTopicFromChat(conversationId: String): String {
-        discardTopicDraft()
+        discardCourseDraft()
         val chat = _chats.value[conversationId] ?: return ""
         val shared = chat.messages.flatMap { it.attachments }
             .filter { it.status == AttachmentStatus.Ready }
@@ -987,32 +987,32 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
         return chat.conversation.title.takeUnless { it == "Free Talk" }.orEmpty()
     }
 
-    fun loadTopic(id: String) = launchSafely { cacheTopic(api.topic(id)) }
+    fun loadCourse(id: String) = launchSafely { cacheCourse(api.course(id)) }
 
-    fun openTopicDetail(id: String, onLoaded: (TopicDetail) -> Unit) = runBusy {
-        val detail = api.topic(id)
-        cacheTopic(detail)
+    fun openCourseDetail(id: String, onLoaded: (CourseDetail) -> Unit) = runBusy {
+        val detail = api.course(id)
+        cacheCourse(detail)
         onLoaded(detail)
     }
 
-    fun deleteTopic(id: String) = launchSafely {
-        api.deleteTopic(id)
-        _topics.update { state -> state.copy(items = state.items?.filterNot { it.id == id }) }
+    fun deleteCourse(id: String) = launchSafely {
+        api.deleteCourse(id)
+        _courses.update { state -> state.copy(items = state.items?.filterNot { it.id == id }) }
         _topicDetails.update { it - id }
         _previewTopics.update { map ->
             map.mapValues { (_, v) ->
-                if (v.items?.savedTopicId == id) Loadable(v.items.copy(alreadySaved = false, savedTopicId = null)) else v
+                if (v.items?.savedCourseId == id) Loadable(v.items.copy(alreadySaved = false, savedCourseId = null)) else v
             }
         }
         refreshRecent()
     }
 
-    fun resetTopic(id: String) = launchSafely {
-        val resetDetail = api.resetTopic(id)
+    fun resetCourse(id: String) = launchSafely {
+        val resetDetail = api.resetCourse(id)
         val lessonIds = resetDetail.lessons.map { it.id }.toSet()
-        cacheTopic(resetDetail)
+        cacheCourse(resetDetail)
         _lessonEvaluations.update { evals -> evals.filterKeys { it !in lessonIds } }
-        _chats.update { chats -> chats.filterValues { it.conversation.topicId != id } }
+        _chats.update { chats -> chats.filterValues { it.conversation.courseId != id } }
         refreshRecent()
     }
 
@@ -1053,7 +1053,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
                     elapsedSec = elapsedSec,
                     quietMode = quietMode,
                 )
-                updated?.let(::cacheTopic)
+                updated?.let(::cacheCourse)
             }
             onSaved()
         }
@@ -1083,7 +1083,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val res = api.completeLessonEvaluation(lessonId, conversationId, evaluation)
                 _lessonEvaluations.update { it + (lessonId to res.evaluation) }
-                res.topic?.let(::cacheTopic)
+                res.course?.let(::cacheCourse)
                 refreshRecent()
                 refreshProfileStats()
                 onSaved(res.evaluation)
@@ -1211,10 +1211,10 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
             slow = slow,
         )
 
-    private fun cacheTopic(topic: TopicDetail) {
-        _topicDetails.update { it + (topic.summary.id to topic) }
-        _topics.update { state ->
-            state.copy(items = state.items?.map { if (it.id == topic.summary.id) topic.summary else it })
+    private fun cacheCourse(course: CourseDetail) {
+        _topicDetails.update { it + (course.summary.id to course) }
+        _courses.update { state ->
+            state.copy(items = state.items?.map { if (it.id == course.summary.id) course.summary else it })
         }
     }
 
@@ -1498,7 +1498,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
             id = id,
             kind = ConversationKind.FreeTalk,
             title = "Free Talk",
-            topicId = null,
+            courseId = null,
             lessonId = null,
             roleplayId = null,
             createdAtMillis = System.currentTimeMillis(),
@@ -1765,7 +1765,7 @@ class ZunoViewModel(application: Application) : AndroidViewModel(application) {
                 attachments.forEach { it.file?.file?.delete() }
                 onReplied?.invoke(true)
                 if (result.lessonCompleted) {
-                    result.conversation.topicId?.let { loadTopic(it) }
+                    result.conversation.courseId?.let { loadCourse(it) }
                     _messages.tryEmit("Lesson complete — nice work!")
                 }
                 result.levelAssessed?.let { level ->

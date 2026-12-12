@@ -3,7 +3,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
-import { roleplay, schedule, topic } from "../db/app-schema.js";
+import { roleplay, schedule, course } from "../db/app-schema.js";
 import { db } from "../db/index.js";
 import { listMessages } from "../lib/conversations.js";
 import { parseBody, rateLimit, requireAuth, type AuthEnv } from "../lib/http.js";
@@ -19,11 +19,11 @@ import {
   type ScheduleWithTarget,
 } from "../lib/schedule-service.js";
 import { occurrenceDate } from "../lib/schedules.js";
-import { serializeConversation, serializeMessages, topicProgressLabel } from "../lib/serializers.js";
+import { serializeConversation, serializeMessages, courseProgressLabel } from "../lib/serializers.js";
 import { isValidTimeZone, parseDate } from "../lib/time.js";
 import { resolveRequestLang } from "../lib/ui-copy.js";
 
-const TOPIC_MINUTES = 15;
+const COURSE_MINUTES = 15;
 const ROLEPLAY_MINUTES = 10;
 
 const ruleFields = {
@@ -45,13 +45,13 @@ const ruleFields = {
 
 const createSchema = z
   .object({
-    targetKind: z.enum(["topic", "roleplay"]),
-    topicId: z.string().min(1).max(64).optional(),
+    targetKind: z.enum(["course", "roleplay"]),
+    courseId: z.string().min(1).max(64).optional(),
     roleplayId: z.string().min(1).max(64).optional(),
     ...ruleFields,
   })
-  .refine((body) => (body.targetKind === "topic" ? !!body.topicId : !!body.roleplayId), {
-    message: "Pick a topic or roleplay",
+  .refine((body) => (body.targetKind === "course" ? !!body.courseId : !!body.roleplayId), {
+    message: "Pick a course or roleplay",
     path: ["targetKind"],
   });
 
@@ -69,7 +69,7 @@ function serializeSchedule(row: ScheduleWithTarget, lang?: string | null) {
   return {
     id: row.id,
     targetKind: row.targetKind,
-    topicId: row.topicId,
+    courseId: row.courseId,
     roleplayId: row.roleplayId,
     title: target.title,
     meta: target.meta,
@@ -106,7 +106,7 @@ export const scheduleRoutes = new Hono<AuthEnv>()
     const lang = resolveRequestLang(c, profile.nativeLanguage);
     const rows = (await db.query.schedule.findMany({
       where: and(eq(schedule.userId, userId), eq(schedule.language, targetLanguage)),
-      with: { topic: { with: { lessons: true } }, roleplay: true },
+      with: { course: { with: { lessons: true } }, roleplay: true },
       orderBy: [sql`${schedule.nextRunAt} asc nulls last`, desc(schedule.createdAt)],
     })) as ScheduleWithTarget[];
     return c.json({ schedules: rows.map((row) => serializeSchedule(row, lang)) });
@@ -117,11 +117,11 @@ export const scheduleRoutes = new Hono<AuthEnv>()
     const profile = await getProfile(userId);
     const { targetLanguage } = profile;
     const lang = resolveRequestLang(c, profile.nativeLanguage);
-    const [topics, roleplays] = await Promise.all([
-      db.query.topic.findMany({
-        where: and(eq(topic.userId, userId), eq(topic.language, targetLanguage)),
+    const [courses, roleplays] = await Promise.all([
+      db.query.course.findMany({
+        where: and(eq(course.userId, userId), eq(course.language, targetLanguage)),
         with: { lessons: true },
-        orderBy: [desc(topic.updatedAt)],
+        orderBy: [desc(course.updatedAt)],
       }),
       db.query.roleplay.findMany({
         where: and(eq(roleplay.userId, userId), eq(roleplay.language, targetLanguage)),
@@ -129,7 +129,7 @@ export const scheduleRoutes = new Hono<AuthEnv>()
       }),
     ]);
     return c.json({
-      topics: topics.map((row) => {
+      courses: courses.map((row) => {
         const lessons = [...row.lessons].sort((a, b) => a.position - b.position);
         const next = lessons.find((lesson) => !lesson.completedAt);
         return {
@@ -138,8 +138,8 @@ export const scheduleRoutes = new Hono<AuthEnv>()
           totalLessons: lessons.length,
           nextLesson: next ? { position: next.position, title: next.title } : null,
           completed: !next && lessons.length > 0,
-          progress: topicProgressLabel(row.lessons, lang),
-          durationMin: TOPIC_MINUTES,
+          progress: courseProgressLabel(row.lessons, lang),
+          durationMin: COURSE_MINUTES,
         };
       }),
       roleplays: roleplays.map((row) => ({
@@ -157,10 +157,10 @@ export const scheduleRoutes = new Hono<AuthEnv>()
     validateRule(body);
     const profile = await getProfile(userId);
     const target =
-      body.targetKind === "topic"
-        ? await db.query.topic.findFirst({ where: and(eq(topic.id, body.topicId!), eq(topic.userId, userId)) })
+      body.targetKind === "course"
+        ? await db.query.course.findFirst({ where: and(eq(course.id, body.courseId!), eq(course.userId, userId)) })
         : await db.query.roleplay.findFirst({ where: and(eq(roleplay.id, body.roleplayId!), eq(roleplay.userId, userId)) });
-    if (!target) throw new HTTPException(404, { message: body.targetKind === "topic" ? "Topic not found" : "Roleplay not found" });
+    if (!target) throw new HTTPException(404, { message: body.targetKind === "course" ? "Course not found" : "Roleplay not found" });
     const timezone = body.timezone ?? (await getNotificationPrefs(userId)).timezone;
 
     const [row] = await db
@@ -169,7 +169,7 @@ export const scheduleRoutes = new Hono<AuthEnv>()
         id: randomUUID(),
         userId,
         targetKind: body.targetKind,
-        topicId: body.targetKind === "topic" ? target.id : null,
+        courseId: body.targetKind === "course" ? target.id : null,
         roleplayId: body.targetKind === "roleplay" ? target.id : null,
         repeat: body.repeat,
         timeOfDay: body.timeOfDay,
@@ -177,7 +177,7 @@ export const scheduleRoutes = new Hono<AuthEnv>()
         weekdays: body.repeat === "weekly" ? [...new Set(body.weekdays)].sort() : [],
         monthDay: body.repeat === "monthly" ? body.monthDay : null,
         timezone,
-        durationMin: body.durationMin ?? (body.targetKind === "topic" ? TOPIC_MINUTES : ROLEPLAY_MINUTES),
+        durationMin: body.durationMin ?? (body.targetKind === "course" ? COURSE_MINUTES : ROLEPLAY_MINUTES),
         active: body.active ?? true,
         remindBeforeMin: body.remindBeforeMin === undefined ? 10 : body.remindBeforeMin,
         notifyEmail: body.notifyEmail ?? false,

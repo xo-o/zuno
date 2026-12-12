@@ -121,7 +121,7 @@ fun PaywallScreen(
                 PaywallFeatureRow(
                     icon = R.drawable.zuno_ic_book_open,
                     title = stringResource(R.string.paywall_welcome_perk_2_title),
-                    subtitle = stringResource(R.string.paywall_feature_topics_sub),
+                    subtitle = stringResource(R.string.paywall_feature_courses_sub),
                 )
                 PaywallFeatureRow(
                     icon = R.drawable.zuno_ic_camera,

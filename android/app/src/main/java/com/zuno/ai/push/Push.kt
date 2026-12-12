@@ -210,11 +210,11 @@ object Push {
         val conversationId = data["conversationId"]
         val partnerId = data["partnerId"]
         val scheduleId = data["scheduleId"]
-        val topicId = data["topicId"]
+        val courseId = data["courseId"]
         val key = when (type) {
             "peer_message" -> "peer_msg:${peerConversationId ?: type}"
             "peer_invite" -> "peer_call:${callId ?: peerConversationId ?: type}"
-            else -> data["reminderId"] ?: callId ?: peerConversationId ?: scheduleId ?: conversationId ?: topicId ?: type
+            else -> data["reminderId"] ?: callId ?: peerConversationId ?: scheduleId ?: conversationId ?: courseId ?: type
         }
         val notificationId = key.hashCode()
         val notificationTag = if (isPeerPush && !peerConversationId.isNullOrBlank()) peerTag(peerConversationId) else null
@@ -230,7 +230,7 @@ object Push {
             open.putExtra(EXTRA_SCHEDULE_ID, it)
             open.putExtra(EXTRA_START, true)
         }
-        if (scheduleId == null) topicId?.let { open.putExtra(EXTRA_TOPIC_ID, it) }
+        if (scheduleId == null) courseId?.let { open.putExtra(EXTRA_TOPIC_ID, it) }
 
         val category = when (channel) {
             Channel.Messages -> NotificationCompat.CATEGORY_MESSAGE

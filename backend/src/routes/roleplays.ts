@@ -9,9 +9,9 @@ import { db } from "../db/index.js";
 import {
   collectConversationFiles,
   describeAttachment,
-  materialForTopic,
+  materialForCourse,
   materialNotes,
-  MAX_TOPIC_MATERIAL,
+  MAX_COURSE_MATERIAL,
 } from "../lib/attachments.js";
 import { findSeedRoleplay, seedRoleplaysForLanguage } from "../lib/community-seeds.js";
 import { conversationIdsWhere, createConversation, listMessages } from "../lib/conversations.js";
@@ -34,12 +34,12 @@ import {
   type GeneratedRoleplay,
 } from "../lib/tutor.js";
 import { resolveTutor } from "../lib/voices.js";
-import { authorHandleFor } from "./topics.js";
+import { authorHandleFor } from "./courses.js";
 
 const TOKEN_TTL = "6h";
 const VOICE_HISTORY_TURNS = 12;
 
-const attachmentIds = z.array(z.string().min(1).max(64)).max(MAX_TOPIC_MATERIAL);
+const attachmentIds = z.array(z.string().min(1).max(64)).max(MAX_COURSE_MATERIAL);
 
 const roleplayCategoryEnum = z.enum(["travel", "food", "work", "housing", "health", "social"]);
 
@@ -330,7 +330,7 @@ export const roleplayRoutes = new Hono<AuthEnv>()
     const userId = c.get("user").id;
     const body = await parseBody(c, builderTurnSchema);
     const profile = await getProfile(userId);
-    const material = await materialForTopic(userId, body.attachmentIds);
+    const material = await materialForCourse(userId, body.attachmentIds);
     const notes = material.length ? materialNotes(material, 16_000) : null;
     const contextNote =
       material.length > 0
@@ -345,7 +345,7 @@ export const roleplayRoutes = new Hono<AuthEnv>()
     const userId = currentUser.id;
     const body = await parseBody(c, createSchema);
     const profile = await getProfile(userId);
-    const material = await materialForTopic(userId, body.attachmentIds);
+    const material = await materialForCourse(userId, body.attachmentIds);
     const notes = material.length ? materialNotes(material, 12_000) : null;
 
     let generated: GeneratedRoleplay;

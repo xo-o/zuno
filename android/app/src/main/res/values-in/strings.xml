@@ -12,13 +12,13 @@
 
     <!-- Drawer -->
     <string name="drawer_free_talk">Obrolan Bebas</string>
-    <string name="drawer_topics">Topik</string>
+    <string name="drawer_courses">Kursus</string>
     <string name="drawer_roleplays">Roleplay</string>
     <string name="drawer_progress">Progres</string>
     <string name="drawer_vocabulary">Kosakata</string>
     <string name="drawer_unread_count">%1$d belum dibaca</string>
     <string name="drawer_recent_sessions">Sesi terbaru</string>
-    <string name="drawer_recent_empty">Percakapan, topik, dan roleplay kamu akan muncul di sini.</string>
+    <string name="drawer_recent_empty">Percakapan, kursus, dan roleplay kamu akan muncul di sini.</string>
     <string name="drawer_upgrade_banner">Dapatkan lebih banyak dengan Zuno Pro</string>
     <string name="drawer_upgrade_action">Upgrade</string>
     <string name="drawer_settings">Pengaturan</string>
@@ -142,7 +142,7 @@
     <string name="settings_notif_scheduled_sub">10 menit sebelum sesi dimulai</string>
     <string name="settings_notif_updates">Pembaruan</string>
     <string name="settings_notif_progress">Progres &amp; pencapaian</string>
-    <string name="settings_notif_new_topics">Topik &amp; roleplay baru</string>
+    <string name="settings_notif_new_courses">Kursus &amp; roleplay baru</string>
     <string name="settings_notif_email">Email</string>
     <string name="settings_notif_weekly_summary">Ringkasan mingguan</string>
     <string name="settings_notif_weekly_summary_sub">Kata, waktu, dan progres kamu</string>

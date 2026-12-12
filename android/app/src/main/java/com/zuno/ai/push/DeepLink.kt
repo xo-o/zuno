@@ -8,8 +8,8 @@ sealed interface DeepLink {
     data class Chat(val conversationId: String) : DeepLink
     /** A scheduled session: open (and start) its lesson or roleplay. */
     data class Schedule(val scheduleId: String) : DeepLink
-    data class Topic(val topicId: String) : DeepLink
-    data class TopicPreview(val idOrToken: String) : DeepLink
+    data class Course(val courseId: String) : DeepLink
+    data class CoursePreview(val idOrToken: String) : DeepLink
     data class RoleplayPreview(val idOrToken: String) : DeepLink
     data class PeerChat(
         val peerConversationId: String,
@@ -25,14 +25,14 @@ sealed interface DeepLink {
                 val scheme = uri.scheme?.lowercase()
                 val host = uri.host?.lowercase()
                 val segments = uri.pathSegments.orEmpty()
-                if (scheme == "zuno" && host == "topic-preview" && segments.isNotEmpty()) {
-                    return TopicPreview(segments.first())
+                if (scheme == "zuno" && host == "course-preview" && segments.isNotEmpty()) {
+                    return CoursePreview(segments.first())
                 }
                 if (scheme == "zuno" && host == "roleplay-preview" && segments.isNotEmpty()) {
                     return RoleplayPreview(segments.first())
                 }
                 if ((scheme == "https" || scheme == "http") && segments.size >= 2) {
-                    if (segments[0] == "t" && segments[1].isNotBlank()) return TopicPreview(segments[1])
+                    if (segments[0] == "c" && segments[1].isNotBlank()) return CoursePreview(segments[1])
                     if (segments[0] == "r" && segments[1].isNotBlank()) return RoleplayPreview(segments[1])
                 }
             }
@@ -43,7 +43,7 @@ sealed interface DeepLink {
                 return PeerChat(convId, partnerId, callId, joinCall)
             }
             intent.getStringExtra(Push.EXTRA_SCHEDULE_ID)?.let { return Schedule(it) }
-            intent.getStringExtra(Push.EXTRA_TOPIC_ID)?.let { return Topic(it) }
+            intent.getStringExtra(Push.EXTRA_TOPIC_ID)?.let { return Course(it) }
             val conversationId = intent.getStringExtra(Reminders.EXTRA_CONVERSATION_ID)
             return conversationId?.let(::Chat)
         }

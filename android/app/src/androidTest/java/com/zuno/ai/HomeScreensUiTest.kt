@@ -218,7 +218,7 @@ class HomeScreensUiTest {
         val recentSessions = listOf(
             RecentSession("conv-1", RecentKind.FreeTalk, "Café en Madrid", "AI · Now", pinned = true, conversationId = "conv-1"),
             RecentSession("rp-1", RecentKind.Roleplay, "Ordering at a café", "Roleplay", pinned = false, conversationId = "conv-2"),
-            RecentSession("tp-1", RecentKind.Topic, "Job interview basics", "Topic · 60%", pinned = false, conversationId = null),
+            RecentSession("tp-1", RecentKind.Course, "Job interview basics", "Course · 60%", pinned = false, conversationId = null),
         )
         val sampleProfile = Profile(
             name = "Noah Carter",
@@ -310,8 +310,8 @@ class HomeScreensUiTest {
             rooms = emptyList(),
         )
         val sampleSchedules = listOf(
-            Schedule("s1", false, "t1", null, "Encuentra la parada de autobús", "Topic · Lesson 2", ScheduleRepeat.Once, "18:00", null, emptyList(), null, "UTC", 10, true, 10, false, now + 3_600_000L),
-            Schedule("s2", false, "t2", null, "Job interview basics", "Topic · Lesson 4", ScheduleRepeat.Daily, "08:00", null, emptyList(), null, "UTC", 15, true, 10, false, now + 86_400_000L),
+            Schedule("s1", false, "t1", null, "Encuentra la parada de autobús", "Course · Lesson 2", ScheduleRepeat.Once, "18:00", null, emptyList(), null, "UTC", 10, true, 10, false, now + 3_600_000L),
+            Schedule("s2", false, "t2", null, "Job interview basics", "Course · Lesson 4", ScheduleRepeat.Daily, "08:00", null, emptyList(), null, "UTC", 15, true, 10, false, now + 86_400_000L),
         )
 
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -342,7 +342,7 @@ class HomeScreensUiTest {
                                     onStreakClick = {},
                                     onAvatarClick = {},
                                     onDailyGoalContinue = {},
-                                    onOpenTopics = {},
+                                    onOpenCourses = {},
                                     onOpenChats = { chatsOpenedCount += 1 },
                                     onOpenRoleplays = {},
                                     onOpenScheduled = {},
@@ -659,7 +659,7 @@ class HomeScreensUiTest {
             waitForText("Noah Carter")
             waitForText("Practice")
             waitForText("Free Talk")
-            waitForText("Topics")
+            waitForText("Courses")
             waitForText("Roleplays")
             waitForText("Vocabulary")
             waitForText("12 due")
@@ -943,7 +943,7 @@ class HomeScreensUiTest {
                                 onStreakClick = {},
                                 onAvatarClick = {},
                                 onDailyGoalContinue = {},
-                                onOpenTopics = {},
+                                onOpenCourses = {},
                                 onOpenChats = { destination = "chats" },
                                 onOpenRoleplays = {},
                                 onOpenScheduled = {},

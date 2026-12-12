@@ -2,7 +2,7 @@ import { relations } from "drizzle-orm";
 import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { user } from "./auth-schema.js";
 
-export type RecommendedTopic = {
+export type RecommendedCourse = {
   id: string;
   title: string;
   translation: string;
@@ -41,7 +41,7 @@ export const userProfile = pgTable(
     goalNote: text("goal_note"),
     onboardingCompletedAt: timestamp("onboarding_completed_at"),
     keyboardTipDismissedAt: timestamp("keyboard_tip_dismissed_at"),
-    recommendedTopics: jsonb("recommended_topics").$type<RecommendedTopic[]>(),
+    recommendedCourses: jsonb("recommended_courses").$type<RecommendedCourse[]>(),
     openToSpeak: boolean("open_to_speak").default(true).notNull(),
     allowCallInvites: boolean("allow_call_invites").default(true).notNull(),
     whoCanMessage: text("who_can_message", { enum: ["partners", "everyone", "nobody"] }).default("partners").notNull(),
@@ -81,8 +81,8 @@ export const userLanguageProgress = pgTable(
   (table) => [primaryKey({ columns: [table.userId, table.language] })],
 );
 
-export const topic = pgTable(
-  "topic",
+export const course = pgTable(
+  "course",
   {
     id: text("id").primaryKey(),
     userId: text("user_id")
@@ -101,7 +101,7 @@ export const topic = pgTable(
     visibility: text("visibility", { enum: ["private", "public"] }).default("private").notNull(),
     sourceKind: text("source_kind", { enum: ["user", "system", "community"] }).default("user").notNull(),
     shareToken: text("share_token").unique(),
-    sourceTopicId: text("source_topic_id"),
+    sourceCourseId: text("source_course_id"),
     authorHandle: text("author_handle"),
     learnersCount: integer("learners_count").default(0).notNull(),
     pinnedAt: timestamp("pinned_at"),
@@ -115,8 +115,8 @@ export const topic = pgTable(
       .notNull(),
   },
   (table) => [
-    index("topic_userId_idx").on(table.userId),
-    index("topic_discover_idx").on(table.language, table.visibility, table.category),
+    index("course_userId_idx").on(table.userId),
+    index("course_discover_idx").on(table.language, table.visibility, table.category),
   ],
 );
 
@@ -236,13 +236,13 @@ export type RoleplayGoalItem = {
   samplePhrase?: string;
 };
 
-export const topicLesson = pgTable(
-  "topic_lesson",
+export const courseLesson = pgTable(
+  "course_lesson",
   {
     id: text("id").primaryKey(),
-    topicId: text("topic_id")
+    courseId: text("course_id")
       .notNull()
-      .references(() => topic.id, { onDelete: "cascade" }),
+      .references(() => course.id, { onDelete: "cascade" }),
     position: integer("position").notNull(),
     title: text("title").notNull(),
     translation: text("translation").notNull(),
@@ -252,7 +252,7 @@ export const topicLesson = pgTable(
     curriculumLanguage: text("curriculum_language"),
     completedAt: timestamp("completed_at"),
   },
-  (table) => [uniqueIndex("topic_lesson_topic_position_idx").on(table.topicId, table.position)],
+  (table) => [uniqueIndex("course_lesson_course_position_idx").on(table.courseId, table.position)],
 );
 
 export const roleplay = pgTable(
@@ -302,7 +302,7 @@ export const communityReport = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    targetKind: text("target_kind", { enum: ["topic", "roleplay"] }).notNull(),
+    targetKind: text("target_kind", { enum: ["course", "roleplay"] }).notNull(),
     targetId: text("target_id").notNull(),
     reason: text("reason", {
       enum: ["wrong_correction", "wrong_language_level", "offensive", "unsafe", "other"],
@@ -328,8 +328,8 @@ export const conversation = pgTable(
     /** Optional per-conversation AI Friend persona (scoped to Chats; null uses profile.tutorId). */
     tutorId: text("tutor_id"),
     roleplayId: text("roleplay_id").references(() => roleplay.id, { onDelete: "cascade" }),
-    topicId: text("topic_id").references(() => topic.id, { onDelete: "cascade" }),
-    lessonId: text("lesson_id").references(() => topicLesson.id, { onDelete: "cascade" }),
+    courseId: text("course_id").references(() => course.id, { onDelete: "cascade" }),
+    lessonId: text("lesson_id").references(() => courseLesson.id, { onDelete: "cascade" }),
     pinnedAt: timestamp("pinned_at"),
     visibility: text("visibility", { enum: ["private", "public"] }).default("private").notNull(),
     /** Public link id (/s/:token). Kept when the chat goes back to private, so re-sharing reuses the link. */
@@ -474,8 +474,8 @@ export const schedule = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    targetKind: text("target_kind", { enum: ["topic", "roleplay"] }).notNull(),
-    topicId: text("topic_id").references(() => topic.id, { onDelete: "cascade" }),
+    targetKind: text("target_kind", { enum: ["course", "roleplay"] }).notNull(),
+    courseId: text("course_id").references(() => course.id, { onDelete: "cascade" }),
     roleplayId: text("roleplay_id").references(() => roleplay.id, { onDelete: "cascade" }),
     repeat: text("repeat", { enum: ["once", "daily", "weekdays", "weekly", "monthly"] }).notNull(),
     /** Local "HH:mm". */
@@ -537,7 +537,7 @@ export type ChatLearningCard =
     };
 
 export type PracticeBridgeAction = {
-  kind: "roleplay" | "topic";
+  kind: "roleplay" | "course";
   label: string;
   seedPrompt: string;
 };
@@ -612,7 +612,7 @@ export const attachment = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     conversationId: text("conversation_id").references(() => conversation.id, { onDelete: "cascade" }),
     messageId: text("message_id").references(() => message.id, { onDelete: "cascade" }),
-    topicId: text("topic_id").references(() => topic.id, { onDelete: "cascade" }),
+    courseId: text("course_id").references(() => course.id, { onDelete: "cascade" }),
     kind: text("kind", { enum: ["image", "document", "link"] }).notNull(),
     mimeType: text("mime_type").notNull(),
     /** Page title for links. */
@@ -633,17 +633,17 @@ export const attachment = pgTable(
   (table) => [
     index("attachment_messageId_idx").on(table.messageId),
     index("attachment_conversationId_idx").on(table.conversationId),
-    index("attachment_topicId_idx").on(table.topicId),
+    index("attachment_courseId_idx").on(table.courseId),
     index("attachment_userId_status_createdAt_idx").on(table.userId, table.status, table.createdAt),
   ],
 );
 
-export const topicRelations = relations(topic, ({ many }) => ({
-  lessons: many(topicLesson),
+export const courseRelations = relations(course, ({ many }) => ({
+  lessons: many(courseLesson),
 }));
 
-export const topicLessonRelations = relations(topicLesson, ({ one, many }) => ({
-  topic: one(topic, { fields: [topicLesson.topicId], references: [topic.id] }),
+export const courseLessonRelations = relations(courseLesson, ({ one, many }) => ({
+  course: one(course, { fields: [courseLesson.courseId], references: [course.id] }),
   evaluations: many(lessonEvaluation),
 }));
 
@@ -654,7 +654,7 @@ export const lessonEvaluation = pgTable(
     sessionId: text("session_id").unique(),
     lessonId: text("lesson_id")
       .notNull()
-      .references(() => topicLesson.id, { onDelete: "cascade" }),
+      .references(() => courseLesson.id, { onDelete: "cascade" }),
     conversationId: text("conversation_id").references(() => conversation.id, { onDelete: "set null" }),
     userId: text("user_id")
       .notNull()
@@ -688,10 +688,10 @@ export const lessonSessionCheckpoint = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     lessonId: text("lesson_id")
       .notNull()
-      .references(() => topicLesson.id, { onDelete: "cascade" }),
-    topicId: text("topic_id")
+      .references(() => courseLesson.id, { onDelete: "cascade" }),
+    courseId: text("course_id")
       .notNull()
-      .references(() => topic.id, { onDelete: "cascade" }),
+      .references(() => course.id, { onDelete: "cascade" }),
     conversationId: text("conversation_id").references(() => conversation.id, { onDelete: "set null" }),
     status: text("status", { enum: ["active", "paused", "completed"] }).default("active").notNull(),
     stage: text("stage").default("teach_model").notNull(),
@@ -711,13 +711,13 @@ export const lessonSessionCheckpoint = pgTable(
   },
   (table) => [
     uniqueIndex("lesson_session_checkpoint_user_lesson_idx").on(table.userId, table.lessonId),
-    index("lesson_session_checkpoint_topic_idx").on(table.userId, table.topicId, table.status),
+    index("lesson_session_checkpoint_course_idx").on(table.userId, table.courseId, table.status),
   ],
 );
 
 export const lessonSessionCheckpointRelations = relations(lessonSessionCheckpoint, ({ one }) => ({
-  lesson: one(topicLesson, { fields: [lessonSessionCheckpoint.lessonId], references: [topicLesson.id] }),
-  topic: one(topic, { fields: [lessonSessionCheckpoint.topicId], references: [topic.id] }),
+  lesson: one(courseLesson, { fields: [lessonSessionCheckpoint.lessonId], references: [courseLesson.id] }),
+  course: one(course, { fields: [lessonSessionCheckpoint.courseId], references: [course.id] }),
   conversation: one(conversation, {
     fields: [lessonSessionCheckpoint.conversationId],
     references: [conversation.id],
@@ -725,15 +725,15 @@ export const lessonSessionCheckpointRelations = relations(lessonSessionCheckpoin
 }));
 
 export const lessonEvaluationRelations = relations(lessonEvaluation, ({ one }) => ({
-  lesson: one(topicLesson, { fields: [lessonEvaluation.lessonId], references: [topicLesson.id] }),
+  lesson: one(courseLesson, { fields: [lessonEvaluation.lessonId], references: [courseLesson.id] }),
   conversation: one(conversation, { fields: [lessonEvaluation.conversationId], references: [conversation.id] }),
 }));
 
 export const conversationRelations = relations(conversation, ({ many, one }) => ({
   messages: many(message),
   roleplay: one(roleplay, { fields: [conversation.roleplayId], references: [roleplay.id] }),
-  topic: one(topic, { fields: [conversation.topicId], references: [topic.id] }),
-  lesson: one(topicLesson, { fields: [conversation.lessonId], references: [topicLesson.id] }),
+  course: one(course, { fields: [conversation.courseId], references: [course.id] }),
+  lesson: one(courseLesson, { fields: [conversation.lessonId], references: [courseLesson.id] }),
 }));
 
 export const messageRelations = relations(message, ({ one, many }) => ({
@@ -746,7 +746,7 @@ export const attachmentRelations = relations(attachment, ({ one }) => ({
 }));
 
 export const scheduleRelations = relations(schedule, ({ one }) => ({
-  topic: one(topic, { fields: [schedule.topicId], references: [topic.id] }),
+  course: one(course, { fields: [schedule.courseId], references: [course.id] }),
   roleplay: one(roleplay, { fields: [schedule.roleplayId], references: [roleplay.id] }),
 }));
 

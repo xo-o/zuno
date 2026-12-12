@@ -157,7 +157,7 @@ object ScheduleFormat {
 
     /** "Roleplay · Daily at 9:00 AM · 15 min" */
     fun subtitle(context: Context, schedule: Schedule): String = listOf(
-        context.getString(if (schedule.isRoleplay) R.string.schedule_kind_roleplay else R.string.schedule_kind_topic),
+        context.getString(if (schedule.isRoleplay) R.string.schedule_kind_roleplay else R.string.schedule_kind_course),
         phrase(context, schedule),
         minutes(context, schedule.durationMin),
     ).joinToString(" · ")
@@ -372,10 +372,10 @@ private fun ScheduleRow(
     }
 }
 
-/** "Topic · Lesson 2" / "Roleplay" — the server meta for topics, a short kind for roleplays. */
+/** "Course · Lesson 2" / "Roleplay" — the server meta for topics, a short kind for roleplays. */
 private fun targetMeta(context: Context, schedule: Schedule): String =
     if (schedule.isRoleplay) context.getString(R.string.schedule_kind_roleplay)
-    else schedule.meta.ifBlank { context.getString(R.string.schedule_kind_topic) }
+    else schedule.meta.ifBlank { context.getString(R.string.schedule_kind_course) }
 
 // ── Item actions sheet ───────────────────────────────────────────────────────
 
@@ -441,7 +441,7 @@ fun NewScheduleScreen(
     val context = LocalContext.current
     var step by rememberSaveable { mutableIntStateOf(if (editing != null || prefillTargetId != null) 2 else 1) }
     var roleplayTab by rememberSaveable { mutableStateOf(editing?.isRoleplay ?: prefillIsRoleplay) }
-    var targetId by rememberSaveable { mutableStateOf(editing?.let { it.roleplayId ?: it.topicId } ?: prefillTargetId) }
+    var targetId by rememberSaveable { mutableStateOf(editing?.let { it.roleplayId ?: it.courseId } ?: prefillTargetId) }
     var targetIsRoleplay by rememberSaveable { mutableStateOf(editing?.isRoleplay ?: prefillIsRoleplay) }
 
     var repeat by rememberSaveable { mutableStateOf(editing?.repeat ?: ScheduleRepeat.Daily) }
@@ -455,9 +455,9 @@ fun NewScheduleScreen(
     var remindBefore by rememberSaveable { mutableStateOf(editing?.let { it.remindBeforeMin != null } ?: true) }
     var notifyEmail by rememberSaveable { mutableStateOf(editing?.notifyEmail ?: false) }
 
-    val topics = targets.items?.topics.orEmpty()
+    val courses = targets.items?.courses.orEmpty()
     val roleplays = targets.items?.roleplays.orEmpty()
-    val selectedTopic = topics.firstOrNull { !targetIsRoleplay && it.id == targetId }
+    val selectedTopic = courses.firstOrNull { !targetIsRoleplay && it.id == targetId }
     val selectedRoleplay = roleplays.firstOrNull { targetIsRoleplay && it.id == targetId }
     val duration = editing?.durationMin ?: selectedRoleplay?.durationMin ?: selectedTopic?.durationMin ?: 15
 
@@ -491,7 +491,7 @@ fun NewScheduleScreen(
                     Text(stringResource(R.string.schedule_step1_question), style = ZunoType.BodyMedium, color = ZunoColors.TextSecondary)
                 }
                 SegmentedTabs(
-                    labels = listOf(stringResource(R.string.drawer_topics), stringResource(R.string.drawer_roleplays)),
+                    labels = listOf(stringResource(R.string.drawer_courses), stringResource(R.string.drawer_roleplays)),
                     selected = if (roleplayTab) 1 else 0,
                     onSelect = { roleplayTab = it == 1 },
                 )
@@ -500,7 +500,7 @@ fun NewScheduleScreen(
                         ZunoLoadState(error = targets.error, onRetry = onRetry)
                     }
                 } else {
-                    val emptyText = stringResource(if (roleplayTab) R.string.schedule_no_roleplays else R.string.schedule_no_topics)
+                    val emptyText = stringResource(if (roleplayTab) R.string.schedule_no_roleplays else R.string.schedule_no_courses)
                     val rows = if (roleplayTab) {
                         roleplays.map { rp ->
                             TargetRowData(
@@ -512,11 +512,11 @@ fun NewScheduleScreen(
                             )
                         }
                     } else {
-                        topics.map { topic ->
+                        courses.map { topic ->
                             val progress = if (topic.completed || topic.nextLessonPosition == null) {
-                                context.getString(R.string.schedule_topic_review)
+                                context.getString(R.string.schedule_course_review)
                             } else {
-                                context.getString(R.string.schedule_topic_next, topic.nextLessonPosition, topic.totalLessons)
+                                context.getString(R.string.schedule_course_next, topic.nextLessonPosition, topic.totalLessons)
                             }
                             TargetRowData(topic.id, false, topic.title, "$progress · ${ScheduleFormat.minutes(context, topic.durationMin)}")
                         }
@@ -549,15 +549,15 @@ fun NewScheduleScreen(
                 val meta = when {
                     editing != null -> {
                         val kindLabel = context.getString(
-                            if (editing.isRoleplay) R.string.schedule_kind_roleplay else R.string.schedule_kind_topic,
+                            if (editing.isRoleplay) R.string.schedule_kind_roleplay else R.string.schedule_kind_course,
                         )
                         val cleanedMeta = if (!editing.isRoleplay) {
                             val localizedPrefix = "$kindLabel · "
                             when {
                                 editing.meta.startsWith(localizedPrefix, ignoreCase = true) ->
                                     editing.meta.substring(localizedPrefix.length)
-                                editing.meta.startsWith("Topic · ", ignoreCase = true) ->
-                                    editing.meta.substringAfter("Topic · ")
+                                editing.meta.startsWith("Course · ", ignoreCase = true) ->
+                                    editing.meta.substringAfter("Course · ")
                                 else -> editing.meta
                             }
                         } else {
@@ -570,9 +570,9 @@ fun NewScheduleScreen(
                         context.getString(R.string.schedule_roles, selectedRoleplay.userRole, selectedRoleplay.aiRole),
                     ).joinToString(" · ")
                     selectedTopic != null -> listOf(
-                        context.getString(R.string.schedule_kind_topic),
-                        if (selectedTopic.completed || selectedTopic.nextLessonPosition == null) context.getString(R.string.schedule_topic_review)
-                        else context.getString(R.string.schedule_topic_next, selectedTopic.nextLessonPosition, selectedTopic.totalLessons),
+                        context.getString(R.string.schedule_kind_course),
+                        if (selectedTopic.completed || selectedTopic.nextLessonPosition == null) context.getString(R.string.schedule_course_review)
+                        else context.getString(R.string.schedule_course_next, selectedTopic.nextLessonPosition, selectedTopic.totalLessons),
                     ).joinToString(" · ")
                     else -> ""
                 }

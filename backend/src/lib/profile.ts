@@ -1,5 +1,5 @@
 import { and, desc, eq, sql } from "drizzle-orm";
-import { conversation, roleplay, topic, userLanguageProgress, userProfile, type RecommendedTopic } from "../db/app-schema.js";
+import { conversation, roleplay, course, userLanguageProgress, userProfile, type RecommendedCourse } from "../db/app-schema.js";
 import { db } from "../db/index.js";
 import {
   defaultAccent,
@@ -63,7 +63,7 @@ export type LearnerProfile = Preferences & {
   onboardingCompleted: boolean;
   onboardingCompletedAt: string | null;
   keyboardTipDismissed: boolean;
-  recommendedTopics: RecommendedTopic[];
+  recommendedCourses: RecommendedCourse[];
   plan: "free" | "pro";
   planExpiresAt: string | null;
 };
@@ -102,7 +102,7 @@ function normalize(row: ProfileRow, levelChecked: boolean): LearnerProfile {
     onboardingCompleted: row.onboardingCompletedAt !== null,
     onboardingCompletedAt: row.onboardingCompletedAt?.toISOString() ?? null,
     keyboardTipDismissed: row.keyboardTipDismissedAt !== null && row.keyboardTipDismissedAt !== undefined,
-    recommendedTopics: Array.isArray(row.recommendedTopics) ? row.recommendedTopics : [],
+    recommendedCourses: Array.isArray(row.recommendedCourses) ? row.recommendedCourses : [],
     plan: row.plan === "pro" && (!row.planExpiresAt || row.planExpiresAt > new Date()) ? "pro" : "free",
     planExpiresAt: row.planExpiresAt?.toISOString() ?? null,
   };
@@ -113,12 +113,12 @@ async function loadRow(userId: string): Promise<ProfileRow> {
   if (existing) {
     if (existing.onboardingCompletedAt === null) {
       // Accounts created before onboarding existed already have conversations, topics, or roleplays.
-      const [hasConv, hasTopic, hasRoleplay] = await Promise.all([
+      const [hasConv, hasCourse, hasRoleplay] = await Promise.all([
         db.query.conversation.findFirst({ where: eq(conversation.userId, userId), columns: { id: true } }),
-        db.query.topic.findFirst({ where: eq(topic.userId, userId), columns: { id: true } }),
+        db.query.course.findFirst({ where: eq(course.userId, userId), columns: { id: true } }),
         db.query.roleplay.findFirst({ where: eq(roleplay.userId, userId), columns: { id: true } }),
       ]);
-      if (hasConv || hasTopic || hasRoleplay) {
+      if (hasConv || hasCourse || hasRoleplay) {
         const completedAt = existing.createdAt ?? new Date();
         const [updated] = await db
           .update(userProfile)
@@ -216,7 +216,7 @@ export type ProfilePatch = Partial<Preferences> & {
   goalNote?: string | null;
   onboardingCompletedAt?: Date | null;
   keyboardTipDismissed?: boolean;
-  recommendedTopics?: RecommendedTopic[];
+  recommendedCourses?: RecommendedCourse[];
   /** The level came from a level check (or an explicit pick), so the language counts as checked. */
   markLevelChecked?: boolean;
 };
@@ -242,7 +242,7 @@ export async function updateProfile(userId: string, patch: ProfilePatch): Promis
     goalNote,
     onboardingCompletedAt,
     keyboardTipDismissed,
-    recommendedTopics,
+    recommendedCourses,
     ...rest
   } = patch;
 
@@ -262,7 +262,7 @@ export async function updateProfile(userId: string, patch: ProfilePatch): Promis
   if (keyboardTipDismissed !== undefined) {
     values.keyboardTipDismissedAt = keyboardTipDismissed ? new Date() : null;
   }
-  if (recommendedTopics !== undefined) values.recommendedTopics = recommendedTopics;
+  if (recommendedCourses !== undefined) values.recommendedCourses = recommendedCourses;
 
   let activeExplanation: LanguageCode | null =
     row.explanationLanguage && isLanguageCode(row.explanationLanguage) ? row.explanationLanguage : null;
@@ -299,8 +299,8 @@ export async function updateProfile(userId: string, patch: ProfilePatch): Promis
     values.accent = next.accent ?? defaultAccent(targetLanguage);
     values.explanationLanguage = activeExplanation;
     values.teachInTarget = (activeExplanation ?? effectiveNative) === targetLanguage;
-    if (recommendedTopics === undefined) {
-      values.recommendedTopics = [];
+    if (recommendedCourses === undefined) {
+      values.recommendedCourses = [];
     }
     await db
       .update(userLanguageProgress)
