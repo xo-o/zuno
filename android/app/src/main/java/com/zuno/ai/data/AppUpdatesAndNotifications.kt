@@ -123,6 +123,29 @@ object AppReleaseCatalog {
         AppReleaseNote(
             version = currentVersionName,
             versionCode = currentVersionCode,
+            dateLabel = "Dec 12, 2026",
+            summary = "Clearer navigation across ZunoAI: Topics are now Courses, Chats is now Messages, and Free Talk & Notifications are cleaner.",
+            highlights = listOf(
+                AppReleaseHighlight(
+                    category = ReleaseHighlightCategory.Improved,
+                    title = "Topics are now Courses",
+                    description = "Guided learning paths now use Courses consistently across the sidebar, library, and session screens.",
+                ),
+                AppReleaseHighlight(
+                    category = ReleaseHighlightCategory.Improved,
+                    title = "Chats is now Messages",
+                    description = "Your messaging hub is now Messages with a unified All tab alongside AI Friends and People.",
+                ),
+                AppReleaseHighlight(
+                    category = ReleaseHighlightCategory.Improved,
+                    title = "Cleaner Free Talk & Notifications",
+                    description = "Consistent Free Talk naming, a shorter New session button in the drawer, and a simpler Notifications header.",
+                ),
+            ),
+        ),
+        AppReleaseNote(
+            version = "1.0.18",
+            versionCode = 20,
             dateLabel = "Dec 11, 2026",
             summary = "Redesigned interactive Topic lessons guided by ZunoAI, smarter app-switch pause & replay, and cleaner discovery.",
             highlights = listOf(

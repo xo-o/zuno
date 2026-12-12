@@ -15,6 +15,344 @@ type NonEnLocale = Exclude<UiLocale, "en">;
  * (English lives directly in `ANDROID_RELEASES`).
  */
 export const RELEASE_TRANSLATIONS: Record<string, Record<NonEnLocale, LocalizedReleaseCopy>> = {
+  "1.0.19": {
+    es: {
+      summary:
+        "Navegación más clara en todo ZunoAI: Temas ahora es Cursos, Chats ahora es Mensajes, y Free Talk y Notificaciones están más limpios.",
+      highlights: [
+        {
+          title: "Temas ahora es Cursos",
+          description:
+            "Las rutas guiadas ahora usan Cursos de forma consistente en el menú lateral, la biblioteca y las sesiones.",
+        },
+        {
+          title: "Chats ahora es Mensajes",
+          description:
+            "Tu centro de mensajería ahora es Mensajes con una pestaña Todos junto a Amigos IA y Personas.",
+        },
+        {
+          title: "Free Talk y Notificaciones más limpios",
+          description:
+            "Nombre consistente para Free Talk, botón Nueva sesión más directo en el menú y encabezado de Notificaciones más simple.",
+        },
+      ],
+    },
+    fr: {
+      summary:
+        "Navigation plus claire dans toute l’app : Thèmes devient Cours, Chats devient Messages, et Free Talk et Notifications sont plus épurés.",
+      highlights: [
+        {
+          title: "Thèmes devient Cours",
+          description:
+            "Les parcours guidés utilisent désormais Cours de façon cohérente dans le menu, la bibliothèque et les sessions.",
+        },
+        {
+          title: "Chats devient Messages",
+          description:
+            "Votre espace de messagerie devient Messages avec un onglet Tous aux côtés d’Amis IA et Personnes.",
+        },
+        {
+          title: "Free Talk et Notifications plus épurés",
+          description:
+            "Intitulé Free Talk harmonisé, bouton Nouvelle session plus concis dans le menu et en-tête Notifications simplifié.",
+        },
+      ],
+    },
+    de: {
+      summary:
+        "Klarere Navigation in der gesamten App: Themen heißt jetzt Kurse, Chats heißt jetzt Nachrichten, und Free Talk sowie Benachrichtigungen sind aufgeräumter.",
+      highlights: [
+        {
+          title: "Themen heißt jetzt Kurse",
+          description:
+            "Geführte Lernpfade nutzen jetzt durchgehend Kurse in der Seitenleiste, der Bibliothek und den Sitzungen.",
+        },
+        {
+          title: "Chats heißt jetzt Nachrichten",
+          description:
+            "Dein Nachrichtenbereich heißt jetzt Nachrichten mit dem Tab Alle neben KI-Freunde und Personen.",
+        },
+        {
+          title: "Aufgeräumteres Free Talk & Benachrichtigungen",
+          description:
+            "Einheitliche Free-Talk-Bezeichnungen, ein kürzerer Neue-Sitzung-Button im Menü und eine schlichtere Benachrichtigungsleiste.",
+        },
+      ],
+    },
+    it: {
+      summary:
+        "Navigazione più chiara in tutta l’app: Temi diventa Corsi, Chat diventa Messaggi, e Free Talk e Notifiche sono più puliti.",
+      highlights: [
+        {
+          title: "Temi diventa Corsi",
+          description:
+            "I percorsi guidati ora usano Corsi in modo coerente nel menu laterale, nella libreria e nelle sessioni.",
+        },
+        {
+          title: "Chat diventa Messaggi",
+          description:
+            "La tua area messaggi ora si chiama Messaggi con una scheda Tutti accanto ad Amici IA e Persone.",
+        },
+        {
+          title: "Free Talk e Notifiche più puliti",
+          description:
+            "Nome coerente per Free Talk, pulsante Nuova sessione più diretto nel menu e intestazione Notifiche più semplice.",
+        },
+      ],
+    },
+    pt: {
+      summary:
+        "Navegação mais clara em todo o app: Tópicos agora é Cursos, Conversas agora é Mensagens, e Free Talk e Notificações estão mais limpos.",
+      highlights: [
+        {
+          title: "Tópicos agora é Cursos",
+          description:
+            "As trilhas guiadas agora usam Cursos de forma consistente no menu lateral, na biblioteca e nas sessões.",
+        },
+        {
+          title: "Conversas agora é Mensagens",
+          description:
+            "Sua central de mensagens agora é Mensagens com uma aba Todos junto de Amigos IA e Pessoas.",
+        },
+        {
+          title: "Free Talk e Notificações mais limpos",
+          description:
+            "Padronização de Free Talk, botão Nova sessão mais direto no menu e cabeçalho de Notificações mais simples.",
+        },
+      ],
+    },
+    nl: {
+      summary:
+        "Duidelijkere navigatie in de hele app: Onderwerpen heet nu Cursussen, Chats heet nu Berichten, en Free Talk en Meldingen zijn opgeruimder.",
+      highlights: [
+        {
+          title: "Onderwerpen heet nu Cursussen",
+          description:
+            "Begeleide leerpaden gebruiken nu overal Cursussen in het zijmenu, de bibliotheek en sessies.",
+        },
+        {
+          title: "Chats heet nu Berichten",
+          description:
+            "Je berichtenoverzicht heet nu Berichten met een tabblad Alles naast AI-vrienden en Mensen.",
+        },
+        {
+          title: "Opgeruimdere Free Talk en Meldingen",
+          description:
+            "Consistente Free Talk-benaming, een kortere Nieuwe sessie-knop in het menu en een eenvoudigere koptekst bij Meldingen.",
+        },
+      ],
+    },
+    pl: {
+      summary:
+        "Przejrzystsza nawigacja w całej aplikacji: Tematy to teraz Kursy, Czaty to teraz Wiadomości, a Free Talk i Powiadomienia są bardziej uporządkowane.",
+      highlights: [
+        {
+          title: "Tematy to teraz Kursy",
+          description:
+            "Ścieżki nauki z przewodnikiem używają teraz spójnie nazwy Kursy w menu bocznym, bibliotece i sesjach.",
+        },
+        {
+          title: "Czaty to teraz Wiadomości",
+          description:
+            "Twoje centrum wiadomości nazywa się teraz Wiadomości i ma kartę Wszystkie obok Znajomych AI oraz Osób.",
+        },
+        {
+          title: "Czystszy Free Talk i Powiadomienia",
+          description:
+            "Spójne nazewnictwo Free Talk, krótszy przycisk Nowa sesja w menu oraz prostszy nagłówek Powiadomień.",
+        },
+      ],
+    },
+    zh: {
+      summary:
+        "全应用导航更清晰：“主题”更名为“课程”，“聊天”更名为“消息”，自由对话与通知栏也更简洁。",
+      highlights: [
+        {
+          title: "“主题”现已更名为“课程”",
+          description:
+            "引导式学习路径在侧边栏、课程库和练习页面中统一使用“课程”。",
+        },
+        {
+          title: "“聊天”现已更名为“消息”",
+          description:
+            "消息中心现为“消息”，并提供“全部”标签页与“AI 好友”“用户”并列。",
+        },
+        {
+          title: "更简洁的自由对话与通知页面",
+          description:
+            "统一自由对话标签，侧边栏新增更简短的“新会话”按钮，并精简通知页顶部栏。",
+        },
+      ],
+    },
+    hi: {
+      summary:
+        "पूरे ऐप में अधिक स्पष्ट नेविगेशन: टॉपिक्स अब कोर्सेस हैं, चैट्स अब संदेश हैं, और फ्री टॉक व सूचनाएँ अधिक साफ-सुथरी हैं।",
+      highlights: [
+        {
+          title: "टॉपिक्स अब कोर्सेस हैं",
+          description:
+            "गाइडेड लर्निंग पाथ अब साइडबार, लाइब्रेरी और सेशन स्क्रीन में हर जगह कोर्सेस के रूप में दिखते हैं।",
+        },
+        {
+          title: "चैट्स अब संदेश हैं",
+          description:
+            "आपका मैसेजिंग हब अब संदेश है, जिसमें एआई मित्र और लोगों के साथ एक नया सभी टैब है।",
+        },
+        {
+          title: "अधिक साफ फ्री टॉक और सूचनाएँ",
+          description:
+            "फ्री टॉक का एकसमान नाम, मेन्यू में छोटा नया सेशन बटन और सरल सूचना हेडर।",
+        },
+      ],
+    },
+    ar: {
+      summary:
+        "تنقل أوضح في جميع أنحاء التطبيق: أصبحت المواضيع الآن دورات، وأصبحت المحادثات رسائل، مع تحسين مظهر التحدث الحر والإشعارات.",
+      highlights: [
+        {
+          title: "أصبحت المواضيع الآن دورات",
+          description:
+            "تستخدم مسارات التعلم الموجهة الآن اسم الدورات بشكل موحد في القائمة الجانبية والمكتبة والجلسات.",
+        },
+        {
+          title: "أصبحت المحادثات الآن رسائل",
+          description:
+            "أصبح مركز المراسلة الآن الرسائل مع تبويب الكل إلى جانب أصدقاء الذكاء الاصطناعي والأشخاص.",
+        },
+        {
+          title: "تحسين التحدث الحر والإشعارات",
+          description:
+            "تسمية موحدة للتحدث الحر، وزر جلسة جديدة أكثر اختصارًا في القائمة، وترويسة أبسط للإشعارات.",
+        },
+      ],
+    },
+    ru: {
+      summary:
+        "Более понятная навигация по всему приложению: «Темы» стали «Курсами», «Чаты» — «Сообщениями», а Free Talk и «Уведомления» стали аккуратнее.",
+      highlights: [
+        {
+          title: "«Темы» теперь называются «Курсы»",
+          description:
+            "Пошаговые программы обучения теперь единообразно называются «Курсы» в боковом меню, библиотеке и на экранах занятий.",
+        },
+        {
+          title: "«Чаты» теперь называются «Сообщения»",
+          description:
+            "Раздел переписки стал «Сообщениями» с общей вкладкой «Все» рядом с ИИ-друзьями и людьми.",
+        },
+        {
+          title: "Более чистые Free Talk и «Уведомления»",
+          description:
+            "Единообразное название Free Talk, компактная кнопка «Новая сессия» в меню и упрощённый заголовок уведомлений.",
+        },
+      ],
+    },
+    id: {
+      summary:
+        "Navigasi lebih jelas di seluruh aplikasi: Topik kini menjadi Kursus, Obrolan menjadi Pesan, serta tampilan Free Talk dan Notifikasi lebih rapi.",
+      highlights: [
+        {
+          title: "Topik kini menjadi Kursus",
+          description:
+            "Jalur belajar terpandu kini konsisten menggunakan Kursus di menu samping, pustaka, dan layar sesi.",
+        },
+        {
+          title: "Obrolan kini menjadi Pesan",
+          description:
+            "Pusat pesan Anda kini bernama Pesan dengan tab Semua di samping Teman AI dan Orang.",
+        },
+        {
+          title: "Free Talk & Notifikasi lebih bersih",
+          description:
+            "Penamaan Free Talk yang konsisten, tombol Sesi baru yang lebih ringkas di menu, dan header Notifikasi yang lebih sederhana.",
+        },
+      ],
+    },
+    ja: {
+      summary:
+        "ZunoAI全体のナビゲーションをより分かりやすく改善：「トピック」を「コース」、「チャット」を「メッセージ」に変更し、フリートークと通知もすっきりさせました。",
+      highlights: [
+        {
+          title: "「トピック」が「コース」に",
+          description:
+            "ガイド付き学習パスをサイドバー、ライブラリ、セッション画面全体で「コース」に統一しました。",
+        },
+        {
+          title: "「チャット」が「メッセージ」に",
+          description:
+            "メッセージ画面を「メッセージ」に改称し、AIフレンドやユーザーと並んで「すべて」タブを追加しました。",
+        },
+        {
+          title: "フリートークと通知をよりシンプルに",
+          description:
+            "フリートーク表記を統一し、メニューに簡潔な「新しいセッション」ボタンを配置、通知ヘッダーも整理しました。",
+        },
+      ],
+    },
+    ko: {
+      summary:
+        "앱 전반의 탐색이 더 명확해졌습니다: 주제가 코스로, 채팅이 메시지로 변경되었고 프리토크와 알림 화면도 깔끔해졌습니다.",
+      highlights: [
+        {
+          title: "주제가 코스로 변경됨",
+          description:
+            "가이드 학습 경로가 사이드바, 라이브러리, 세션 화면 전반에서 일관되게 코스로 표시됩니다.",
+        },
+        {
+          title: "채팅이 메시지로 변경됨",
+          description:
+            "메시지 허브 이름이 메시지로 바뀌었으며 AI 친구 및 사람 탭과 함께 전체 탭이 제공됩니다.",
+        },
+        {
+          title: "더 깔끔한 프리토크 및 알림",
+          description:
+            "일관된 프리토크 표기, 사이드바의 간결한 새 세션 버튼, 그리고 단순해진 알림 헤더를 적용했습니다.",
+        },
+      ],
+    },
+    tr: {
+      summary:
+        "Uygulama genelinde daha net gezinme: Konular artık Kurslar, Sohbetler artık Mesajlar oldu; Free Talk ve Bildirimler sadeleştirildi.",
+      highlights: [
+        {
+          title: "Konular artık Kurslar",
+          description:
+            "Rehberli öğrenme yolları yan menüde, kitaplıkta ve oturum ekranlarında tutarlı biçimde Kurslar olarak adlandırılıyor.",
+        },
+        {
+          title: "Sohbetler artık Mesajlar",
+          description:
+            "Mesajlaşma merkeziniz artık Yapay Zeka Arkadaşları ve Kişiler yanında Tümü sekmesiyle Mesajlar adını taşıyor.",
+        },
+        {
+          title: "Daha sade Free Talk ve Bildirimler",
+          description:
+            "Tutarlı Free Talk etiketleri, menüde daha kısa Yeni oturum düğmesi ve sadeleştirilmiş Bildirimler başlığı.",
+        },
+      ],
+    },
+    vi: {
+      summary:
+        "Điều hướng rõ ràng hơn trên toàn ứng dụng: Chủ đề đổi thành Khóa học, Trò chuyện đổi thành Tin nhắn, cùng giao diện Free Talk và Thông báo gọn gàng hơn.",
+      highlights: [
+        {
+          title: "Chủ đề nay là Khóa học",
+          description:
+            "Các lộ trình học có hướng dẫn nay thống nhất dùng tên Khóa học ở thanh bên, thư viện và màn hình buổi học.",
+        },
+        {
+          title: "Trò chuyện nay là Tin nhắn",
+          description:
+            "Trung tâm nhắn tin nay là Tin nhắn với tab Tất cả bên cạnh Bạn bè AI và Mọi người.",
+        },
+        {
+          title: "Free Talk & Thông báo gọn gàng hơn",
+          description:
+            "Tên gọi Free Talk nhất quán, nút Phiên mới ngắn gọn hơn trong menu và tiêu đề Thông báo tinh giản hơn.",
+        },
+      ],
+    },
+  },
   "1.0.18": {
     es: {
       summary:

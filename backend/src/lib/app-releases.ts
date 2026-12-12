@@ -21,6 +21,7 @@ export const ANDROID_STORE_URL =
   "https://play.google.com/store/apps/details?id=com.zuno.ai";
 
 const RELEASE_DATES_ISO: Record<string, string> = {
+  "1.0.19": "2026-12-12",
   "1.0.18": "2026-12-11",
   "1.0.17": "2026-12-11",
   "1.0.16": "2026-12-11",
@@ -73,6 +74,33 @@ export function localizeReleaseEntry(entry: AppReleaseEntry, lang?: string | nul
  * (see `.agents/skills/publish-android-release/SKILL.md`).
  */
 export const ANDROID_RELEASES: readonly AppReleaseEntry[] = [
+  {
+    version: "1.0.19",
+    versionCode: 21,
+    dateLabel: "Dec 12, 2026",
+    summary:
+      "Clearer navigation across ZunoAI: Topics are now Courses, Chats is now Messages, and Free Talk & Notifications are cleaner.",
+    highlights: [
+      {
+        category: "improved",
+        title: "Topics are now Courses",
+        description:
+          "Guided learning paths now use Courses consistently across the sidebar, library, and session screens.",
+      },
+      {
+        category: "improved",
+        title: "Chats is now Messages",
+        description:
+          "Your messaging hub is now Messages with a unified All tab alongside AI Friends and People.",
+      },
+      {
+        category: "improved",
+        title: "Cleaner Free Talk & Notifications",
+        description:
+          "Consistent Free Talk naming, a shorter New session button in the drawer, and a simpler Notifications header.",
+      },
+    ],
+  },
   {
     version: "1.0.18",
     versionCode: 20,
