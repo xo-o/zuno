@@ -25,6 +25,7 @@ import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -112,6 +113,8 @@ import com.zuno.ai.ui.components.HomeNavTab
 import com.zuno.ai.ui.components.ReminderOption
 import com.zuno.ai.ui.components.ZunoAttachSheet
 import com.zuno.ai.ui.components.ZunoButton
+import com.zuno.ai.ui.components.SharedVoiceOrbController
+import com.zuno.ai.ui.components.SharedVoiceOrbLayer
 import com.zuno.ai.ui.components.ZunoButtonSize
 import com.zuno.ai.ui.components.ZunoButtonVariant
 import com.zuno.ai.ui.components.ZunoDialog
@@ -2105,26 +2108,45 @@ fun ZunoApp(
         }
     }
 
+    val sharedOrbController = remember { SharedVoiceOrbController() }
+    val routeTransition = updateTransition(targetState = route, label = "zunoRoute")
+    fun isOrbCapableRoute(target: ZunoRoute): Boolean = when (target) {
+        ZunoRoute.Home -> true
+        is ZunoRoute.Voice -> {
+            val voiceConv = chats[target.conversationId]?.conversation
+            target.isAudioOnly ||
+                (voiceFromHome != null && voiceFromHome == target.conversationId) ||
+                (voiceConv?.kind == ConversationKind.FreeTalk && voiceConv.tutorId.isNullOrBlank() && !voiceConv.levelCheck)
+        }
+        else -> false
+    }
+    val keepPersistentOrbMounted =
+        isOrbCapableRoute(routeTransition.currentState) || isOrbCapableRoute(routeTransition.targetState)
+
     CompositionLocalProvider(
         LocalContext provides localizedContext,
         LocalConfiguration provides localizedContext.resources.configuration,
         LocalLayoutDirection provides appLayoutDirection,
         LocalActiveTutor provides activeTutor,
     ) {
-        AnimatedContent(
-            targetState = route,
-            transitionSpec = {
-                if ((initialState is ZunoRoute.Home && targetState is ZunoRoute.Voice) ||
-                    (initialState is ZunoRoute.Voice && targetState is ZunoRoute.Home)
-                ) {
-                    fadeIn(tween(durationMillis = 420)) togetherWith fadeOut(tween(durationMillis = 420))
-                } else {
-                    fadeIn() togetherWith fadeOut()
-                }
-            },
-            contentKey = { it.encode() },
-            label = "zunoRoute",
-        ) { screen ->
+        Box(modifier = Modifier.fillMaxSize()) {
+            SharedVoiceOrbLayer(
+                controller = sharedOrbController,
+                mounted = keepPersistentOrbMounted,
+                modifier = Modifier.fillMaxSize(),
+            )
+            routeTransition.AnimatedContent(
+                transitionSpec = {
+                    if ((initialState is ZunoRoute.Home && targetState is ZunoRoute.Voice) ||
+                        (initialState is ZunoRoute.Voice && targetState is ZunoRoute.Home)
+                    ) {
+                        fadeIn(tween(durationMillis = 320)) togetherWith fadeOut(tween(durationMillis = 260))
+                    } else {
+                        fadeIn() togetherWith fadeOut()
+                    }
+                },
+                contentKey = { it.encode() },
+            ) { screen ->
             val screenModifier = Modifier.fillMaxSize()
             when (screen) {
                 ZunoRoute.Splash -> {
@@ -2360,6 +2382,8 @@ fun ZunoApp(
                         onUpgrade = { navigate(ZunoRoute.Paywall) },
                         onComingSoon = ::comingSoon,
                         ongoingCallBanner = null,
+                        sharedOrbController = sharedOrbController,
+                        isOrbOwner = route == ZunoRoute.Home,
                         modifier = screenModifier,
                     )
                     }
@@ -3212,6 +3236,8 @@ fun ZunoApp(
                         userAudioLevel = { viewModel.userAudioLevel.value },
                         activeSpeaker = activeSpeaker,
                         hasError = !voiceError.isNullOrBlank(),
+                        sharedOrbController = if (isHomeAudioCall) sharedOrbController else null,
+                        isOrbOwner = route == screen,
                         modifier = screenModifier,
                     )
                 }
@@ -3438,6 +3464,7 @@ fun ZunoApp(
                     pop = ::pop,
                     modifier = screenModifier,
                 )
+            }
             }
         }
 

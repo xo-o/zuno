@@ -4,6 +4,11 @@ import android.graphics.SurfaceTexture
 import android.opengl.GLES20
 import android.provider.Settings
 import android.view.TextureView
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,8 +21,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -28,7 +35,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -47,9 +57,11 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.egl.EGLContext
 import javax.microedition.khronos.egl.EGLDisplay
 import javax.microedition.khronos.egl.EGLSurface
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlinx.coroutines.launch
 
 /** Voice orb state aligned with `voice-orb-1` from `zuno-orb`. */
 enum class VoiceOrbState {
@@ -189,7 +201,7 @@ fun ZunoVoiceOrb(
                 lastNanos = now
                 rawTime += dt
 
-                val blend = min(1f, dt * 8f)
+                val blend = 1f - exp(-dt * 7.5f)
                 val s = currentState
                 connectingW += ((if (s == VoiceOrbState.Connecting) 1f else 0f) - connectingW) * blend
                 listeningW += ((if (s == VoiceOrbState.Listening) 1f else 0f) - listeningW) * blend
@@ -469,6 +481,7 @@ private class OrbGlThread(
         val mid = initialPalette.mid.copyOf()
         val light = initialPalette.light.copyOf()
         var turbulence = initialPalette.turbulence
+        var flow = initialPalette.flow
         var phase = 0f
         var rawTime = 0f
 
@@ -500,24 +513,26 @@ private class OrbGlThread(
             val targetFlow = if (mutedListening) 0.30f else target.flow
             val targetTurbulence = if (reduced) 0f else if (mutedListening) 0.20f else target.turbulence
 
-            val blend = if (reduced) 1f else min(1f, dt * 8f)
-            connectingW += ((if (state == VoiceOrbState.Connecting) 1f else 0f) - connectingW) * blend
-            listeningW += ((if (state == VoiceOrbState.Listening) 1f else 0f) - listeningW) * blend
-            thinkingW += ((if (state == VoiceOrbState.Thinking) 1f else 0f) - thinkingW) * blend
-            speakingW += ((if (state == VoiceOrbState.Speaking) 1f else 0f) - speakingW) * blend
-            errorW += ((if (state == VoiceOrbState.Error) 1f else 0f) - errorW) * blend
-            mutedW += ((if (muted) 1f else 0f) - mutedW) * blend
+            val stateBlend = if (reduced) 1f else 1f - exp(-dt * 7.5f)
+            val colorBlend = if (reduced) 1f else 1f - exp(-dt * 6.0f)
+            connectingW += ((if (state == VoiceOrbState.Connecting) 1f else 0f) - connectingW) * stateBlend
+            listeningW += ((if (state == VoiceOrbState.Listening) 1f else 0f) - listeningW) * stateBlend
+            thinkingW += ((if (state == VoiceOrbState.Thinking) 1f else 0f) - thinkingW) * stateBlend
+            speakingW += ((if (state == VoiceOrbState.Speaking) 1f else 0f) - speakingW) * stateBlend
+            errorW += ((if (state == VoiceOrbState.Error) 1f else 0f) - errorW) * stateBlend
+            mutedW += ((if (muted) 1f else 0f) - mutedW) * stateBlend
 
-            turbulence += (targetTurbulence - turbulence) * 0.08f
+            turbulence += (targetTurbulence - turbulence) * colorBlend
+            flow += (targetFlow - flow) * colorBlend
             if (!reduced) {
-                phase += dt * targetFlow
+                phase += dt * flow
                 rawTime += dt
             }
 
             for (i in 0..2) {
-                deep[i] += (target.deep[i] - deep[i]) * 0.08f
-                mid[i] += (target.mid[i] - mid[i]) * 0.08f
-                light[i] += (target.light[i] - light[i]) * 0.08f
+                deep[i] += (target.deep[i] - deep[i]) * colorBlend
+                mid[i] += (target.mid[i] - mid[i]) * colorBlend
+                light[i] += (target.light[i] - light[i]) * colorBlend
             }
 
             val lvl = (params.audioLevel?.invoke() ?: 0f).coerceIn(0f, 1f)
@@ -739,6 +754,117 @@ private fun rememberReducedMotion(): Boolean {
         runCatching {
             Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         }.getOrDefault(false)
+    }
+}
+
+/**
+ * Shared persistent Voice Orb controller so a single OpenGL [ZunoVoiceOrb] stays mounted and
+ * morphs continuously across [HomeScreen] and [VoiceModeScreen] (`HomeAudioOnly`).
+ */
+@Stable
+class SharedVoiceOrbController {
+    var anchorCenterInRoot by mutableStateOf<Offset?>(null)
+        private set
+    var anchorSizePx by mutableFloatStateOf(0f)
+        private set
+
+    var orbState by mutableStateOf(VoiceOrbState.Idle)
+    var isMuted by mutableStateOf(false)
+    var audioLevel by mutableStateOf<(() -> Float)?>(null)
+    var scaleMultiplier by mutableFloatStateOf(1f)
+    var isVisible by mutableStateOf(false)
+
+    fun updateAnchor(centerInRoot: Offset, sizePx: Float) {
+        if (sizePx <= 0f) return
+        anchorCenterInRoot = centerInRoot
+        anchorSizePx = sizePx
+    }
+
+    fun clearAnchor() {
+        anchorCenterInRoot = null
+        anchorSizePx = 0f
+    }
+}
+
+private val SharedOrbBaseSize = 204.dp
+
+/**
+ * Full-bleed backdrop layer hosting the single persistent [ZunoVoiceOrb] on [ZunoColors.BgCanvas].
+ * Renders behind route chrome so drawers, sheets, dialogs, and captions layer naturally on top.
+ */
+@Composable
+fun SharedVoiceOrbLayer(
+    controller: SharedVoiceOrbController,
+    mounted: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val baseSizePx = with(density) { SharedOrbBaseSize.toPx() }
+    var layerOriginInRoot by remember { mutableStateOf(Offset.Zero) }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(ZunoColors.BgCanvas)
+            .onGloballyPositioned { coords ->
+                layerOriginInRoot = coords.positionInRoot()
+            },
+    ) {
+        if (mounted) {
+            val targetCenter = controller.anchorCenterInRoot
+            val targetSizePx = controller.anchorSizePx
+
+            val animCenterX = remember { Animatable(0f) }
+            val animCenterY = remember { Animatable(0f) }
+            val animSizePx = remember { Animatable(baseSizePx) }
+            var hasPositioned by remember { mutableStateOf(false) }
+
+            LaunchedEffect(targetCenter, targetSizePx) {
+                if (targetCenter == null || targetSizePx <= 0f) return@LaunchedEffect
+                if (!hasPositioned) {
+                    animCenterX.snapTo(targetCenter.x)
+                    animCenterY.snapTo(targetCenter.y)
+                    animSizePx.snapTo(targetSizePx)
+                    hasPositioned = true
+                } else {
+                    val moveSpec = spring<Float>(
+                        dampingRatio = 0.86f,
+                        stiffness = Spring.StiffnessMediumLow,
+                    )
+                    launch { animCenterX.animateTo(targetCenter.x, moveSpec) }
+                    launch { animCenterY.animateTo(targetCenter.y, moveSpec) }
+                    launch { animSizePx.animateTo(targetSizePx, moveSpec) }
+                }
+            }
+
+            val orbAlpha by animateFloatAsState(
+                targetValue = if (hasPositioned && controller.isVisible) 1f else 0f,
+                animationSpec = tween(durationMillis = 200),
+                label = "sharedOrbAlpha",
+            )
+
+            Box(
+                modifier = Modifier
+                    .size(SharedOrbBaseSize)
+                    .graphicsLayer {
+                        val sizeScale = if (baseSizePx > 0f) animSizePx.value / baseSizePx else 1f
+                        val finalScale = sizeScale * controller.scaleMultiplier
+                        translationX = (animCenterX.value - layerOriginInRoot.x) - baseSizePx / 2f
+                        translationY = (animCenterY.value - layerOriginInRoot.y) - baseSizePx / 2f
+                        scaleX = finalScale
+                        scaleY = finalScale
+                        alpha = orbAlpha
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                ZunoVoiceOrb(
+                    state = controller.orbState,
+                    size = SharedOrbBaseSize,
+                    audioLevel = controller.audioLevel,
+                    isMuted = controller.isMuted,
+                )
+            }
+        }
     }
 }
 

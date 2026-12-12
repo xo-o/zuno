@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -49,8 +50,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -89,6 +93,7 @@ import com.zuno.ai.model.Speaker
 import com.zuno.ai.ui.components.BubbleActionChip
 import com.zuno.ai.ui.components.CallAvatarItem
 import com.zuno.ai.ui.components.LiveKitVideoFeed
+import com.zuno.ai.ui.components.SharedVoiceOrbController
 import com.zuno.ai.ui.components.TurnPillState
 import com.zuno.ai.ui.components.VoiceOrbState
 import com.zuno.ai.ui.components.ZunoAssistantBubble
@@ -125,10 +130,11 @@ import io.livekit.android.room.Room
 import io.livekit.android.room.track.VideoTrack
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.min
 
 /** What the live call is doing, as shown under the orb. */
 enum class VoiceCallStatus(val orb: VoiceOrbState) {
-    Connecting(VoiceOrbState.Thinking),
+    Connecting(VoiceOrbState.Connecting),
     Listening(VoiceOrbState.Listening),
     Muted(VoiceOrbState.Idle),
     Thinking(VoiceOrbState.Thinking),
@@ -222,6 +228,8 @@ fun VoiceModeScreen(
     userAudioLevel: () -> Float = level,
     activeSpeaker: Speaker? = null,
     hasError: Boolean = false,
+    sharedOrbController: SharedVoiceOrbController? = null,
+    isOrbOwner: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val effectiveIsLesson = callMode == VoiceCallMode.Lesson || isLessonMode || lessonStage != null
@@ -305,10 +313,17 @@ fun VoiceModeScreen(
         }
     }
 
+    val usingSharedOrb = sharedOrbController != null && effectiveAudioOnly && !effectiveIsLesson && !captionsOn
+    if (sharedOrbController != null && isOrbOwner && !usingSharedOrb) {
+        SideEffect {
+            sharedOrbController.isVisible = false
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .zunoCanvasBackground()
+            .then(if (usingSharedOrb) Modifier else Modifier.zunoCanvasBackground())
             .statusBarsPadding()
             .navigationBarsPadding()
             .then(if (effectiveIsLesson || captionsOn) Modifier.imePadding() else Modifier),
@@ -450,6 +465,8 @@ fun VoiceModeScreen(
                 onPlayLocalSample = onPlayLocalSample,
                 onSendTextTurn = onSendTextTurn,
                 onToggleQuietMode = onToggleQuietMode,
+                sharedOrbController = if (usingSharedOrb) sharedOrbController else null,
+                isOrbOwner = isOrbOwner,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
         }
@@ -521,6 +538,8 @@ private fun PortraitVoiceCallBody(
     onPlayLocalSample: ((text: String, slow: Boolean) -> Unit)? = null,
     onSendTextTurn: (text: String, source: String) -> Unit = { _, _ -> },
     onToggleQuietMode: ((Boolean) -> Unit)? = null,
+    sharedOrbController: SharedVoiceOrbController? = null,
+    isOrbOwner: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -774,6 +793,19 @@ private fun PortraitVoiceCallBody(
                             VoiceCallStatus.Thinking -> VoiceOrbState.Thinking
                             VoiceCallStatus.Muted -> VoiceOrbState.Listening
                         }
+                        var orbAnchor by remember { mutableStateOf<Pair<Offset, Float>?>(null) }
+                        if (sharedOrbController != null && isOrbOwner) {
+                            SideEffect {
+                                orbAnchor?.let { (center, sizePx) ->
+                                    sharedOrbController.updateAnchor(center, sizePx)
+                                }
+                                sharedOrbController.orbState = orbState
+                                sharedOrbController.scaleMultiplier = 1f
+                                sharedOrbController.isMuted = status == VoiceCallStatus.Muted
+                                sharedOrbController.audioLevel = level
+                                sharedOrbController.isVisible = true
+                            }
+                        }
                         val orbContentDescription = stringResource(
                             if (tutorSpeaking) R.string.voice_ui_zuno_orb_interrupt_cd else R.string.voice_ui_zuno_orb_active_cd,
                         )
@@ -792,12 +824,32 @@ private fun PortraitVoiceCallBody(
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                ZunoVoiceOrb(
-                                    state = orbState,
-                                    size = 204.dp,
-                                    audioLevel = level,
-                                    isMuted = status == VoiceCallStatus.Muted,
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(204.dp)
+                                        .onGloballyPositioned { coords ->
+                                            val pos = coords.positionInRoot()
+                                            val center = Offset(
+                                                pos.x + coords.size.width / 2f,
+                                                pos.y + coords.size.height / 2f,
+                                            )
+                                            val sizePx = min(coords.size.width, coords.size.height).toFloat()
+                                            orbAnchor = center to sizePx
+                                            if (sharedOrbController != null && isOrbOwner) {
+                                                sharedOrbController.updateAnchor(center, sizePx)
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (sharedOrbController == null) {
+                                        ZunoVoiceOrb(
+                                            state = orbState,
+                                            size = 204.dp,
+                                            audioLevel = level,
+                                            isMuted = status == VoiceCallStatus.Muted,
+                                        )
+                                    }
+                                }
                                 Spacer(Modifier.height(ZunoSpace.s24))
                                 Text(
                                     text = "Zuno",

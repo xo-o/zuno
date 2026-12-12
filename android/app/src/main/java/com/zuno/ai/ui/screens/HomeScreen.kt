@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -31,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,9 +43,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -60,6 +67,7 @@ import com.zuno.ai.data.RecentSession
 import com.zuno.ai.data.UiSoundEffects
 import kotlinx.coroutines.delay
 import com.zuno.ai.ui.components.ContinueSessionUi
+import com.zuno.ai.ui.components.SharedVoiceOrbController
 import com.zuno.ai.ui.components.VoiceOrbState
 import com.zuno.ai.ui.components.ZunoSidebarHomeTopBar
 import com.zuno.ai.ui.components.ZunoVoiceOrb
@@ -70,6 +78,7 @@ import com.zuno.ai.ui.theme.ZunoType
 import com.zuno.ai.ui.theme.zunoLayout
 import kotlinx.coroutines.launch
 import kotlin.math.hypot
+import kotlin.math.min
 
 /** Greeting copy for Home header, Horizon prompt, and composer placeholder. */
 data class HomeCopy(
@@ -115,6 +124,7 @@ data class HomeCopy(
 
 private enum class OrbHoldPhase {
     Idle,
+    Holding,
     Starting,
 }
 
@@ -170,6 +180,8 @@ fun HomeScreen(
     onUpgrade: () -> Unit,
     onComingSoon: (String) -> Unit = {},
     ongoingCallBanner: (@Composable () -> Unit)? = null,
+    sharedOrbController: SharedVoiceOrbController? = null,
+    isOrbOwner: Boolean = true,
     modifier: Modifier = Modifier,
     initialDrawerOpen: Boolean = false,
 ) {
@@ -267,7 +279,7 @@ fun HomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(ZunoColors.BgCanvas)
+                .background(if (sharedOrbController != null) Color.Transparent else ZunoColors.BgCanvas)
                 .statusBarsPadding()
                 .navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -294,15 +306,37 @@ fun HomeScreen(
 
             // Voice Orb (`7365:20293` & `11801:198420` 02b · Home — Orb Hold-to-Talk UX)
             val holdLabel = stringResource(R.string.home_hold_glow_to_talk)
+            val connectingLabel = stringResource(R.string.voice_connecting)
             val startingCallLabel = stringResource(R.string.home_starting_call)
+            val orbState = when (holdPhase) {
+                OrbHoldPhase.Idle -> VoiceOrbState.Idle
+                OrbHoldPhase.Holding, OrbHoldPhase.Starting -> VoiceOrbState.Connecting
+            }
             val orbScale by animateFloatAsState(
                 targetValue = when (holdPhase) {
                     OrbHoldPhase.Idle -> 1f
-                    OrbHoldPhase.Starting -> 1.07f
+                    OrbHoldPhase.Holding -> 1.045f
+                    OrbHoldPhase.Starting -> 1.085f
                 },
-                animationSpec = tween(durationMillis = 240),
+                animationSpec = spring(
+                    dampingRatio = 0.78f,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
                 label = "homeOrbHoldScale",
             )
+            var orbAnchor by remember { mutableStateOf<Pair<Offset, Float>?>(null) }
+            if (sharedOrbController != null && isOrbOwner) {
+                SideEffect {
+                    orbAnchor?.let { (center, sizePx) ->
+                        sharedOrbController.updateAnchor(center, sizePx)
+                    }
+                    sharedOrbController.orbState = orbState
+                    sharedOrbController.scaleMultiplier = orbScale
+                    sharedOrbController.isMuted = false
+                    sharedOrbController.audioLevel = null
+                    sharedOrbController.isVisible = true
+                }
+            }
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -312,12 +346,13 @@ fun HomeScreen(
             ) {
                 val captionText = when (holdPhase) {
                     OrbHoldPhase.Idle -> holdLabel
+                    OrbHoldPhase.Holding -> connectingLabel
                     OrbHoldPhase.Starting -> startingCallLabel
                 }
                 val captionColor by animateColorAsState(
                     targetValue = when (holdPhase) {
                         OrbHoldPhase.Idle -> ZunoColors.TextSecondary
-                        OrbHoldPhase.Starting -> ZunoColors.TextPrimary
+                        OrbHoldPhase.Holding, OrbHoldPhase.Starting -> ZunoColors.TextPrimary
                     },
                     animationSpec = tween(durationMillis = 220),
                     label = "homePromptCaptionColor",
@@ -329,10 +364,28 @@ fun HomeScreen(
                     Box(
                         modifier = Modifier
                             .size(188.dp)
-                            .graphicsLayer {
-                                scaleX = orbScale
-                                scaleY = orbScale
+                            .onGloballyPositioned { coords ->
+                                val pos = coords.positionInRoot()
+                                val center = Offset(
+                                    pos.x + coords.size.width / 2f,
+                                    pos.y + coords.size.height / 2f,
+                                )
+                                val sizePx = min(coords.size.width, coords.size.height).toFloat()
+                                orbAnchor = center to sizePx
+                                if (sharedOrbController != null && isOrbOwner) {
+                                    sharedOrbController.updateAnchor(center, sizePx)
+                                }
                             }
+                            .then(
+                                if (sharedOrbController == null) {
+                                    Modifier.graphicsLayer {
+                                        scaleX = orbScale
+                                        scaleY = orbScale
+                                    }
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .semantics {
                                 contentDescription = holdLabel
                                 onClick(label = startingCallLabel) {
@@ -352,6 +405,11 @@ fun HomeScreen(
                                     ).toFloat()
                                     if (downDist > radius + 8.dp.toPx()) {
                                         return@awaitEachGesture
+                                    }
+
+                                    if (holdPhase == OrbHoldPhase.Idle) {
+                                        holdPhase = OrbHoldPhase.Holding
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     }
 
                                     var holdCompleted = false
@@ -384,10 +442,12 @@ fun HomeScreen(
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        ZunoVoiceOrb(
-                            state = if (holdPhase == OrbHoldPhase.Starting) VoiceOrbState.Thinking else VoiceOrbState.Idle,
-                            size = 188.dp,
-                        )
+                        if (sharedOrbController == null) {
+                            ZunoVoiceOrb(
+                                state = orbState,
+                                size = 188.dp,
+                            )
+                        }
                     }
                     Spacer(Modifier.height(ZunoSpace.s24))
                     AnimatedContent(
