@@ -124,6 +124,34 @@ object AppReleaseCatalog {
             version = currentVersionName,
             versionCode = currentVersionCode,
             dateLabel = "Dec 12, 2026",
+            summary = "Smoother ZunoAI Home orb transitions, multi-line chat typing, full-context Free Talk resume, and smarter Ideas suggestions.",
+            highlights = listOf(
+                AppReleaseHighlight(
+                    category = ReleaseHighlightCategory.Improved,
+                    title = "Seamless Home orb & voice transitions",
+                    description = "Pressing the Home orb immediately morphs into the connecting state and smoothly transitions into your Zuno voice call when held.",
+                ),
+                AppReleaseHighlight(
+                    category = ReleaseHighlightCategory.Improved,
+                    title = "Multi-line chat keyboard",
+                    description = "Press Enter on your keyboard to insert line breaks across every chat, and send messages only when you tap the Send button.",
+                ),
+                AppReleaseHighlight(
+                    category = ReleaseHighlightCategory.Fixed,
+                    title = "Free Talk resume with full context",
+                    description = "Continuing a recent Free Talk session from the sidebar now opens your chat and Zuno Voice Orb while remembering your previous conversation.",
+                ),
+                AppReleaseHighlight(
+                    category = ReleaseHighlightCategory.Improved,
+                    title = "History-aware Ideas tips",
+                    description = "Ideas now adapts to your recent conversation and offers natural greetings and icebreakers when starting a fresh chat.",
+                ),
+            ),
+        ),
+        AppReleaseNote(
+            version = "1.0.19",
+            versionCode = 21,
+            dateLabel = "Dec 12, 2026",
             summary = "Clearer navigation across ZunoAI: Topics are now Courses, Chats is now Messages, and Free Talk & Notifications are cleaner.",
             highlights = listOf(
                 AppReleaseHighlight(

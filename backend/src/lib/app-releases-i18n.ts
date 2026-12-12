@@ -15,6 +15,424 @@ type NonEnLocale = Exclude<UiLocale, "en">;
  * (English lives directly in `ANDROID_RELEASES`).
  */
 export const RELEASE_TRANSLATIONS: Record<string, Record<NonEnLocale, LocalizedReleaseCopy>> = {
+  "1.0.20": {
+    es: {
+      summary:
+        "Transiciones más fluidas del orbe de ZunoAI en Inicio, escritura multilínea en chats, reanudación de Free Talk con contexto completo e Ideas más inteligentes.",
+      highlights: [
+        {
+          title: "Orbe de inicio y llamadas más fluidos",
+          description:
+            "Al tocar el orbe en Inicio cambia al instante al estado Conectando y pasa sin cortes a tu llamada de voz con Zuno al mantenerlo pulsado.",
+        },
+        {
+          title: "Teclado multilínea en chats",
+          description:
+            "Pulsa Enter en tu teclado para añadir saltos de línea en cualquier chat y envía el mensaje solo al tocar el botón Enviar.",
+        },
+        {
+          title: "Free Talk con memoria completa",
+          description:
+            "Al continuar una sesión reciente de Free Talk desde el menú lateral se abre tu chat y el orbe de voz de Zuno recordando toda la conversación.",
+        },
+        {
+          title: "Ideas adaptadas al historial",
+          description:
+            "Ideas ahora usa tu conversación reciente y ofrece saludos naturales para romper el hielo al iniciar un chat nuevo.",
+        },
+      ],
+    },
+    fr: {
+      summary:
+        "Transitions plus fluides de l’orbe d’accueil, saisie multiligne dans les chats, reprise de Free Talk avec tout le contexte et Idées plus pertinentes.",
+      highlights: [
+        {
+          title: "Orbe d’accueil et transitions d’appel fluides",
+          description:
+            "Toucher l’orbe sur l’accueil passe immédiatement en état Connexion puis enchaîne en douceur vers votre appel vocal Zuno en maintenant appuyé.",
+        },
+        {
+          title: "Clavier multiligne dans les chats",
+          description:
+            "Appuyez sur Entrée pour insérer un saut de ligne dans chaque chat et envoyez votre message uniquement avec le bouton Envoyer.",
+        },
+        {
+          title: "Reprise de Free Talk avec contexte complet",
+          description:
+            "Reprendre une session Free Talk récente depuis le menu ouvre votre chat et l’orbe vocal Zuno en conservant toute la conversation.",
+        },
+        {
+          title: "Idées adaptées à l’historique",
+          description:
+            "Idées s’appuie désormais sur vos derniers messages et propose des salutations naturelles pour démarrer une nouvelle discussion.",
+        },
+      ],
+    },
+    de: {
+      summary:
+        "Flüssigere Start-Orb-Übergänge, mehrzeiliges Tippen im Chat, nahtloses Fortsetzen von Free Talk mit vollem Kontext und klügere Ideen-Tipps.",
+      highlights: [
+        {
+          title: "Nahtlose Start-Orb- & Sprachübergänge",
+          description:
+            "Beim Berühren des Start-Orbs wechselt er sofort in den Verbindungszustand und geht beim Halten flüssig in deinen Zuno-Sprachanruf über.",
+        },
+        {
+          title: "Mehrzeilige Chat-Tastatur",
+          description:
+            "Drücke Enter für Zeilenumbrüche in jedem Chat und sende Nachrichten erst, wenn du auf den Senden-Button tippst.",
+        },
+        {
+          title: "Free Talk mit vollem Verlauf fortsetzen",
+          description:
+            "Beim Fortsetzen einer letzten Free-Talk-Sitzung aus der Seitenleiste öffnen sich dein Chat und der Zuno-Sprach-Orb mit voller Erinnerung.",
+        },
+        {
+          title: "Verlaufsbewusste Ideen-Tipps",
+          description:
+            "Ideen passen sich jetzt an deine letzten Nachrichten an und zeigen natürliche Begrüßungen zum Start eines neuen Chats.",
+        },
+      ],
+    },
+    it: {
+      summary:
+        "Transizioni più fluide dell’orbe Home, scrittura su più righe in chat, ripresa di Free Talk con tutto il contesto e Idee più intelligenti.",
+      highlights: [
+        {
+          title: "Transizioni fluide tra Home e chiamata",
+          description:
+            "Toccando l’orbe nella Home passa subito allo stato Connessione e si trasforma senza stacchi nella chiamata vocale con Zuno tenendo premuto.",
+        },
+        {
+          title: "Tastiera multilinea nelle chat",
+          description:
+            "Premi Invio sulla tastiera per andare a capo in ogni chat e invia il messaggio solo quando tocchi il pulsante Invia.",
+        },
+        {
+          title: "Ripresa Free Talk con contesto completo",
+          description:
+            "Continuare una sessione Free Talk dalla barra laterale apre la tua chat e l’orbe vocale di Zuno ricordando la conversazione precedente.",
+        },
+        {
+          title: "Idee basate sulla cronologia",
+          description:
+            "Idee ora si adatta ai tuoi messaggi recenti e propone saluti naturali per iniziare una nuova chat.",
+        },
+      ],
+    },
+    pt: {
+      summary:
+        "Transições mais suaves do orbe na tela inicial, digitação em várias linhas nos chats, retomada do Free Talk com contexto completo e Ideias mais inteligentes.",
+      highlights: [
+        {
+          title: "Transições suaves do orbe inicial",
+          description:
+            "Tocar no orbe da tela inicial muda imediatamente para Conectando e transita suavemente para sua chamada de voz com o Zuno ao segurar.",
+        },
+        {
+          title: "Teclado multilinha nos chats",
+          description:
+            "Pressione Enter no teclado para quebrar linhas em qualquer chat e envie a mensagem apenas ao tocar no botão Enviar.",
+        },
+        {
+          title: "Retomada do Free Talk com contexto",
+          description:
+            "Continuar uma sessão recente de Free Talk pela barra lateral abre seu chat e o orbe de voz do Zuno lembrando toda a conversa.",
+        },
+        {
+          title: "Ideias baseadas no histórico",
+          description:
+            "Ideias agora considera suas mensagens recentes e sugere cumprimentos naturais ao começar um novo chat.",
+        },
+      ],
+    },
+    nl: {
+      summary:
+        "Vloeiendere start-orb-overgangen, meerdere regels typen in chats, Free Talk hervatten met volledige context en slimmere Ideeën-tips.",
+      highlights: [
+        {
+          title: "Vloeiende overgangen van start-orb naar gesprek",
+          description:
+            "Zodra je de orb op het startscherm aanraakt schakelt hij direct naar Verbinden en gaat bij vasthouden naadloos over in je Zuno-spraakgesprek.",
+        },
+        {
+          title: "Meerdere regels typen in chats",
+          description:
+            "Druk op Enter voor een nieuwe regel in elke chat en verstuur berichten pas wanneer je op de verzendknop tikt.",
+        },
+        {
+          title: "Free Talk hervatten met volledige context",
+          description:
+            "Een recente Free Talk-sessie hervatten vanuit het zijmenu opent je chat en Zuno-spraakorb met het volledige gespreksgeheugen.",
+        },
+        {
+          title: "Ideeën op basis van je gespreksverloop",
+          description:
+            "Ideeën stemt tips nu af op je recente berichten en biedt natuurlijke begroetingen bij een nieuwe chat.",
+        },
+      ],
+    },
+    pl: {
+      summary:
+        "Płynniejsze przejścia sfery na ekranie głównym, pisanie wieloliniowe w czatach, wznawianie Free Talk z pełnym kontekstem i mądrzejsze Pomysły.",
+      highlights: [
+        {
+          title: "Płynne przejścia sfery do połączenia",
+          description:
+            "Dotknięcie sfery na ekranie głównym od razu uruchamia animację Łączenie i płynnie przechodzi do rozmowy głosowej z Zuno po przytrzymaniu.",
+        },
+        {
+          title: "Klawiatura wieloliniowa w czatach",
+          description:
+            "Naciśnij Enter, aby dodać nową linię w każdym czacie, a wiadomość wyślij dopiero przyciskiem Wyślij.",
+        },
+        {
+          title: "Wznawianie Free Talk z pełną pamięcią",
+          description:
+            "Kontynuowanie ostatniej sesji Free Talk z panelu bocznego otwiera czat i sferę głosową Zuno z pełnym kontekstem rozmowy.",
+        },
+        {
+          title: "Pomysły dopasowane do historii",
+          description:
+            "Pomysły analizują ostatnie wiadomości i podpowiadają naturalne powitania na start nowej rozmowy.",
+        },
+      ],
+    },
+    zh: {
+      summary:
+        "主屏光球通话过渡更顺滑、聊天支持多行换行输入、Free Talk 续聊保留完整上下文，以及更懂历史对话的灵感提示。",
+      highlights: [
+        {
+          title: "主屏光球无缝过渡通话",
+          description:
+            "按下主屏光球即刻切换为连接中动画，长按后平滑过渡到 Zuno 语音通话。",
+        },
+        {
+          title: "聊天键盘支持多行输入",
+          description:
+            "在任意聊天中按回车键即可换行，仅在点击发送按钮时发出消息。",
+        },
+        {
+          title: "Free Talk 续聊保留完整记忆",
+          description:
+            "从侧边栏继续最近的 Free Talk 会话会直接打开聊天和 Zuno 语音光球，并记住之前的对话内容。",
+        },
+        {
+          title: "基于上下文的灵感提示",
+          description:
+            "灵感提示现会根据最近对话生成建议，新对话时也会提供自然开场白和问候语。",
+        },
+      ],
+    },
+    hi: {
+      summary:
+        "होम ऑर्ब से कॉल का सहज ट्रांज़िशन, चैट में मल्टी-लाइन टाइपिंग, पूरे संदर्भ के साथ Free Talk जारी रखना और स्मार्ट आइडिया सुझाव।",
+      highlights: [
+        {
+          title: "होम ऑर्ब और वॉइस कॉल का सहज ट्रांज़िशन",
+          description:
+            "होम ऑर्ब को छूते ही वह तुरंत कनेक्टिंग अवस्था में बदल जाता है और दबाए रखने पर सहजता से Zuno वॉइस कॉल शुरू करता है।",
+        },
+        {
+          title: "चैट में मल्टी-लाइन कीबोर्ड",
+          description:
+            "हर चैट में नई लाइन जोड़ने के लिए Enter दबाएँ और संदेश केवल भेजें बटन टैप करने पर भेजें।",
+        },
+        {
+          title: "पूरे संदर्भ के साथ Free Talk जारी रखें",
+          description:
+            "साइडबार से पिछला Free Talk सत्र जारी रखने पर आपकी चैट और Zuno वॉइस ऑर्ब पिछली बातचीत की पूरी याद के साथ खुलते हैं।",
+        },
+        {
+          title: "बातचीत के अनुसार स्मार्ट आइडिया",
+          description:
+            "आइडिया अब आपकी हालिया बातचीत के अनुसार सुझाव देता है और नई चैट शुरू करने पर सहज अभिवादन दिखाता है।",
+        },
+      ],
+    },
+    ar: {
+      summary:
+        "انتقالات أكثر سلاسة لكرة الصفحة الرئيسية، والكتابة متعددة الأسطر في المحادثات، واستئناف Free Talk بالسياق الكامل، واقتراحات أفكار أذكى.",
+      highlights: [
+        {
+          title: "انتقال سلس من كرة الرئيسية إلى المكالمة",
+          description:
+            "عند لمس الكرة في الرئيسية تتحول فورًا إلى حالة الاتصال وتنتقل بسلاسة إلى مكالمة Zuno الصوتية عند الضغط المطوّل.",
+        },
+        {
+          title: "كتابة متعددة الأسطر في المحادثات",
+          description:
+            "اضغط Enter في لوحة المفاتيح لإضافة سطر جديد في أي محادثة، وأرسل الرسالة فقط عند النقر على زر الإرسال.",
+        },
+        {
+          title: "استئناف Free Talk بكامل السياق",
+          description:
+            "متابعة جلسة Free Talk حديثة من القائمة الجانبية تفتح محادثتك وكرة Zuno الصوتية مع تذكّر المحادثة السابقة.",
+        },
+        {
+          title: "أفكار متوافقة مع سجل المحادثة",
+          description:
+            "تعتمد الأفكار الآن على رسائلك الأخيرة وتقترح تحيات طبيعية لبدء المحادثات الجديدة.",
+        },
+      ],
+    },
+    ru: {
+      summary:
+        "Более плавные переходы сферы на главном экране, многострочный ввод в чатах, продолжение Free Talk с полным контекстом и умные подсказки Идей.",
+      highlights: [
+        {
+          title: "Плавный переход сферы в голосовой звонок",
+          description:
+            "При касании сфера на главном экране сразу переходит в состояние подключения и плавно перетекает в звонок Zuno при удержании.",
+        },
+        {
+          title: "Многострочный ввод в чатах",
+          description:
+            "Нажимайте Enter на клавиатуре для переноса строки в любом чате, а отправляйте сообщение только кнопкой «Отправить».",
+        },
+        {
+          title: "Продолжение Free Talk с полной памятью",
+          description:
+            "Открытие недавней сессии Free Talk из бокового меню возвращает вас в чат и голосовую сферу Zuno с сохранением контекста.",
+        },
+        {
+          title: "Подсказки Идей с учётом истории",
+          description:
+            "Идеи теперь опираются на последние сообщения и предлагают естественные приветствия в начале нового чата.",
+        },
+      ],
+    },
+    id: {
+      summary:
+        "Transisi bola Beranda yang lebih mulus, pengetikan multi-baris di chat, lanjutkan Free Talk dengan konteks penuh, dan saran Ide yang lebih pintar.",
+      highlights: [
+        {
+          title: "Transisi mulus bola Beranda ke panggilan",
+          description:
+            "Menyentuh bola di Beranda langsung berubah ke status Menghubungkan dan beralih mulus ke panggilan suara Zuno saat ditahan.",
+        },
+        {
+          title: "Keyboard multi-baris di semua chat",
+          description:
+            "Tekan Enter di keyboard untuk membuat baris baru di setiap chat, dan kirim pesan hanya saat mengetuk tombol Kirim.",
+        },
+        {
+          title: "Lanjutkan Free Talk dengan konteks penuh",
+          description:
+            "Melanjutkan sesi Free Talk terbaru dari sidebar kini membuka chat dan bola suara Zuno sambil mengingat percakapan sebelumnya.",
+        },
+        {
+          title: "Ide sesuai riwayat percakapan",
+          description:
+            "Ide kini menyesuaikan saran dengan pesan terakhirmu dan menampilkan sapaan natural saat memulai chat baru.",
+        },
+      ],
+    },
+    ja: {
+      summary:
+        "ZunoAI のホームオーブ遷移をより滑らかに、チャットでの改行入力、文脈を保持した Free Talk 再開、会話履歴に応じたアイデア提案を追加しました。",
+      highlights: [
+        {
+          title: "ホームオーブから通話へのシームレスな遷移",
+          description:
+            "ホームのオーブに触れると即座に接続中アニメーションになり、長押しするとそのまま Zuno 音声通話へ滑らかに移行します。",
+        },
+        {
+          title: "チャットの複数行入力に対応",
+          description:
+            "すべてのチャットでキーボードの Enter から改行でき、送信ボタンをタップしたときだけ送信されます。",
+        },
+        {
+          title: "文脈を保った Free Talk の再開",
+          description:
+            "サイドバーから最近の Free Talk を続けると、以前の会話内容を記憶したままチャットと Zuno 音声オーブが開きます。",
+        },
+        {
+          title: "会話履歴に合わせたアイデア提案",
+          description:
+            "直近のやり取りを踏まえてヒントを提案し、新しいチャットでは自然な挨拶やきっかけを表示します。",
+        },
+      ],
+    },
+    ko: {
+      summary:
+        "더 부드러운 홈 오브 통화 전환, 채팅 줄바꿈 입력, 대화 맥락을 유지하는 Free Talk 이어하기, 히스토리 기반 아이디어 추천이 개선되었습니다.",
+      highlights: [
+        {
+          title: "매끄러운 홈 오브 및 음성 통화 전환",
+          description:
+            "홈 오브를 누르는 즉시 연결 중 상태로 전환되며 길게 누르면 Zuno 음성 통화로 자연스럽게 이어집니다.",
+        },
+        {
+          title: "채팅 여러 줄 입력 지원",
+          description:
+            "모든 채팅에서 키보드 Enter 키로 줄바꿈을 입력하고 전송 버튼을 눌렀을 때만 메시지가 전송됩니다.",
+        },
+        {
+          title: "이전 맥락을 기억하는 Free Talk 이어하기",
+          description:
+            "사이드바에서 최근 Free Talk 세션을 이어가면 이전 대화를 기억한 상태로 채팅과 Zuno 음성 오브가 열립니다.",
+        },
+        {
+          title: "대화 기록 기반 아이디어 팁",
+          description:
+            "최근 대화 흐름에 맞춰 아이디어를 추천하고 새 채팅에서는 자연스러운 인사와 첫 질문을 제안합니다.",
+        },
+      ],
+    },
+    tr: {
+      summary:
+        "Daha akıcı Ana Sayfa küre geçişleri, sohbetlerde çok satırlı yazma, tam bağlamla Free Talk devamı ve geçmişe duyarlı Fikir önerileri.",
+      highlights: [
+        {
+          title: "Kusursuz Ana Sayfa küresi ve arama geçişi",
+          description:
+            "Ana Sayfadaki küreye dokunur dokunmaz Bağlanıyor durumuna geçer ve basılı tuttuğunuzda Zuno sesli aramasına akıcı biçimde bağlanır.",
+        },
+        {
+          title: "Sohbetlerde çok satırlı klavye",
+          description:
+            "Her sohbette yeni satır eklemek için klavyede Enter’a basın ve mesajları yalnızca Gönder düğmesine dokunarak gönderin.",
+        },
+        {
+          title: "Tam hafızayla Free Talk devamı",
+          description:
+            "Yan menüden son bir Free Talk oturumuna devam etmek, önceki konuşmanızı hatırlayarak sohbeti ve Zuno Ses Küresini açar.",
+        },
+        {
+          title: "Sohbet geçmişine duyarlı Fikirler",
+          description:
+            "Fikirler artık son mesajlarınıza göre öneriler sunar ve yeni sohbet başlatırken doğal selamlamalar gösterir.",
+        },
+      ],
+    },
+    vi: {
+      summary:
+        "Chuyển đổi quả cầu Trang chủ mượt mà hơn, nhập nhiều dòng trong chat, tiếp tục Free Talk giữ trọn ngữ cảnh và gợi ý Ý tưởng thông minh hơn.",
+      highlights: [
+        {
+          title: "Chuyển đổi mượt mà từ quả cầu Trang chủ sang cuộc gọi",
+          description:
+            "Chạm vào quả cầu trên Trang chủ sẽ chuyển ngay sang trạng thái Đang kết nối và chuyển tiếp mượt mà vào cuộc gọi thoại Zuno khi giữ.",
+        },
+        {
+          title: "Bàn phím nhập nhiều dòng trong chat",
+          description:
+            "Nhấn Enter trên bàn phím để xuống dòng trong mọi cuộc trò chuyện và chỉ gửi tin nhắn khi bạn chạm nút Gửi.",
+        },
+        {
+          title: "Tiếp tục Free Talk với đầy đủ ngữ cảnh",
+          description:
+            "Tiếp tục phiên Free Talk gần đây từ thanh bên sẽ mở cuộc trò chuyện và quả cầu thoại Zuno mà vẫn nhớ nội dung trước đó.",
+        },
+        {
+          title: "Ý tưởng bám sát lịch sử trò chuyện",
+          description:
+            "Ý tưởng nay gợi ý dựa trên các tin nhắn gần đây và đưa ra lời chào tự nhiên khi bạn bắt đầu cuộc trò chuyện mới.",
+        },
+      ],
+    },
+  },
   "1.0.19": {
     es: {
       summary:

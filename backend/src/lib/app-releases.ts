@@ -21,6 +21,7 @@ export const ANDROID_STORE_URL =
   "https://play.google.com/store/apps/details?id=com.zuno.ai";
 
 const RELEASE_DATES_ISO: Record<string, string> = {
+  "1.0.20": "2026-12-12",
   "1.0.19": "2026-12-12",
   "1.0.18": "2026-12-11",
   "1.0.17": "2026-12-11",
@@ -74,6 +75,39 @@ export function localizeReleaseEntry(entry: AppReleaseEntry, lang?: string | nul
  * (see `.agents/skills/publish-android-release/SKILL.md`).
  */
 export const ANDROID_RELEASES: readonly AppReleaseEntry[] = [
+  {
+    version: "1.0.20",
+    versionCode: 22,
+    dateLabel: "Dec 12, 2026",
+    summary:
+      "Smoother ZunoAI Home orb transitions, multi-line chat typing, full-context Free Talk resume, and smarter Ideas suggestions.",
+    highlights: [
+      {
+        category: "improved",
+        title: "Seamless Home orb & voice transitions",
+        description:
+          "Pressing the Home orb immediately morphs into the connecting state and smoothly transitions into your Zuno voice call when held.",
+      },
+      {
+        category: "improved",
+        title: "Multi-line chat keyboard",
+        description:
+          "Press Enter on your keyboard to insert line breaks across every chat, and send messages only when you tap the Send button.",
+      },
+      {
+        category: "fixed",
+        title: "Free Talk resume with full context",
+        description:
+          "Continuing a recent Free Talk session from the sidebar now opens your chat and Zuno Voice Orb while remembering your previous conversation.",
+      },
+      {
+        category: "improved",
+        title: "History-aware Ideas tips",
+        description:
+          "Ideas now adapts to your recent conversation and offers natural greetings and icebreakers when starting a fresh chat.",
+      },
+    ],
+  },
   {
     version: "1.0.19",
     versionCode: 21,
